@@ -3,6 +3,7 @@
 #
 # Usage: scripts/gate.sh <gate> [BC-NN|KERNEL] [<gate> [BC-NN|KERNEL] ...]
 #   gates: build unit arch integration coverage locked red lock mutation all smoke
+#   lock targets: BC-NN (tests/modules/<folder>), KERNEL (tests/kernel), ARCH (tests/architecture)
 # Gates run in order and stop at the first failure. Every gate ends with
 #   GATE <name> <PASS|FAIL> exit=<code>
 # Logs: build/gates/[<target>.][<slice>.]<gate>.log  (set GATE_SLICE=S03 for slice logs)
@@ -28,6 +29,7 @@ fi
 usage() {
   echo "usage: $0 <gate> [BC-NN|KERNEL] [<gate> ...]"
   echo "gates: $GATES"
+  echo "lock targets: BC-NN | KERNEL | ARCH (tests/architecture)"
   exit 64
 }
 [ $# -eq 0 ] && usage
@@ -70,6 +72,7 @@ resolve_module() { # sets M (folder) or fails
 lock_root_of() { # target -> repo-relative locked root
   case "$1" in
     KERNEL) echo "tests/kernel" ;;
+    ARCH) echo "tests/architecture" ;;
     BC-*) local f; f="$(folder_of "$1")"; [ -n "$f" ] && echo "tests/modules/$f" ;;
   esac
 }
@@ -182,7 +185,7 @@ gate_locked() {
 
 gate_lock() {
   local target="$1"
-  [ -z "$target" ] && { say "lock needs a target: BC-NN or KERNEL"; return 64; }
+  [ -z "$target" ] && { say "lock needs a target: BC-NN, KERNEL or ARCH"; return 64; }
   local root; root="$(lock_root_of "$target")"
   [ -z "$root" ] && { say "unknown target $target"; return 2; }
   [ -d "$ROOT/$root" ] || { say "no folder $root"; return 2; }
@@ -302,7 +305,8 @@ while [ $# -gt 0 ]; do
   gate="$1"; shift
   case " $GATES " in *" $gate "*) ;; *) echo "unknown gate: $gate"; usage ;; esac
   target=""
-  if [ $# -gt 0 ] && [[ "$1" =~ ^(BC-[0-9]{2}|KERNEL)$ ]]; then target="$1"; shift; fi
+  if [ $# -gt 0 ] && [[ "$1" =~ ^(BC-[0-9]{2}|KERNEL)$ ]]; then target="$1"; shift
+  elif [ "$gate" = lock ] && [ $# -gt 0 ] && [ "$1" = ARCH ]; then target="$1"; shift; fi # ARCH: lock only
   run_gate "$gate" "$target"; code=$?
   if [ $code -eq 0 ]; then
     echo "GATE $gate PASS exit=0" | tee -a "$LOG"
