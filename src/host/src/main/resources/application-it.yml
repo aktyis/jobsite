@@ -1,0 +1,7 @@
+# Integration and system tests: datasource from Testcontainers (@ServiceConnection).
+jobsite:
+  security:
+    mode: stub
+  messaging:
+    relay-poll-interval: 50ms
+    inbox-poll-interval: 50ms

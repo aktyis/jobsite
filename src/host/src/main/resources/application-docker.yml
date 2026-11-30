@@ -1,0 +1,18 @@
+# The 'app' container in docker-compose.yml.
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/jobsite
+    username: jobsite
+    password: jobsite
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,inbox,metrics,flyway
+
+jobsite:
+  security:
+    mode: stub
+  opensearch:
+    url: http://opensearch:9200

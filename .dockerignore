@@ -1,0 +1,3 @@
+# Only the host jar is sent to the Docker build (src/host/Dockerfile).
+*
+!out/host/libs/jobsite-host.jar

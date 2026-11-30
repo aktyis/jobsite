@@ -1,0 +1,18 @@
+# Developer running the host from Gradle: ./gradlew :host:bootRun (profile local is the default there).
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/jobsite
+    username: jobsite
+    password: jobsite
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,inbox,metrics,flyway
+
+jobsite:
+  security:
+    mode: stub
+  opensearch:
+    url: http://localhost:${OPENSEARCH_PORT:9200}
