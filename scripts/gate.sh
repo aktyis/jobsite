@@ -163,15 +163,19 @@ gate_locked() {
     rc=1
   fi
   # 2. no new, unlocked files inside a locked root
-  local root file
+  # (set difference via comm on sorted temp files: no early-exit pipe like grep -q, which
+  #  breaks under pipefail when the writer gets SIGPIPE)
+  local root file locked_list found_list
+  locked_list="$(mktemp)"; found_list="$(mktemp)"
+  echo "$entries" | awk '{print $2}' | LC_ALL=C sort -u >"$locked_list"
   for root in $(grep -E '^# lock-root ' "$LOCK_FILE" | awk '{print $3}'); do
-    while IFS= read -r file; do
-      [ -n "$file" ] || continue
-      if ! echo "$entries" | awk '{print $2}' | grep -qxF "$file"; then
-        say "locked: new file not in lock: $file"; rc=1
-      fi
-    done < <(cd "$ROOT" && find "$root" -type f ! -name '.DS_Store' | sort)
+    (cd "$ROOT" && find "$root" -type f ! -name '.DS_Store') >>"$found_list"
   done
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    say "locked: new file not in lock: $file"; rc=1
+  done < <(LC_ALL=C sort -u "$found_list" | LC_ALL=C comm -23 - "$locked_list")
+  rm -f "$locked_list" "$found_list"
   # 3. no disabled / assumed-away tests
   local files=() p
   while IFS= read -r p; do [ -f "$ROOT/$p" ] && files+=("$ROOT/$p"); done < <(echo "$entries" | awk '{print $2}')
