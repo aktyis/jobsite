@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Source | `Vault/Handover_Packages/00-Shared-Foundations.md` §5, §6.1–§6.3 (K-01 … K-66), §4 R24 (questions.md §J P1-ARCH-Q6), §5.9 fixtures |
+| Source | `Vault/Handover_Packages/00-Shared-Foundations.md` §5, §6.1–§6.3, §9 (K-01 … K-73; K-70 … K-73 added by orchestrator decision 2026-11-30), §4 R24 (questions.md §J P1-ARCH-Q6), §5.9 fixtures |
 | Tests | `tests/kernel` (Gradle `:tests-kernel`): `src/test/java` = no DB (`gate.sh unit`), `src/integrationTest/java` = Testcontainers PostgreSQL (`gate.sh integration`) |
 | Author | test-designer, 2026-11-30 |
 | Status | RED by compilation (building-blocks has no classes yet; step 1.4). Not locked yet: the orchestrator runs `gate.sh lock KERNEL` after the test-auditor review. |
@@ -62,10 +62,14 @@ Every test method carries `@DisplayName("T-KRN-NN K-NN …")` and every class `@
 | K-64 | §6.3 | 1 |
 | K-65 | §6.3 | 2 |
 | K-66 | §6.3 | 1 |
+| K-70 | §9.1, §9.2 | 2 |
+| K-71 | §9.1 | 1 |
+| K-72 | §9.1 | 1 |
+| K-73 | §9.2 | 3 |
 | R24 | §4 R24, §6.4, §7.4; questions.md §J P1-ARCH-Q6 | 2 |
 | §5.9 | §5.9 | 3 |
 
-K-70 … K-73 (§9 problem+json) are **not** in step 1.3 (BUILD_ORCHESTRATOR §5 row 1.3 = §5 and §6.1–6.3); see open points.
+K-70 … K-73 (§9 problem+json) were added after the orchestrator decided that tests/kernel owns them (2026-11-30).
 
 ## Test list
 
@@ -242,6 +246,13 @@ K-70 … K-73 (§9 problem+json) are **not** in step 1.3 (BUILD_ORCHESTRATOR §5
 | §5.9 | T-KRN-127 | `TestFixturesTest#mutableClock` | test | §5.9 | MutableClock returns its fixed instant until advanced |
 | §5.9 | T-KRN-128 | `TestFixturesTest#sequentialIdGenerator` | test | §5.9 | SequentialIdGenerator yields distinct, deterministic UUIDs |
 | §5.9 | T-KRN-129 | `TestFixturesTest#recordingEventPublisher` | test | §5.9 | RecordingEventPublisher captures events in order, filters by type and clears |
+| K-70 | T-KRN-174 | `ProblemDetailsIT#kindMapsToStatus` | integrationTest | §9.1, §9.2 | each ErrorKind maps to its §9.1 status (400/401/403/404/409/409/429/503); body application/problem+json with code, status, type urn:jobsite:problem:<code>, correlationId |
+| K-70 | T-KRN-175 | `ProblemDetailsIT#correlationIdInProblem` | integrationTest | §9.2, §3.6 | the problem body's correlationId is the request's X-Correlation-Id |
+| K-71 | T-KRN-176 | `ProblemDetailsIT#unexpectedException` | integrationTest | §9.1 | an unexpected exception yields 500 COMMON_INTERNAL_ERROR without exception text, class name or package in the body |
+| K-72 | T-KRN-177 | `ProblemDetailsIT#beanValidation` | integrationTest | §9.1 | Bean Validation failures yield 400 COMMON_VALIDATION_FAILED with errors [{field, code, message}] for each field |
+| K-73 | T-KRN-178 | `ProblemDetailsIT#arabicDetail` | integrationTest | §9.2 | detail is localized by Accept-Language: ar when a message exists |
+| K-73 | T-KRN-179 | `ProblemDetailsIT#englishDetail` | integrationTest | §9.2 | Accept-Language: en and no header give the English message (default en) |
+| K-73 | T-KRN-180 | `ProblemDetailsIT#fallbackDetail` | integrationTest | §9.2 | without a message for the code, detail falls back to Error.message |
 | R24 | T-KRN-172 | `NoCrossSchemaForeignKeysIT#noCrossSchemaForeignKeys` | integrationTest | §4 R24, §6.4, §7.4; questions.md §J P1-ARCH-Q6 | no foreign key of any enabled module's migrated schema references another schema |
 | R24 | T-KRN-173 | `NoCrossSchemaForeignKeysIT#detectorFindsBrokenSample` | integrationTest | §4 R24, §6.4, §7.4; questions.md §J P1-ARCH-Q6 | broken sample: the detector reports a cross-schema foreign key and ignores a same-schema one |
 
@@ -284,9 +295,13 @@ K-70 … K-73 (§9 problem+json) are **not** in step 1.3 (BUILD_ORCHESTRATOR §5
 | A20 | Inbox handler writes on Failure kind UNAVAILABLE / exception | §6.3 item 3 | asserted rolled back for exceptions (K-62); UNAVAILABLE only asserted as FAILED + retried + blocking |
 | A21 | K-40 duplicate at startup (JDBC buses) | "fails at startup with IllegalStateException" | the root cause of the startup exception is an `IllegalStateException`; a control run without the duplicate must start |
 | A22 | Outbox delivery retry | §6.2 item 4 "backoff in §6.3" | after the delivery fault is removed, the held rows are delivered within 60 s (covers 1 s / 5 s / 30 s backoff) |
+| A24 | `ResultResponses` | §5.8 "helper used by controllers: `ok(Result<T>, Function<T,?>)`, …" | static methods on `org.jobsite.buildingblocks.infrastructure.ResultResponses` (`ResultResponses.ok(result, mapper)`) |
+| A25 | Problem body | §9.2 example | asserts `code`, `status`, `type = urn:jobsite:problem:<code>`, `correlationId` (UUID) and Content-Type `application/problem+json`; `title`/`instance` not asserted |
+| A26 | Message bundles | §9.2 "messages_{en,ar}.properties by code" | Spring `MessageSource` with the default basename `messages`, key = error code; the test classpath provides `messages.properties`, `messages_en.properties`, `messages_ar.properties` (`src/integrationTest/resources`); no header → en |
+| A27 | K-72 error entries | §9.1 "errors: [{field, code, message}]" | one entry per invalid field (`label`, `count`), each with a non-blank `code` and `message`; the code values are not fixed |
 | A23 | Timing | K-55 | after a warm-up event, the next event's handler commit is visible within 1 s of `send` returning |
 
 ## Open points for the orchestrator
 
-1. **K-70 … K-73** (§9, problem+json mapping) have no tests: step 1.3 covers §5 and §6.1–6.3 only. They need an owner (kernel integration test in a later step, or BC-01's controller tests).
-2. If any reading in A1–A23 is wrong, the change should be made before `gate.sh lock KERNEL` (A9–A16 depend on infrastructure signatures Foundations does not spell out).
+1. K-70 … K-73: now covered (orchestrator decision); fixture controller `KernelProblemController`; `spring-boot-starter-validation` added to `integrationTestImplementation`.
+2. If any reading in A1–A27 is wrong, the change should be made before `gate.sh lock KERNEL` (A9–A16 depend on infrastructure signatures Foundations does not spell out).

@@ -18,6 +18,8 @@ dependencies {
   // Foundations §7.4 item 1 configures them, then inspects pg_constraint.
   "integrationTestImplementation"(libs.flyway.core)
   "integrationTestRuntimeOnly"(libs.flyway.postgresql)
+  // K-72: Bean Validation on the fixture controller's request DTO (Foundations §9.1).
+  "integrationTestImplementation"(libs.spring.boot.starter.validation)
 }
 
 val integrationTestTask = tasks.register<Test>("integrationTest") {
