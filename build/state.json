@@ -1,0 +1,366 @@
+{
+  "project": "JobSite – AI-Driven Job Matching Platform (Phase 1)",
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-30",
+  "stack": {
+    "status": "DECIDED",
+    "language": "Java",
+    "framework": "Spring Boot",
+    "javaVersion": "21",
+    "springBootVersion": "3.x (latest)",
+    "buildTool": "Gradle (Kotlin DSL)",
+    "database": "PostgreSQL, one schema per module",
+    "messageBroker": "In-process transactional outbox relay + inbox",
+    "basePackage": "org.jobsite",
+    "note": "Decided at G0 preflight on 2026-11-28 (build/questions.md section F).",
+    "archTests": "ArchUnit",
+    "mutation": "PIT",
+    "coverage": "JaCoCo >= 85% (domain + application)",
+    "itDatabase": "Testcontainers PostgreSQL",
+    "search": "OpenSearch"
+  },
+  "statusValues": [
+    "TODO",
+    "IN_PROGRESS",
+    "REVIEW",
+    "DONE",
+    "BLOCKED",
+    "ESCALATED"
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "name": "Preflight",
+      "status": "DONE",
+      "gate": "G0"
+    },
+    {
+      "id": "P0b",
+      "name": "Derive handover packages",
+      "status": "DONE",
+      "gate": "G0",
+      "batches": [
+        {
+          "batch": 1,
+          "agents": [
+            "architect: 00-Shared-Foundations",
+            "planner: BC-01,02,03,06",
+            "planner: BC-04,05,10",
+            "planner: BC-07,08,12"
+          ],
+          "status": "DONE"
+        },
+        {
+          "batch": 2,
+          "agents": [
+            "planner: BC-09,11 (Core)",
+            "planner: BC-13,14,15"
+          ],
+          "status": "DONE"
+        },
+        {
+          "batch": 3,
+          "agents": [
+            "architect: cross-read all drafts vs Event Map"
+          ],
+          "status": "DONE"
+        },
+        {
+          "batch": 4,
+          "agents": [
+            "architect: Foundations revision",
+            "planners: BC-01…BC-15 revisions"
+          ],
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P1",
+      "name": "Foundation",
+      "status": "IN_PROGRESS",
+      "gate": "G1",
+      "steps": [
+        {
+          "id": "1.1",
+          "agent": "platform-engineer",
+          "status": "IN_PROGRESS"
+        },
+        {
+          "id": "1.2",
+          "agent": "architect",
+          "status": "TODO"
+        },
+        {
+          "id": "1.3",
+          "agent": "test-designer",
+          "status": "TODO"
+        },
+        {
+          "id": "1.4",
+          "agent": "builder",
+          "status": "TODO"
+        },
+        {
+          "id": "1.5",
+          "agent": "code-reviewer+architect",
+          "status": "TODO"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Contracts for all modules",
+      "status": "TODO",
+      "gate": "G2"
+    },
+    {
+      "id": "P2b",
+      "name": "Saga catalog",
+      "status": "TODO",
+      "gate": "G2"
+    },
+    {
+      "id": "P3",
+      "name": "Modules, wave by wave",
+      "status": "TODO"
+    },
+    {
+      "id": "P4",
+      "name": "Wave integration (after every wave)",
+      "status": "TODO"
+    },
+    {
+      "id": "P5",
+      "name": "Release candidate",
+      "status": "TODO"
+    }
+  ],
+  "modules": [
+    {
+      "bc": "BC-01",
+      "name": "Identity & Access",
+      "folder": "identity-access",
+      "type": "Generic",
+      "wave": 1,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-02",
+      "name": "Skills & Occupation Taxonomy",
+      "folder": "taxonomy",
+      "type": "Supporting",
+      "wave": 1,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-03",
+      "name": "Document & Language Services",
+      "folder": "document-language",
+      "type": "Generic",
+      "wave": 1,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-04",
+      "name": "Job Seeker Profile",
+      "folder": "job-seeker-profile",
+      "type": "Supporting",
+      "wave": 2,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-05",
+      "name": "Employer (incl. Verification)",
+      "folder": "employer",
+      "type": "Supporting",
+      "wave": 2,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-06",
+      "name": "Content",
+      "folder": "content",
+      "type": "Generic",
+      "wave": 2,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-07",
+      "name": "Job Posting & Management",
+      "folder": "job-posting",
+      "type": "Supporting",
+      "wave": 3,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-08",
+      "name": "Partner Integration",
+      "folder": "partner-integration",
+      "type": "Supporting",
+      "wave": 3,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-09",
+      "name": "CV & Job Posting Analysis",
+      "folder": "cv-job-analysis",
+      "type": "Core",
+      "wave": 4,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-10",
+      "name": "Activity & Behavior Tracking",
+      "folder": "activity-tracking",
+      "type": "Supporting",
+      "wave": 4,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-11",
+      "name": "Matching & Recommendation",
+      "folder": "matching",
+      "type": "Core",
+      "wave": 5,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-12",
+      "name": "Job Discovery",
+      "folder": "job-discovery",
+      "type": "Supporting",
+      "wave": 6,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-13",
+      "name": "Application Tracking",
+      "folder": "application-tracking",
+      "type": "Supporting",
+      "wave": 6,
+      "status": "TODO",
+      "slices": [],
+      "note": "Q-SCOPE-01 answered yes (2026-11-28)"
+    },
+    {
+      "bc": "BC-14",
+      "name": "Back-Office & Moderation",
+      "folder": "back-office",
+      "type": "Supporting",
+      "wave": 7,
+      "status": "TODO",
+      "slices": []
+    },
+    {
+      "bc": "BC-15",
+      "name": "Notification",
+      "folder": "notification",
+      "type": "Generic",
+      "wave": 7,
+      "status": "TODO",
+      "slices": []
+    }
+  ],
+  "waves": [
+    {
+      "wave": 0,
+      "modules": [
+        "KERNEL",
+        "CONTRACTS(all)"
+      ],
+      "why": "everything depends on these",
+      "status": "TODO"
+    },
+    {
+      "wave": 1,
+      "modules": [
+        "BC-01",
+        "BC-02",
+        "BC-03"
+      ],
+      "why": "upstream OHS / generic ports; no sync dependencies",
+      "status": "TODO"
+    },
+    {
+      "wave": 2,
+      "modules": [
+        "BC-04",
+        "BC-05",
+        "BC-06"
+      ],
+      "why": "call IAM provisioning, TaxonomyReader, DocumentStore",
+      "status": "TODO"
+    },
+    {
+      "wave": 3,
+      "modules": [
+        "BC-07",
+        "BC-08"
+      ],
+      "why": "JobPosting calls Employer (owner check) + Taxonomy; Partner Integration feeds JobPosting",
+      "status": "TODO"
+    },
+    {
+      "wave": 4,
+      "modules": [
+        "BC-09",
+        "BC-10"
+      ],
+      "why": "CVA reads JSP, JP, TAX, DLS; Activity only consumes events",
+      "status": "TODO"
+    },
+    {
+      "wave": 5,
+      "modules": [
+        "BC-11"
+      ],
+      "why": "core; builds projections from CVA/JSP/JP/ACT events",
+      "status": "TODO"
+    },
+    {
+      "wave": 6,
+      "modules": [
+        "BC-12",
+        "BC-13"
+      ],
+      "why": "Discovery calls Matching + CVA sync; Applications call JSP/JP",
+      "status": "TODO"
+    },
+    {
+      "wave": 7,
+      "modules": [
+        "BC-14",
+        "BC-15"
+      ],
+      "why": "Back-Office sends commands to every owner; Notification only consumes",
+      "status": "TODO"
+    }
+  ],
+  "wavePlanStatus": "DRAFT – approve at G0",
+  "openBlocking": [],
+  "eventVersioning": "additive-only (Q-PROC-01, 2026-11-30)",
+  "deferred": [
+    "US-61 / FR-119 live login dashboard (G-EV-07)"
+  ],
+  "gates": {
+    "G0": {
+      "status": "PASSED",
+      "date": "2026-11-30",
+      "record": "build/questions.md §H, §I"
+    }
+  },
+  "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
+}

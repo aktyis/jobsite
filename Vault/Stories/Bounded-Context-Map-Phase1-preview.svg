@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2260" height="1140" font-family="Helvetica" font-size="11">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="msync" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333333"/></marker><marker id="mevent" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1f5fbf"/></marker><marker id="mshared" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#7a5c00"/></marker><marker id="macl" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#b85450"/></marker></defs>
+<rect x="1155" y="575" width="670" height="170" rx="6" fill="#fdecea" stroke="#b85450" stroke-dasharray="6 4"/><text x="1490.0" y="593" text-anchor="middle" font-weight="bold" fill="#b85450">AI-Driven Matching System (Core subdomain)</text>
+<rect x="40" y="870" width="240" height="100" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1"/>
+<text x="160.0" y="906.0" text-anchor="middle" font-weight="bold">Partner Job Portals</text>
+<text x="160.0" y="922.0" text-anchor="middle" font-style="italic">External</text>
+<text x="160.0" y="938.0" text-anchor="middle" font-size="9">jobs.ps etc.</text>
+<rect x="40" y="120" width="240" height="100" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1"/>
+<text x="160.0" y="156.0" text-anchor="middle" font-weight="bold">Government Registry</text>
+<text x="160.0" y="172.0" text-anchor="middle" font-style="italic">External</text>
+<text x="160.0" y="188.0" text-anchor="middle" font-size="9">company registration / VAT</text>
+<rect x="1560" y="120" width="240" height="100" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1"/>
+<text x="1680.0" y="156.0" text-anchor="middle" font-weight="bold">Email / SMS Gateways</text>
+<text x="1680.0" y="172.0" text-anchor="middle" font-style="italic">External</text>
+<rect x="420" y="870" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="540.0" y="906.0" text-anchor="middle" font-weight="bold">Partner Integration</text>
+<text x="540.0" y="922.0" text-anchor="middle" font-style="italic">Supporting · ACL</text>
+<text x="540.0" y="938.0" text-anchor="middle" font-size="9">Partner Job Site · Data Mapping · Source Attribution</text>
+<rect x="420" y="120" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="540.0" y="156.0" text-anchor="middle" font-weight="bold">Employer</text>
+<text x="540.0" y="172.0" text-anchor="middle" font-style="italic">Supporting (Profile + Verification)</text>
+<text x="540.0" y="188.0" text-anchor="middle" font-size="9">Employer · Company Profile · Verification Request</text>
+<rect x="800" y="120" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="920.0" y="156.0" text-anchor="middle" font-weight="bold">Back-Office &amp; Moderation</text>
+<text x="920.0" y="172.0" text-anchor="middle" font-style="italic">Supporting</text>
+<text x="920.0" y="188.0" text-anchor="middle" font-size="9">Moderation Action · Admin Audit · System Setting</text>
+<rect x="800" y="370" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="920.0" y="406.0" text-anchor="middle" font-weight="bold">Job Seeker Profile</text>
+<text x="920.0" y="422.0" text-anchor="middle" font-style="italic">Supporting</text>
+<text x="920.0" y="438.0" text-anchor="middle" font-size="9">Job Seeker · Onboarding Level · Job Preference</text>
+<rect x="420" y="620" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="540.0" y="656.0" text-anchor="middle" font-weight="bold">Job Posting</text>
+<text x="540.0" y="672.0" text-anchor="middle" font-style="italic">Supporting</text>
+<text x="540.0" y="688.0" text-anchor="middle" font-size="9">Job Posting · Status · Deadline · Posting Source</text>
+<rect x="1180" y="620" width="240" height="100" rx="8" fill="#f8cecc" stroke="#b85450" stroke-width="2"/>
+<text x="1300.0" y="656.0" text-anchor="middle" font-weight="bold">CV &amp; Job Posting Analysis</text>
+<text x="1300.0" y="672.0" text-anchor="middle" font-style="italic">Core</text>
+<text x="1300.0" y="688.0" text-anchor="middle" font-size="9">Resume · Seeker Matching Profile · Job Requirement Profile</text>
+<rect x="1560" y="620" width="240" height="100" rx="8" fill="#f8cecc" stroke="#b85450" stroke-width="2"/>
+<text x="1680.0" y="656.0" text-anchor="middle" font-weight="bold">Matching &amp; Recommendation</text>
+<text x="1680.0" y="672.0" text-anchor="middle" font-style="italic">Core</text>
+<text x="1680.0" y="688.0" text-anchor="middle" font-size="9">Match Score · Candidate · Shortlist · Recommendation</text>
+<rect x="1180" y="870" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="1300.0" y="906.0" text-anchor="middle" font-weight="bold">Activity Tracking</text>
+<text x="1300.0" y="922.0" text-anchor="middle" font-style="italic">Supporting</text>
+<text x="1300.0" y="938.0" text-anchor="middle" font-size="9">User Activity · Behavior Signal · Retention Policy</text>
+<rect x="800" y="870" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="920.0" y="906.0" text-anchor="middle" font-weight="bold">Job Discovery</text>
+<text x="920.0" y="922.0" text-anchor="middle" font-style="italic">Supporting</text>
+<text x="920.0" y="938.0" text-anchor="middle" font-size="9">Search Criteria · Saved Search · Interested List</text>
+<rect x="800" y="620" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="920.0" y="656.0" text-anchor="middle" font-weight="bold">Skills &amp; Occupation Taxonomy</text>
+<text x="920.0" y="672.0" text-anchor="middle" font-style="italic">Supporting · Shared Kernel / OHS</text>
+<text x="920.0" y="688.0" text-anchor="middle" font-size="9">Skill · Occupation · Training Program</text>
+<rect x="1560" y="870" width="240" height="100" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+<text x="1680.0" y="906.0" text-anchor="middle" font-weight="bold">Application Tracking</text>
+<text x="1680.0" y="922.0" text-anchor="middle" font-style="italic">Supporting · confirmed Phase 1</text>
+<text x="1680.0" y="938.0" text-anchor="middle" font-size="9">Application · Application Status</text>
+<rect x="40" y="370" width="240" height="100" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+<text x="160.0" y="406.0" text-anchor="middle" font-weight="bold">Identity &amp; Access</text>
+<text x="160.0" y="422.0" text-anchor="middle" font-style="italic">Generic · Keycloak / Auth0</text>
+<text x="160.0" y="438.0" text-anchor="middle" font-size="9">All contexts conform (OIDC) · not drawn</text>
+<rect x="1180" y="370" width="240" height="100" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+<text x="1300.0" y="406.0" text-anchor="middle" font-weight="bold">Document &amp; Language Services</text>
+<text x="1300.0" y="422.0" text-anchor="middle" font-style="italic">Generic</text>
+<text x="1300.0" y="438.0" text-anchor="middle" font-size="9">File storage · OCR · MT · also used by Profile &amp; Employer uploads</text>
+<rect x="1560" y="370" width="240" height="100" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+<text x="1680.0" y="406.0" text-anchor="middle" font-weight="bold">Notification</text>
+<text x="1680.0" y="422.0" text-anchor="middle" font-style="italic">Generic</text>
+<text x="1680.0" y="438.0" text-anchor="middle" font-size="9">Subscribes to domain events (MatchGenerated, EmployerVerified, JobApplied…)</text>
+<rect x="40" y="620" width="240" height="100" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+<text x="160.0" y="656.0" text-anchor="middle" font-weight="bold">Content</text>
+<text x="160.0" y="672.0" text-anchor="middle" font-style="italic">Generic · Headless CMS</text>
+<text x="160.0" y="688.0" text-anchor="middle" font-size="9">News · FAQ · Help Center</text>
+<text x="920.0" y="55" text-anchor="middle" font-size="18" font-weight="bold">Phase 1 Bounded Context Map</text>
+<rect x="1940" y="120" width="270" height="290" rx="6" fill="white" stroke="#999"/><text x="1950" y="140" font-weight="bold">Legend</text>
+<polyline points="280,920 420,920" fill="none" stroke="#b85450" stroke-width="2" marker-end="url(#macl)"/>
+<polyline points="280,170 420,170" fill="none" stroke="#b85450" stroke-width="2" marker-end="url(#macl)"/>
+<polyline points="540,870 540,720" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="540,220 540,600 500,600 500,620" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="800,150 680,150 680,170 660,170" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="920,220 920,370" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="1040,170 1540,170 1540,560 1640,560 1640,620" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="800,190 680,190 680,600 580,600 580,620" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="1040,420 1160,420 1160,560 1260,560 1260,620" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="660,640 780,640 780,600 1140,600 1140,650 1180,650" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1420,670 1540,670 1540,650 1560,650" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="1420,900 1540,900 1540,750 1640,750 1640,720" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1040,670 1160,670 1160,690 1180,690" fill="none" stroke="#7a5c00" stroke-width="1.3" stroke-dasharray="1 4" marker-end="url(#mshared)"/>
+<polyline points="800,670 660,670" fill="none" stroke="#7a5c00" stroke-width="1.3" stroke-dasharray="1 4" marker-end="url(#mshared)"/>
+<polyline points="920,720 920,870" fill="none" stroke="#7a5c00" stroke-width="1.3" stroke-dasharray="1 4" marker-end="url(#mshared)"/>
+<polyline points="920,620 920,470" fill="none" stroke="#7a5c00" stroke-width="1.3" stroke-dasharray="1 4" marker-end="url(#mshared)"/>
+<polyline points="660,700 780,700 780,850 860,850 860,870" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1560,690 1520,690 1520,850 980,850 980,870" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="1040,920 1180,920" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1560,920 1440,920 1440,940 1420,940" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1680,870 1680,750 1720,750 1720,720" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1720,620 1720,490 1680,490 1680,470" fill="none" stroke="#1f5fbf" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#mevent)"/>
+<polyline points="1680,370 1680,220" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<polyline points="1300,470 1300,560 1340,560 1340,620" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#msync)"/>
+<rect x="341.6" y="912.0" width="16.799999999999997" height="14" fill="white"/><text x="350.0" y="923.0" text-anchor="middle" font-size="10" fill="#b85450">ACL</text>
+<rect x="282.8" y="162.0" width="134.39999999999998" height="14" fill="white"/><text x="350.0" y="173.0" text-anchor="middle" font-size="10" fill="#b85450">ACL (minimal in Phase 1)</text>
+<rect x="453.2" y="787.0" width="173.6" height="14" fill="white"/><text x="540.0" y="798.0" text-anchor="middle" font-size="10" fill="#333333">Published Language (Schema.org)</text>
+<rect x="503.6" y="402.0" width="72.8" height="14" fill="white"/><text x="540.0" y="413.0" text-anchor="middle" font-size="10" fill="#333333">owner (by ID)</text>
+<rect x="703.6" y="142.0" width="72.8" height="14" fill="white"/><text x="740.0" y="153.0" text-anchor="middle" font-size="10" fill="#333333">approve / ban</text>
+<rect x="883.6" y="287.0" width="72.8" height="14" fill="white"/><text x="920.0" y="298.0" text-anchor="middle" font-size="10" fill="#333333">approve / ban</text>
+<rect x="1236.8" y="162.0" width="106.39999999999999" height="14" fill="white"/><text x="1290.0" y="173.0" text-anchor="middle" font-size="10" fill="#333333">weights / threshold</text>
+<rect x="652.0" y="387.0" width="56.0" height="14" fill="white"/><text x="680.0" y="398.0" text-anchor="middle" font-size="10" fill="#333333">moderation</text>
+<rect x="1106.8" y="482.0" width="106.39999999999999" height="14" fill="white"/><text x="1160.0" y="493.0" text-anchor="middle" font-size="10" fill="#1f5fbf">CV + ProfileUpdated</text>
+<rect x="926.4" y="592.0" width="67.19999999999999" height="14" fill="white"/><text x="960.0" y="603.0" text-anchor="middle" font-size="10" fill="#1f5fbf">JobPublished</text>
+<rect x="1432.4" y="662.0" width="95.19999999999999" height="14" fill="white"/><text x="1480.0" y="673.0" text-anchor="middle" font-size="10" fill="#333333">Customer/Supplier</text>
+<rect x="1495.2" y="817.0" width="89.6" height="14" fill="white"/><text x="1540.0" y="828.0" text-anchor="middle" font-size="10" fill="#1f5fbf">behavior signals</text>
+<rect x="1063.6" y="662.0" width="72.8" height="14" fill="white"/><text x="1100.0" y="673.0" text-anchor="middle" font-size="10" fill="#7a5c00">Shared Kernel</text>
+<rect x="693.6" y="662.0" width="72.8" height="14" fill="white"/><text x="730.0" y="673.0" text-anchor="middle" font-size="10" fill="#7a5c00">Shared Kernel</text>
+<rect x="883.6" y="787.0" width="72.8" height="14" fill="white"/><text x="920.0" y="798.0" text-anchor="middle" font-size="10" fill="#7a5c00">filter values</text>
+<rect x="883.6" y="537.0" width="72.8" height="14" fill="white"/><text x="920.0" y="548.0" text-anchor="middle" font-size="10" fill="#7a5c00">Shared Kernel</text>
+<rect x="710.0" y="767.0" width="140.0" height="14" fill="white"/><text x="780.0" y="778.0" text-anchor="middle" font-size="10" fill="#1f5fbf">JobPublished / JobExpired</text>
+<rect x="1210.8" y="842.0" width="78.39999999999999" height="14" fill="white"/><text x="1250.0" y="853.0" text-anchor="middle" font-size="10" fill="#333333">ranked results</text>
+<rect x="1048.4" y="912.0" width="123.19999999999999" height="14" fill="white"/><text x="1110.0" y="923.0" text-anchor="middle" font-size="10" fill="#1f5fbf">JobSearched / JobSaved</text>
+<rect x="1472.0" y="912.0" width="56.0" height="14" fill="white"/><text x="1500.0" y="923.0" text-anchor="middle" font-size="10" fill="#1f5fbf">JobApplied</text>
+<rect x="1640.8" y="802.0" width="78.39999999999999" height="14" fill="white"/><text x="1680.0" y="813.0" text-anchor="middle" font-size="10" fill="#1f5fbf">hiring outcome</text>
+<rect x="1680.8" y="547.0" width="78.39999999999999" height="14" fill="white"/><text x="1720.0" y="558.0" text-anchor="middle" font-size="10" fill="#1f5fbf">MatchGenerated</text>
+<rect x="1668.8" y="287.0" width="22.4" height="14" fill="white"/><text x="1680.0" y="298.0" text-anchor="middle" font-size="10" fill="#333333">send</text>
+<rect x="1218.8" y="507.0" width="162.39999999999998" height="14" fill="white"/><text x="1300.0" y="518.0" text-anchor="middle" font-size="10" fill="#333333">text extraction · translation</text>
+</svg>

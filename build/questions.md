@@ -1,0 +1,259 @@
+# Open Questions for the Human
+
+**BLOCKING** = the affected phase or slice cannot start without an answer.
+**DEFAULTABLE** = a default is stated; it is used unless the human overrides it at the named gate.
+Record each answer as `**Answer (date, who):** …` under the question. Never delete a question.
+
+---
+
+## A. Target stack (Phase 0, gate G0)
+
+| ID | Question | Type | Default / note |
+|---|---|---|---|
+| Q-STACK-01 | Java version? | BLOCKING | Suggest Java 21 (LTS) |
+| Q-STACK-02 | Spring Boot version? | BLOCKING | Suggest 3.x latest |
+| Q-STACK-03 | Build tool: Maven or Gradle? | BLOCKING | Suggest Maven multi-module (each layer folder becomes a module) |
+| Q-STACK-04 | Database? | BLOCKING | Suggest PostgreSQL, one schema per module (no cross-schema FKs) |
+| Q-STACK-05 | Message broker for integration events? | BLOCKING | Suggest an in-process outbox relay for the modular monolith, with Kafka/RabbitMQ as a later option |
+| Q-STACK-06 | Architecture test library? | DEFAULTABLE | ArchUnit (alternative: Spring Modulith verification) |
+| Q-STACK-07 | Mutation testing tool? | DEFAULTABLE | PIT (pitest) |
+| Q-STACK-08 | Coverage tool? | DEFAULTABLE | JaCoCo, ≥ 85% line coverage on domain + application |
+| Q-STACK-09 | Integration test database? | DEFAULTABLE | Testcontainers (PostgreSQL) |
+| Q-STACK-10 | Search engine for Job Discovery? | DEFAULTABLE | OpenSearch container |
+| Q-STACK-11 | Base Java package? | DEFAULTABLE | `org.jobsite` (already used in the folder skeleton) |
+
+## B. Pipeline inputs (Phase 0)
+
+| ID | Question | Type | Default / note |
+|---|---|---|---|
+| Q-INPUT-01 | `BUILD_ORCHESTRATOR.md` expects 12 handover packages (`Vault/Handover_Packages/00-Shared-Foundations.md`, `BC-01 … BC-12`) with fixed sections (§5–7 domain, §8 events, §9 APIs, §10 commands, §11 persistence, §12 endpoints, §13 test cases, §14.2 ACs). **They do not exist here.** Who writes them? | BLOCKING | Option: an agent derives one package per module from `Vault/Design/Tactical-Design-Phase1.md` + `Vault/Stories/`, and the human approves at G0 |
+| Q-INPUT-02 | The module list here (15 modules, from the Tactical Design) differs from the orchestrator's 12 BCs. Confirm the 15-module list and the BC numbers in `build/state.json`. | BLOCKING | 15 modules as in `state.json` |
+| Q-INPUT-03 | The orchestrator refers to `Context_Map.md`, `Event_Catalog.md`, `BC_Mapping.md`, `Stories_Index.md`. Here the equivalents are `Bounded-Context-Map-Phase1.drawio`, `Event-Map-Phase1.md`, `Bounded-Contexts-Phase1.csv` and `user-stories/README.md`. Accept these as the inputs? | DEFAULTABLE | Yes, mapping in `Vault/README.md` |
+| Q-INPUT-04 | `BUILD_ORCHESTRATOR.md` still points at `D:\Projects\BootCamp\JobSite 1.1 (2)\JobSite_new`. Update `project_root` to `jobsite`? | DEFAULTABLE | **Answer (2026-11-26, user):** a modified copy lives at `jobsite/BUILD_ORCHESTRATOR.md`; the root original is kept unchanged |
+| Q-INPUT-05 | The orchestrator's "Known contract defects" (§7) were found in the old 12 packages. Do they still apply? | DEFAULTABLE | No; the architect re-runs the cross-check in Phase 2 against the new packages |
+
+## C. Process (gate G2)
+
+| ID | Question | Type | Default / note |
+|---|---|---|---|
+| Q-PROC-01 | Event versioning policy: additive-only, or `EventNameV2`? | BLOCKING (before contracts are locked) | Additive-only; a breaking change gets a new event type |
+| Q-PROC-02 | Saga catalog: the Tactical Design §16 lists 4 process managers (account deletion, employer onboarding, job publication → matching, profile → matching). Is that the full list? | DEFAULTABLE | Architect writes `build/design/Saga_Catalog.md` from §16 + `Event-Map-Phase1.md` §4 |
+
+## D. Domain questions carried over from the Tactical Design §20
+
+| ID | Question | Type | Default used in the design |
+|---|---|---|---|
+| Q-SCOPE-01 | Is Application Tracking (BC-13) in Phase 1? | BLOCKING for BC-13 | Designed, build blocked until confirmed |
+| Q-DOM-02 | Partner job delivery channel in Phase 1? | DEFAULTABLE | File/CSV import behind `PartnerJobFeed` |
+| Q-DOM-03 | Add a `Suspended` job status? | DEFAULTABLE | Yes |
+| Q-DOM-04 | Which events notify by SMS vs email vs in-app? | BLOCKING for BC-15 channel slices | – |
+| Q-DOM-05 | Must an employer be verified before publishing? | DEFAULTABLE | No |
+| Q-DOM-06 | Employer notified per match or only per shortlist? | DEFAULTABLE | Shortlist summaries only |
+| Q-DOM-07 | Starting taxonomy source? | DEFAULTABLE | Seed from ESCO / ISCO-08 with Arabic labels |
+| Q-DOM-08 | What makes a gender requirement on a job "legally valid"? | DEFAULTABLE | Explicit justification, reviewed by moderation |
+| Q-DOM-09 | Behavior-based matching consent: opt-in or opt-out? | DEFAULTABLE | Opt-in |
+| Q-DOM-10 | Low-confidence threshold for CV fields? | DEFAULTABLE | 70, as a system setting |
+
+## E. Known gaps in the current inputs (`BUILD_ORCHESTRATOR.md` §7.3)
+
+| ID | Question | Type | Default / note |
+|---|---|---|---|
+| Q-GAP-01 | How do JSP / EMP learn that IAM verified the OTP? No event exists. | BLOCKING (activation slices BC-01/04/05) | Add an IAM event `UserAccountActivated` |
+| Q-GAP-02 | Account deletion acknowledgments (`SeekerDataPurged`) are not in the event map | BLOCKING (AccountDeletion saga) | Add one ack event with a `context` field |
+| Q-GAP-03 | Same as Q-DOM-03: confirm the `Suspended` job status | DEFAULTABLE | Yes |
+| Q-GAP-04 | `JobPublished` is reused for publish, resume, renew, reinstate and import | DEFAULTABLE | Keep one event; consumers upsert idempotently |
+| Q-GAP-05 | Notification needs contact data but events carry IDs only | DEFAULTABLE | Sync lookup from BC-15 to IAM (`ContactLookup` port) |
+| Q-GAP-06 | Same as Q-DOM-04: notification channel per event | BLOCKING (BC-15 channel slices) | – |
+| Q-GAP-07 | Same as Q-DOM-02: partner delivery channel | DEFAULTABLE | File/CSV import |
+| Q-GAP-08 | Behavior consent has no owner field or event | DEFAULTABLE | Consent setting on `JobSeeker` + `BehaviorConsentChanged` event |
+| Q-GAP-09 | Which IAM users act for which employer? | BLOCKING (ownership checks in BC-05/07/11) | `EmployerMembership` in BC-05 (userId → employerId, role) |
+
+---
+
+## F. Answers log
+
+**Answer (2026-11-28, user)**, given at the start of Phase 0. Asked by the orchestrator.
+
+| ID | Answer | Recorded in |
+|---|---|---|
+| Q-STACK-01 | **Java 21 LTS** | `state.json` → `stack` |
+| Q-STACK-02 | **Spring Boot 3.x latest** | `state.json` → `stack` |
+| Q-STACK-03 | **Gradle (Kotlin DSL)**. *Not* the suggested Maven. Each layer folder becomes a Gradle subproject. | `state.json` → `stack` |
+| Q-STACK-04 | **PostgreSQL, one schema per module**, no cross-schema FKs | `state.json` → `stack` |
+| Q-STACK-05 | **In-process outbox relay** (transactional outbox + inbox); Kafka/RabbitMQ later behind the same port | `state.json` → `stack` |
+| Q-STACK-06…11 | Defaults accepted: ArchUnit, PIT, JaCoCo ≥ 85%, Testcontainers PostgreSQL, OpenSearch, `org.jobsite` | `state.json` → `stack` |
+| Q-INPUT-01 | **Agents derive the packages (Phase 0b), the human approves at G0** | `BUILD_ORCHESTRATOR.md` §5 Phase 0b |
+| Q-INPUT-02 | **15 modules confirmed**, numbering as in `state.json` | `state.json` → `modules` |
+| Q-INPUT-03, 05 | Defaults accepted | `Vault/README.md` |
+| Q-SCOPE-01 | **Yes, Application Tracking (BC-13) is in Phase 1** | `state.json` BC-13 → `TODO`; srs-doc Tactical Design §14, Event Map, US-82–84 |
+| Q-DOM-02, 03, 05–10 | Defaults accepted (CSV import; `Suspended` status = yes; no verification needed to publish; shortlist summaries only; ESCO/ISCO-08 seed; gender justification reviewed by moderation; consent opt-in; confidence threshold 70) | srs-doc US-41, US-57, US-27, glossary CSV |
+| Q-GAP-01 | **IAM publishes `UserAccountActivated`**; JSP and EMP subscribe | srs-doc Event Map #45, Tactical Design §6, §7, §15 |
+| Q-GAP-02 | **One `SeekerDataPurged` event with a `context` field** (CVA, MR, JD, ACT, APP, IAM, DLS) | srs-doc Event Map #46, Tactical Design §16.1 |
+| Q-GAP-03, 07 | Same as Q-DOM-03 / Q-DOM-02: defaults accepted | — |
+| Q-GAP-04 | Default accepted: keep one `JobPublished`, consumers upsert idempotently | — |
+| Q-GAP-05 | Default accepted: Notification looks up contact data synchronously from IAM (`ContactLookup` port) | to be added in BC-15 package |
+| Q-GAP-08 | Default accepted: consent on `JobSeeker` + **`BehaviorConsentChanged`** event | srs-doc Event Map #47, Tactical Design §6, §12 |
+| Q-GAP-09 | **`EmployerMembership` in BC-05** (userAccountId → employerId, role OWNER/RECRUITER), exposed via `EmployerMembershipReader` | srs-doc Tactical Design §7.1 |
+
+### Still open after 2026-11-28
+
+| ID | Type | Needed by |
+|---|---|---|
+| Q-PROC-01 | BLOCKING | Gate G2, before contracts are locked (event versioning policy) |
+| Q-DOM-04 / Q-GAP-06 | BLOCKING | BC-15 channel slices (wave 7): which events notify by SMS vs email vs in-app |
+| Q-PROC-02 | DEFAULTABLE | Phase 2b (saga catalog) |
+
+---
+
+## G. Phase 0b cross-read (architect, 2026-11-28)
+
+Source: `build/reviews/P0b.cross-read.arch.md` (findings XR-01…XR-50). This section consolidates all 206 Appendix A question IDs from the 16 drafts (FND + BC-01…BC-15). Every source ID appears once below, in G.1–G.5, or under "already open in §F". Sections A–F are unchanged. Q-PROC-01 (= FND-Q01) and Q-DOM-04 (= FND-Q15 = BC15-Q00) stay open as listed in §F and are not re-asked here.
+
+### G.1 BLOCKING event gaps: proposed resolutions (decide at G0)
+
+Numbering continues the Event Map. All payloads carry IDs plus minimum fields and use kernel typed IDs. `aggregateId()` = the first ID unless stated otherwise.
+
+| ID | Gap | Type | Proposed resolution (event, publisher, payload, consumers) | Source IDs merged |
+|---|---|---|---|---|
+| G-EV-01 | Seeker reactivation has no event | BLOCKING (reactivation slices BC-04/11/12) | **`JobSeekerReactivated` #48**. Publisher BC-04 (`JobSeeker`) on `ReactivateJobSeeker` (self or admin). Payload `JobSeekerId jobSeekerId, boolean byAdmin, Instant reactivatedAt`. Consumers: MR → `active=true` + seeker recalculation; JD → resume saved-search alerts; NTF → `SEEKER_REACTIVATED`; ACT → log. Self-deactivated seekers can still log in (BC01-Q07); admin reactivation re-enables IAM via BO. | BC04-Q03, BC11-Q06 |
+| G-EV-02 | Officer rejection has no event (US-31 AC3) | BLOCKING (reject-notification slice) | **`EmployerVerificationRejected` #49**. Publisher BC-05 (`VerificationRequest`, aggregateId = employerId). Payload `EmployerId employerId, String reason, Instant rejectedAt`. Consumer: NTF → `EMPLOYER_VERIFICATION_REJECTED` with the reason. Employer `verificationStatus` returns to `UNVERIFIED`. BO already removes the queue entry on its own accepted command. | BC05-Q02, BC14-Q13 |
+| G-EV-03 | Verification revocation has no event (US-32 AC3) | BLOCKING (revoke slice) | **`EmployerVerificationRevoked` #50**. Publisher BC-05 (`Employer`). Payload `EmployerId employerId, String reason, Instant revokedAt`. Consumers: JD → badge off on all listings; NTF → `EMPLOYER_VERIFICATION_REVOKED`. BC-14 adds a `RevokeEmployerVerification` command (VERIFICATION_OFFICER, ADMIN). The alternative of reusing #21c is rejected. | BC05-Q03, BC12-Q03 |
+| G-EV-04 | Reinstating an employer has no event | BLOCKING (reinstate slice) | **`EmployerReactivated` #51**. Publisher BC-05 (`Employer`) on `ReinstateEmployer`. Payload `EmployerId employerId, Instant reactivatedAt`. Consumers: MR → `employerActive=true` for the employer's jobs; NTF → `EMPLOYER_REACTIVATED`. JP does not auto-resume postings: they return via #22 when the employer resumes them. BO re-enables member logins synchronously. | BC05-Q04 |
+| G-EV-05 | Employer candidate searches are not recorded (US-47 AC4, FR-117) | BLOCKING (AC-BC11-31) | **`CandidateSearchPerformed` #52**. Publisher BC-11 (`CandidateSearch`, aggregateId = employerId). Payload `EmployerId employerId, UserAccountId searchedBy, JobPostingId jobPostingId /*nullable*/, List<String> skillCodes, int resultCount`. Consumer: ACT → `CANDIDATE_SEARCHED` employer activity. No behavior signal and no seeker data, so it is outside the purge scope. Employer profile views (US-80 AC1) are not in Phase 1. | BC11-Q08, BC10-Q03 |
+| G-EV-06 | No account-deletion-completed signal; NTF confirmation races IAM's contact purge | BLOCKING (AccountDeletion completion + confirmation) | **`AccountDeletionCompleted` #53**. Publisher BC-04 (`JobSeeker`) when the process manager reaches `COMPLETED`, before `MarkJobSeekerDeleted`. Payload `JobSeekerId jobSeekerId, Instant requestedAt, Instant completedAt`. Consumer: NTF sends the final confirmation to a contact snapshot and then erases the snapshot. Race fix: on #8, NTF looks up the contact via `ContactLookup`, stores it in `pending_deletion_confirmation` and sends "request received" (deduped per `jobSeekerId`, so STALLED re-publishes do not resend). IAM's #8 handler disables login at once but erases contact data and acks #46 only after `identity-access.deletion-contact-grace-minutes` (default 60). NTF purges its own data without an ack (the 7-context list from §F stays). | BC04-Q04, FND-Q09, BC15-Q06 |
+| G-EV-07 | FR-119 live login dashboard (US-61) has no login/session events | BLOCKING (US-61 only; nothing planned) | **No new event.** US-61 stays out of Phase 1 until MoL confirms. If confirmed: BC-01 exposes `SessionReader { activeSessions(int limit); recentLogins(Instant since, int limit); }`, read synchronously by BC-14. No ACT involvement. | BC10-Q07, BC14-Q10 |
+
+### G.2 Cross-module questions (consolidated)
+
+All DEFAULTABLE. The default applies unless the human overrides it at the named gate.
+
+| ID | Question | Type / gate | Proposed default | Source IDs merged |
+|---|---|---|---|---|
+| G-XQ-01 | Where and how is `SeekerDataPurged` (#46) defined? Today there are 4 copies in 3 shapes. | DEFAULTABLE (G0) | Defined once in BC-04 `contracts.events`: `SeekerDataPurged(JobSeekerId jobSeekerId, PurgeContext context, Instant purgedAt)`, `enum PurgeContext {CVA, MR, JD, ACT, APP, IAM, DLS}`, aggregateType `JobSeeker`. The 7 publishers keep no copies. (XR-01) | FND-Q04 |
+| G-XQ-02 | May `contracts.api` return `Result`/`Error` (in `buildingblocks.domain`, forbidden by R3)? | DEFAULTABLE (G0) | Yes. Amend R3 to allow exactly `buildingblocks.domain.{Result, Error, ErrorKind}` alongside `buildingblocks.contracts` / `sharedkernel`. BC-11 drops `PolicyChangeOutcome`. (XR-02) | FND-Q02, BC11-Q18 |
+| G-XQ-03 | `UserAccountId` in the kernel, and BC-01 duplicating kernel `Role`/`CurrentUser`? | DEFAULTABLE (G0) | `UserAccountId` lives in `sharedkernel`. BC-01 removes its own `UserAccountId`, `Role`, `CurrentUser` and `AuthenticatedUser`. All modules use kernel `CurrentUser.actor()`. (XR-03) | FND-Q03, BC04-Q14, BC05-Q13 |
+| G-XQ-04 | Where does the Schema.org Published Language live without a contracts→contracts dependency? | DEFAULTABLE (G0) | `CanonicalJobPosting` and `CanonicalLocation` go in `buildingblocks.sharedkernel.schemaorg`. Compliance stays in the BC-07 domain, exposed as `JobPostingSchemaCompliance` in `contracts.api`. BC-08 calls it via port + adapter. BC-07 `contracts.schema` is dropped. (XR-04) | FND-Q05, BC07-Q01 |
+| G-XQ-05 | `ResumeParsed` (#10) carries CV text including PERSONAL/CONTACT sections; outbox/inbox rows are kept permanently. | DEFAULTABLE (G0) | #10 carries IDs and counts only. BC-09 exposes `ParsedResumeReader.findExtractedFields(parsedResumeId)`, which BC-04 calls. #5 stays IDs-only, and BC-09 reads corrected values via the new BC-04 `findParseDecisions`. Alternative: keep raw values, exclude PERSONAL/CONTACT, and scrub outbox/inbox payloads on purge. (XR-05) | BC04-Q01, BC09-Q01, BC09-Q02 |
+| G-XQ-06 | Events carry IDs only, so consumers read details synchronously. Accept read-through calls and add them to Event Map §6? | DEFAULTABLE (G0) | Yes. JD→JP, JD→EMP, JD→CVA, MR→CVA `MatchingProfileReader`, CVA→JSP/JP, APP→JSP/JP/EMP/DLS, NTF→IAM/EMP/JP/APP, PI→JP, *→TAX. Calls run outside scoring loops. (review §2.3) | BC07-Q02, BC12-Q01, BC09-Q03, BC11-Q01 |
+| G-XQ-07 | Event Map subscriber/trigger corrections. | DEFAULTABLE (G0) | MR subscribes to #22. IAM and CVA subscribe to #39. In #37's triggers, "#38" becomes "#40", and #41/#42 are added. JD reaction to #7 = no-op, to #9 = suspend alerts. (review §1.3) | BC10-Q02, BC11-Q19, BC12-Q07 |
+| G-XQ-08 | Payload fields beyond the EM "key payload" column. | DEFAULTABLE (G2) | Accept as **version 1** fields (before lock, so Q-PROC-01 does not apply): #18 weights/reason/rolledBackFromVersion, #33 delivery, #35 sourceName, #37 occurredAt, #38 auditEntryId/outcome, #40 employerId, #41 jobSeekerId/jobPostingId/employerId. Drop the #19 `ownerUserAccountId` proposal. (XR-32) | BC08-Q01, BC11-Q17, BC12-Q12, BC14-Q02 |
+| G-XQ-09 | How does NTF find recipients and display data? | DEFAULTABLE (G2) | BC-05 `EmployerMembershipReader.memberUserAccountIds(EmployerId)`, used by NTF and BO (all active members get the message). The #26/#28 job owner comes via `JobPostingReader`. #24 is not notified in Phase 1. Templates use the job title and neutral salutations (no personal names until BC-01 adds a display name). (XR-14, XR-35) | BC05-Q10, BC07-Q10, BC13-Q03, BC14-Q03, BC15-Q02, BC15-Q03, BC15-Q04 |
+| G-XQ-10 | New additive provider APIs that consumers need. | DEFAULTABLE (G0) | Accept: BC-03 `publicUrl` (logo/image), BC-04 `findParseDecisions` + `currentResumeDocumentId`, BC-05 `EmployerAdminReader.search` + `EmployerVerificationReader.documentUrl`, BC-06 `featuredJobPostingIds` + `findArticleUrl`, BC-07 `JobPostingAdminReader` (list, statusHistory, countPublished). Report types that still lack a source return 503 `BACK_OFFICE_REPORT_NOT_AVAILABLE`. (review §2.2) | BC08-Q07, BC12-Q05, BC12-Q09, BC13-Q01, BC14-Q04, BC14-Q07, BC14-Q09 |
+| G-XQ-11 | Who disables IAM login on ban/deactivation? | DEFAULTABLE (G0) | BC-14 calls `IdentityProvider.disableUserAccount` / `enableUserAccount` (per member for employers) after the owner accepts. A seeker's own deactivation does not disable login. Ban = `Deactivate(byAdmin=true)` + IAM disable. | BC01-Q07, BC04-Q13 |
+| G-XQ-12 | Identity equalities. | DEFAULTABLE (G0) | IAM generates `UserAccountId`. `JobSeekerId.value` = `UserAccountId.value`. `AdminId.value` = `UserAccountId.value`. `EmployerId` is separate (linked by membership). | BC01-Q10, BC14-Q08 |
+| G-XQ-13 | How are STAFF, recruiter and partner accounts created? | DEFAULTABLE (G0) | STAFF are created by ADMIN (`POST /staff-accounts`, MFA at first login, one seeded bootstrap ADMIN). Recruiters: the OWNER adds an existing IAM user, and BC-05 calls the new `grantEmployerRole`; the invitation flow is deferred. PARTNER: the role exists, but no Phase 1 endpoint requires it; the registering user holds the `PARTNER` role, one user per partner. | BC01-Q09, BC05-Q11, BC08-Q02, FND-Q14 |
+| G-XQ-14 | MFA method, roles, and the stub in Phase 1. | DEFAULTABLE (G0) | TOTP. Mandatory for ADMIN, VERIFICATION_OFFICER, CONTENT_EDITOR and MATCHING_POLICY_OWNER. The stub header `mfa=true` is accepted until Keycloak. Keep the NFR-22 citation. | FND-Q12, FND-Q17, BC01-Q06 |
+| G-XQ-15 | System-setting keys and who consumes #39. | DEFAULTABLE (G0) | Keys start with the module folder (`identity-access.*`; BC-01 renames `iam.*`). BC-14 seeds every key. IAM and CVA consume #39. BC-10 and BC-15 use application properties in Phase 1 (#39 later). (XR-26) | BC01-Q03, BC14-Q06, BC10-Q01, BC15-Q10 |
+| G-XQ-16 | Retention periods. | DEFAULTABLE (G0) | Keep business events permanently. Activity events and records: 365 days (`jobsite.retention.activity-days`). Store search keywords normalized (≤ 100 chars). IAM access log: keep opaque rows after purge for `identity-access.access-log-retention-days=365`. | FND-Q06, BC10-Q06, BC01-Q08 |
+| G-XQ-17 | Seeker purge: delete or anonymise business records? | DEFAULTABLE (G0; legal check advised) | Delete non-business records. Anonymise business records (applications, activity of business type): remove seeker IDs and snapshots, keep type/status/time for Phase 2 statistics. Purged applications are hidden from employers. | BC10-Q09, BC13-Q02 (purge part) |
+| G-XQ-18 | AccountDeletion ack timeout and STALLED behaviour. | DEFAULTABLE (Phase 2b) | 72 h timeout; reconciler every 15 min; STALLED → alert + metric + re-publish #8 every 24 h. Subscribers purge and ack idempotently. NTF dedupes the confirmation per seeker (XR-36). | BC04-Q02 |
+| G-XQ-19 | Several aggregates of one module in one transaction (exception to TD §2 rule 2)? | DEFAULTABLE (G0) | Allowed only when no invariant spans them and the package names the exception: taxonomy release publish, CVA purge, MR recalculation chunks (≤ 200) and purge. Recorded in Foundations §6.2. | BC02-Q01, BC09-Q11, BC11-Q12 |
+| G-XQ-20 | Transaction boundary when BO (or any handler) calls another module's command API. | DEFAULTABLE (G1) | New kernel rule K-47: a nested cross-module `send` runs in a new transaction (REQUIRES_NEW); a nested `ask` joins read-only. BO audits after the owner returns; a crash in between loses one audit entry (logged). | BC14-Q01 |
+| G-XQ-21 | Upload limits (BC-03 and BC-05 conflict). | DEFAULTABLE (G0) | Single source BC-03 `uploadPolicy`: CV 5 MB PDF/DOCX/TXT; supplementary 5 MB PDF/JPEG/PNG; company documents 5 MB PDF/JPEG/PNG; logo 2 MB PNG/JPEG; images 2 MB PNG/JPEG, max 10. | BC03-Q01, BC04-Q06, BC05-Q09 |
+| G-XQ-22 | Phase 1 generic adapters: translation stub, and CMS build vs buy (Foundations §7.3 says content is stored in the `content` schema). | DEFAULTABLE (G0) | Translator stub returns the source text (Foundations). Content: an external headless CMS (Strapi/Directus) does the authoring, and BC-06 reads only through `ContentReader`. Foundations §7.3 is updated accordingly. | BC03-Q02, BC06-Q01 |
+| G-XQ-23 | Taxonomy code format. | DEFAULTABLE (G0) | Foundations K-11: trimmed, ≤ 64 chars, `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (allows `/` for ESCO). BC-02 may tighten. | FND-Q07, BC02-Q06 |
+| G-XQ-24 | `Location` reference data (governorate/locality, West Bank/Gaza split). | DEFAULTABLE (G0) | Phase 1 seeds a `GOVERNORATE` list (with region WEST_BANK/GAZA as an item attribute). Locality is optional, validated against a flat `LOCALITY` list if present, and never defaulted. The parent check is deferred. | BC02-Q07 |
+| G-XQ-25 | Palestinian mobile format. | DEFAULTABLE (G0) | E.164 `^\+97[02]5[69]\d{7}$`, validated in BC-01 (owner of contact data). BC-04/05 pass it through. | BC04-Q10 |
+| G-XQ-26 | Default profile visibility at registration (MR must know it). | DEFAULTABLE (G0) | `PUBLIC`. MR config `jobsite.matching.default-visibility` has the same value. | BC04-Q12, BC11-Q05 |
+| G-XQ-27 | Build a matching profile for seekers not yet eligible (Level 2 + ACTIVE)? | DEFAULTABLE (G0) | Publish #12 only when `eligibleForMatching`. The first #4 after Level 2 triggers the first build. | BC09-Q04 |
+| G-XQ-28 | Seeker languages and job training programs have no source. | DEFAULTABLE (G0) | Both stay empty in Phase 1. MR treats TRAINING as not applicable. | BC04-Q08, BC09-Q07 |
+| G-XQ-29 | Unknown seeker data (e.g. no experience). | DEFAULTABLE (G0) | Unknown (null), never 0. Neutral for scoring. Does not satisfy a set minimum. | BC09-Q15, BC11-Q15 |
+| G-XQ-30 | Preference changes (#6) do not refresh the CVA profile. | DEFAULTABLE (G0) | MR overlays the latest #6 values and recalculates. Alternative: BC-04 also publishes #4 `["PREFERENCES"]`. | BC11-Q20 |
+| G-XQ-31 | Search ranking, match % and sync budgets. | DEFAULTABLE (G1) | `matchPercentages` includes below-threshold scores (display only). Logged-in seekers: top 200 hits by relevance, re-ordered by match %. Term weights EXACT 1.0, SYNONYM/TRANSLATION 0.7. Timeouts: BC-11 800 ms, BC-09 500 ms, with graceful degradation. | BC09-Q13, BC11-Q11, BC12-Q06, BC12-Q13 |
+| G-XQ-32 | Actor identity in activity events (guest session, searcher type, consent). | DEFAULTABLE (G0) | Add `ActorType.SYSTEM` in ACT. `searcherId`/`viewerId` are treated as SEEKER. The front-end sends `X-Guest-Session-Id` (random UUID). JD always emits; BC-10 applies consent when deriving signals. | BC10-Q04, BC12-Q14, BC12-Q15 |
+| G-XQ-33 | What personal data do employers see for candidates and applicants (name, contact, photo)? | DEFAULTABLE (G0; MoL/PEF confirm) | BC-04 adds an employer-facing profile read (PUBLIC + ACTIVE seekers only, `fieldVisibility` applied). Applications: confirmed profile + CV link only. Contact disclosure is decided with MoL/PEF. | BC11-Q09, BC13-Q09 |
+| G-XQ-34 | Employer role matrix. | DEFAULTABLE (G0) | OWNER: company profile, media, documents, members. RECRUITER: reads the company profile. Both have full posting rights for their employer. | BC05-Q08, BC07-Q11 |
+| G-XQ-35 | Who composes the employer dashboard (US-35) metrics? | DEFAULTABLE (G0) | The front-end composes BC-05 header + BC-07 list + BC-11 matched/shortlisted counts + BC-10 view/save counts (read APIs). | BC05-Q12, BC07-Q15, BC11-Q21 |
+| G-XQ-36 | Front-end-only ACs have no module. | DEFAULTABLE (G0) | Backend supplies supporting APIs. UI behaviour is traced as "gap: front-end" until a front-end workstream exists. | BC01-Q11, BC06-Q05 |
+| G-XQ-37 | Events listed in the Bounded-Contexts CSV but not in the Event Map (`UserAuthenticated`, `PasswordReset`, `SkillAdded`, `ArticlePublished`, `JobPosted`, `DataMappingConfigured`, …). | DEFAULTABLE (G0) | The Event Map wins; none are implemented. | BC06-Q07, BC07-Q16, BC08-Q09, BC12-Q16 |
+| G-XQ-38 | Required Schema.org fields and the `ContractType` → `employmentType` mapping. | DEFAULTABLE (G0) | title, description, datePosted, validThrough, employmentType, jobLocation or `TELECOMMUTE`, hiringOrganization.name (employer: from BC-05 at render time; partner: mapped field, else sourceName). Partners also need URL and IDENTIFIER. Mapping FULL_TIME→FULL_TIME, PART_TIME→PART_TIME, TRAINING→INTERN, PROJECT_BASED→CONTRACTOR. | BC07-Q03, BC08-Q13 |
+| G-XQ-39 | Partner postings: optional structured fields; may CVA fill empty fields from the description? | DEFAULTABLE (G0) | Optional for partner source; codes must be active if present. CVA may fill only **empty** fields (occupation, experienceRange) when the text explicitly states the value, and records them in `inferredFields`. | BC07-Q05, BC09-Q06 |
+| G-XQ-40 | Partner re-import of a known ref; suspended partner. | DEFAULTABLE (G0) | JP decides new vs update; PI keeps a hash only to skip unchanged rows. EXPIRED + future validThrough → renew (#22). PAUSED/SUSPENDED → update fields, no event. ARCHIVED → reject. A suspended partner's existing postings are untouched; new imports are refused. | BC07-Q09, BC08-Q04, BC08-Q11 |
+| G-XQ-41 | Import failures in JP are invisible to the PI import report. | DEFAULTABLE (G0) | PI reports its own row errors (`import_run`, async, 202). JP failures → inbox REJECTED + ops dashboard. No feedback event in Phase 1. | BC07-Q13, BC08-Q05 |
+| G-XQ-42 | Admin "remove" posting, and applications of removed jobs. | DEFAULTABLE (G0) | BO sends suspend and then remove (two audited calls). #28 closes open applications, so APP does not subscribe to #27. (XR-27) | BC07-Q12, BC13-Q06 |
+| G-XQ-43 | Who sends activation, reset and verification codes? | DEFAULTABLE (G0) | IAM, through its own `IdentityMessageSender` (codes never travel in events). BC-15 may still send a welcome e-mail on #1/#19. | BC01-Q01 |
+| G-XQ-44 | Typed IDs and field names in event payloads (`userId` vs `userAccountId`). | DEFAULTABLE (G0) | All publishers use kernel typed IDs (wire unchanged). #43 and #45 both use `userAccountId`, and the EM text is updated. (XR-23, XR-49) | BC01-Q12 |
+
+### G.3 Module-local questions that need domain or legal input
+
+| ID | Question | Type | Proposed default | Source |
+|---|---|---|---|---|
+| G-HQ-01 | US-60 AC1 asks for custom roles and a permission catalog. | DEFAULTABLE (G0) | Fixed 9 roles in Phase 1; ADMIN assigns/revokes. Custom roles deferred (gap). | BC01-Q05 |
+| G-HQ-02 | Data export scope and format (NFR-37). | DEFAULTABLE (G0) | JSP-owned data only, JSON, available until `DELETED`. | BC04-Q05 |
+| G-HQ-03 | Phase 1 scoring rules, unknown/N-A handling, `OverallFit` bands. | DEFAULTABLE (G1; MPO may tune) | As in BC-11 §7.1. | BC11-Q02 |
+| G-HQ-04 | Seed matching policy v1. | DEFAULTABLE (G0) | SKILLS 0.40, EXPERIENCE 0.20, EDUCATION 0.15, LOCATION 0.10, SALARY 0.10, TRAINING 0.05; threshold 60; shortlist size 100. | BC11-Q03 |
+| G-HQ-05 | A "legally valid" gender requirement cannot filter, because MR has no gender (D4). | DEFAULTABLE (G0; legal reading to confirm) | Carried and displayed, never filters or scores. | BC11-Q07 |
+| G-HQ-06 | FR-38 "add and manage core entities" via admin. | DEFAULTABLE (G0) | "Manage" = the routed BO commands; admin create/edit deferred (gap). | BC14-Q05 |
+
+### G.4 Module-local defaults: accept en bloc at G0
+
+The defaults are as written in each package's Appendix A. No cross-module conflict was found.
+
+| Package | IDs |
+|---|---|
+| 00-Shared-Foundations | FND-Q08, Q10, Q11, Q13, Q16, Q18, Q19, Q20 |
+| BC-01 | BC01-Q02, Q04 |
+| BC-02 | BC02-Q02, Q03, Q04, Q05, Q08 |
+| BC-03 | BC03-Q03, Q04, Q05, Q06 |
+| BC-04 | BC04-Q09, Q11 |
+| BC-05 | BC05-Q01, Q05, Q06, Q07 |
+| BC-06 | BC06-Q02, Q03, Q04, Q06 |
+| BC-07 | BC07-Q04, Q06, Q07, Q08, Q14, Q17 |
+| BC-08 | BC08-Q03, Q06, Q08, Q10, Q12 |
+| BC-09 | BC09-Q05, Q12, Q14 |
+| BC-10 | BC10-Q05, Q08 |
+| BC-11 | BC11-Q04, Q10, Q13, Q14, Q16 |
+| BC-12 | BC12-Q04, Q08, Q10, Q11 |
+| BC-13 | BC13-Q04, Q05, Q07, Q08, Q10 (and the CV-link part of Q02) |
+| BC-14 | BC14-Q12 |
+| BC-15 | BC15-Q01, Q05 (finalised with Q-DOM-04), Q07, Q08, Q09, Q11 |
+
+### G.5 Closed by the cross-read (no human decision needed)
+
+| ID | Closed how |
+|---|---|
+| BC04-Q07 | BC-01 is the provider; BC-04/05 adapters map to `createUserAccount`, plus the new `deleteUnactivatedAccount` / `grantEmployerRole` (XR-13). |
+| BC09-Q08 | BC-02 `TaxonomyReader` names are authoritative; consumers map in adapters (XR-47). |
+| BC09-Q09 | BC-02 owns the #36 shape (XR-24). |
+| BC09-Q10 | Key `cv-job-analysis.low-confidence-threshold` is already identical in BC-09 and BC-14. |
+| BC12-Q02 | BC-05 already exposes `EmployerPublicProfileReader` (superset of the fields). |
+| BC14-Q11 | The BC-11 package now exists; the port aligns to `MatchingPolicyAdminApi` (XR-20). |
+
+### G.6 Counts
+
+- Consolidated questions: **7 BLOCKING** (G-EV-01…07) and **50 DEFAULTABLE** (G-XQ-01…44, G-HQ-01…06).
+- Plus 66 module-local defaults (G.4) and 6 closed IDs (G.5).
+- Q-PROC-01 and Q-DOM-04 remain open per §F.
+
+---
+
+## H. Gate G0 answers (2026-11-30)
+
+**Answer (2026-11-30, user)**, asked by the orchestrator after the Phase 0b cross-read.
+
+| ID | Answer | Recorded in |
+|---|---|---|
+| G-EV-01…06 | **Accepted all 6 new events**: #48 `JobSeekerReactivated`, #49 `EmployerVerificationRejected`, #50 `EmployerVerificationRevoked`, #51 `EmployerReactivated`, #52 `CandidateSearchPerformed`, #53 `AccountDeletionCompleted` (+ IAM contact grace period, default 60 min) | srs-doc Event Map §2, §3; Vault re-synced |
+| G-EV-07 | **US-61 / FR-119 out of Phase 1** until MoL confirms (SessionReader later, no event) | srs-doc US-61 = Deferred |
+| G-XQ-01…44, G-HQ-01…06, §G.4 | **All defaults accepted.** Flagged for MoL/PEF confirmation (non-blocking): G-XQ-17 (anonymise vs delete on purge), G-XQ-33 (personal data shown to employers), G-HQ-05 (gender requirement displayed, never filters) | this section |
+| Q-PROC-01 (= FND-Q01) | **Additive-only.** Fields may only be added; a breaking change gets a new event type | srs-doc Event Map §7 rule 4 |
+| Q-DOM-04 (= FND-Q15, BC15-Q00, Q-GAP-06) | **SMS only for essentials** (activation/OTP, password reset, employer registration — sent by IAM — and account locked). **Email + in-app** for verification results, matches/shortlists, saved-search alerts, job expiry/suspension, application status, deletion confirmation. **Weekly digest:** email + in-app. Users may turn off non-essential email/in-app per type. | srs-doc Event Map §8 item 4 |
+| Event Map edits | Cross-read §1.3 items 1–6 and §2.3 sync calls applied by the orchestrator | srs-doc Event Map |
+
+**No BLOCKING questions remain open.** Next: package revision (all 16) per `build/reviews/P0b.cross-read.arch.md` "Package revision list" + §G + §H, then final human approval at G0.
+
+---
+
+## I. Gate G0 final approval (2026-11-30)
+
+**Answer (2026-11-30, user)**, asked by the orchestrator after the batch-4 package revisions.
+
+| ID | Answer |
+|---|---|
+| BC15-Q12 / FND C-5 | **Mandatory (cannot be switched off):** account locked (#43), deletion "request received" + final confirmation (#8, #53), job suspended (#28), verification rejected/revoked (#49, #50). Every other email/in-app type stays optional. |
+| BC-01 C-3 | **Recruiters self-register** a basic IAM account (email + mobile OTP). The employer OWNER then adds them by email; BC-05 calls `grantEmployerRole`. No invitation emails in Phase 1. |
+| BC-11 C-1 | **Accepted:** weekly recommendation issue (≤ 10 aggregates) and apply/dismiss on one seeker–job pair become a named Foundations §6.2 multi-aggregate exception. |
+| BC-09 C-2 | **Accepted:** CVA subscribes to #48 `JobSeekerReactivated` and rebuilds the Seeker Matching Profile (Event Map updated). |
+| BC-01 C-1 | **Accepted:** shared kernel gets a request-filter hook for role refresh and the idle-session check (US-60 AC3, US-64 AC1). |
+| Other Appendix C notes (all packages) | **Resolve in Phase 2** contract cross-check. Collected in `build/design/Phase2_Checklist.md`. No extra revision round. |
+| **G0** | **Approved.** The 16 revised packages are copied to `Vault/Handover_Packages/` (read-only). **Phase 1 starts.** |

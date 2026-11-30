@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+/out/
+**/out/
+build-logic/.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Pipeline gate logs (state dir build/ itself is tracked)
+build/gates/*.log
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# OS
+.DS_Store
+
+# Local runtime data
+/data/
