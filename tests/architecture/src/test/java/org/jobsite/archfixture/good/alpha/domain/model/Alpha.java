@@ -17,7 +17,7 @@ public class Alpha extends AggregateRoot<AlphaId> {
 
   public void rename(AlphaName newName, Instant now) {
     this.name = newName;
-    raise(new AlphaRenamed(id().value(), newName.value(), now));
+    raise(new AlphaRenamed(id(), newName.value(), now));
   }
 
   public AlphaName name() {

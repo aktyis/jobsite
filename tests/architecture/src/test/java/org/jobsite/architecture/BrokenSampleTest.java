@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Negative tests (Foundations §4 "each rule MUST have a deliberately broken sample"): every rule
@@ -55,7 +56,11 @@ class BrokenSampleTest {
                   A + "infrastructure.adapter.InfrastructureUsesApi",
                   A + "domain.model.DomainUsesApplication")),
           Map.entry("R05", List.of(A + "api.ApiUsesAggregate", A + "api.ApiUsesRepository")),
-          Map.entry("R06", List.of(A + "application.command.ApplicationUsesJdbc")),
+          Map.entry(
+              "R06",
+              List.of(
+                  A + "application.command.ApplicationUsesJdbc",
+                  A + "application.testing.ModuleTestingLookAlike")),
           Map.entry(
               "R07",
               List.of(
@@ -83,9 +88,18 @@ class BrokenSampleTest {
                   A + "infrastructure.adapter.MainInModule declares main",
                   A + "infrastructure.config.BootAppInModule is @SpringBootApplication",
                   A + "application.ApplicationConfiguration is (meta-)annotated @Configuration",
-                  A + "infrastructure.adapter.UsesHost")),
+                  A + "infrastructure.adapter.UsesHost",
+                  A + "application.testing.ModuleTestingLookAlike is (meta-)annotated")),
           Map.entry("R12", List.of(BK + "contracts.KernelKnowsModule")),
-          Map.entry("R13", List.of(A + "domain.model.CycleA", A + "domain.policy.CycleB")),
+          Map.entry(
+              "R13",
+              List.of(
+                  A + "domain.model.CycleA",
+                  A + "domain.policy.CycleB",
+                  A + "domain.model.CycleModelSide",
+                  A + "domain.service.CycleServiceSide",
+                  A + "domain.event.ViaEvent",
+                  A + "domain.repository.ViaRepository")),
           Map.entry("R14", List.of(A + "domain.model.MutableValue", A + "domain.event.ClassEvent")),
           Map.entry("R15", List.of(A + "domain.model.TwoComponentId")),
           Map.entry(
@@ -188,5 +202,26 @@ class BrokenSampleTest {
     assertThat(details)
         .as(ruleId + " report:%n%s", details.stream().collect(Collectors.joining("\n")))
         .anyMatch(d -> d.contains(fragment));
+  }
+
+  /**
+   * questions.md §J Q-8: R6 and R11 exempt exactly {@code buildingblocks.testing..}. In the
+   * broken-kernel scope the class in {@code brokenkernel.testing} is not reported, while the same
+   * class in the look-alike package {@code brokenkernel.testingx} is.
+   */
+  @ParameterizedTest(name = "{0}: buildingblocks.testing exempt, testingx look-alike reported")
+  @ValueSource(strings = {"R06", "R11"})
+  void testing_exemption_is_exact(String ruleId) {
+    List<String> details =
+        new JobSiteRules(Fixtures.brokenKernel())
+            .all()
+            .get(ruleId)
+            .evaluate(BROKEN)
+            .getFailureReport()
+            .getDetails();
+    assertThat(details)
+        .as(ruleId + " report:%n%s", String.join("\n", details))
+        .anyMatch(d -> d.contains(BK + "testingx.LookAlikeTestConfiguration"))
+        .noneMatch(d -> d.contains(BK + "testing.ExemptTestConfiguration"));
   }
 }

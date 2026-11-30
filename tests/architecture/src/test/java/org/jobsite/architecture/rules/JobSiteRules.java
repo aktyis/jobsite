@@ -17,6 +17,8 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.dependencies.SliceAssignment;
+import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -293,15 +295,17 @@ public final class JobSiteRules {
     return noClasses()
         .that(
             describe(
-                "are not in a module's infrastructure, buildingblocks.infrastructure or host",
+                "are not in a module's infrastructure, buildingblocks.infrastructure,"
+                    + " buildingblocks.testing (test-only, §J Q-8) or host",
                 c ->
                     !(s.inLayer(c, "infrastructure")
                         || s.inKernel(c, "infrastructure")
+                        || s.inKernel(c, "testing")
                         || s.inHost(c))))
         .should()
         .dependOnClassesThat()
         .resideInAnyPackage(PERSISTENCE_PACKAGES)
-        .because("Foundations §4 R6")
+        .because("Foundations §4 R6; buildingblocks.testing exempt (questions.md §J Q-8)")
         .allowEmptyShould(true);
   }
 
@@ -441,8 +445,8 @@ public final class JobSiteRules {
                     + " on host unless in host") {
               @Override
               public void check(JavaClass c, ConditionEvents events) {
-                if (s.inHost(c)) {
-                  return;
+                if (s.inHost(c) || s.inKernel(c, "testing")) {
+                  return; // host; buildingblocks.testing is exempt (questions.md §J Q-8)
                 }
                 if (annotatedOrMeta(c, SPRING_BOOT_APPLICATION)) {
                   violated(events, c, c.getName() + " is @SpringBootApplication outside host");
@@ -469,7 +473,7 @@ public final class JobSiteRules {
                 }
               }
             })
-        .because("Foundations §4 R11")
+        .because("Foundations §4 R11; buildingblocks.testing exempt (questions.md §J Q-8)")
         .allowEmptyShould(true);
   }
 
@@ -483,15 +487,47 @@ public final class JobSiteRules {
   }
 
   /**
-   * R13: no cycles between the sub-packages of a module (one slice per module + sub-package path).
-   * Cross-module cycles at module level are legal by design (§2.2 rule 3) and are not checked.
+   * R13: no cycles between the sub-packages of a module (one slice per module + sub-package path,
+   * kernel and host likewise). Human decision (questions.md §J Q-2): {@code domain.model..} and
+   * {@code domain.event..} of one module form a single slice, so a cycle between exactly those two
+   * is allowed; every other cycle (also one passing through domain.event) still fails. Cross-module
+   * cycles at module level are legal by design (§2.2 rule 3) and are not checked.
    */
   public ArchRule r13NoPackageCycles() {
     return SlicesRuleDefinition.slices()
-        .matching(s.moduleRoot() + ".(*).(**)")
+        .assignedFrom(
+            new SliceAssignment() {
+              @Override
+              public SliceIdentifier getIdentifierOf(JavaClass c) {
+                String pkg = c.getPackageName();
+                if (!pkg.startsWith(s.moduleRoot() + ".")) {
+                  return SliceIdentifier.ignore();
+                }
+                List<String> parts =
+                    List.of(pkg.substring(s.moduleRoot().length() + 1).split("\\.", -1));
+                if (parts.size() < 2) {
+                  return SliceIdentifier.ignore();
+                }
+                String unit = parts.get(0);
+                if (s.inModule(c)
+                    && parts.size() >= 3
+                    && parts.get(1).equals("domain")
+                    && (parts.get(2).equals("model") || parts.get(2).equals("event"))) {
+                  return SliceIdentifier.of(unit, "domain.model+event");
+                }
+                return SliceIdentifier.of(unit, String.join(".", parts.subList(1, parts.size())));
+              }
+
+              @Override
+              public String getDescription() {
+                return "sub-packages of "
+                    + s.moduleRoot()
+                    + ".<unit> (domain.model and domain.event of a module form one slice)";
+              }
+            })
         .should()
         .beFreeOfCycles()
-        .because("Foundations §4 R13 (stricter reading: per sub-package)")
+        .because("Foundations §4 R13; domain.model <-> domain.event allowed (questions.md §J Q-2)")
         .allowEmptyShould(true);
   }
 
