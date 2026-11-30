@@ -7,7 +7,7 @@
 - **Gate G0 PASSED** (2026-11-30). Stack: Java 21, Spring Boot 3.x, Gradle (Kotlin DSL), PostgreSQL schema-per-module, in-process outbox. Event versioning: additive-only.
 - **Handover packages:** 16 approved packages in `Vault/Handover_Packages/` (Foundations + BC-01…BC-15). Open follow-ups: `build/design/Phase2_Checklist.md`.
 - **Scope:** BC-13 Application Tracking in Phase 1; US-61 / FR-119 deferred.
-- **Phase 1 Foundation in progress:** step 1.1 (platform-engineer: git init, Gradle skeleton, docker-compose, real `gate.sh`, health endpoint).
+- **Phase 1 Foundation in progress:** step 1.1 DONE (commit 55f68a8; GATE build PASS, GATE smoke PASS, health 200; local ports overridable via POSTGRES_PORT / APP_PORT / OPENSEARCH_PORT because 5432/8080 are busy on this machine). Step 1.2 DONE (165 ArchUnit tests, tests/architecture locked). Step 1.3 (test-designer: kernel tests) running.
 - **No BLOCKING questions open.** Legal/privacy defaults G-XQ-17, G-XQ-33, G-HQ-05 await MoL/PEF confirmation (non-blocking).
 
 ## Where things are

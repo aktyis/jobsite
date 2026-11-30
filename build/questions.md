@@ -257,3 +257,19 @@ The defaults are as written in each package's Appendix A. No cross-module confli
 | BC-01 C-1 | **Accepted:** shared kernel gets a request-filter hook for role refresh and the idle-session check (US-60 AC3, US-64 AC1). |
 | Other Appendix C notes (all packages) | **Resolve in Phase 2** contract cross-check. Collected in `build/design/Phase2_Checklist.md`. No extra revision round. |
 | **G0** | **Approved.** The 16 revised packages are copied to `Vault/Handover_Packages/` (read-only). **Phase 1 starts.** |
+
+## J. Phase 1 step 1.2 architect questions (2026-11-30)
+
+Source: `build/reviews/P1.arch-rules.md` "Questions for the orchestrator".
+
+| ID | Decision | By |
+|---|---|---|
+| P1-ARCH-Q1 | Other modules' `contracts.api` only in `infrastructure.adapter` (stricter default) | default |
+| P1-ARCH-Q2 | R13: allow the `domain.model` ↔ `domain.event` cycle inside a module; all other sub-package cycles stay banned; no module-level cycle rule | human |
+| P1-ARCH-Q3 | Event record name = `@IntegrationEventType.name` | default |
+| P1-ARCH-Q4 | Every `@RestController` has a class-level `@RequestMapping` | default |
+| P1-ARCH-Q5 | Native SQL strings in Java: review only | default |
+| P1-ARCH-Q6 | R24 runtime FK check lives in `tests/kernel` integrationTest, written by test-designer in step 1.3, locked with KERNEL | human |
+| P1-ARCH-Q7 | Fixed-class rule (§3.1): not now; revisit in Phase 2 | default |
+| P1-ARCH-Q8 | Exempt `org.jobsite.buildingblocks.testing..` from R6 and R11 (test-only classpath, never in production jar); all other packages stay strict | human |
+| P1-ARCH-Q9 | Lock `tests/architecture` in `build/locks/tests.lock`; changes need human approval | human |
