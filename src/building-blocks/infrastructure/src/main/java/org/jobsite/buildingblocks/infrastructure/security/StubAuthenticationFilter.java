@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 import org.jobsite.buildingblocks.infrastructure.web.CommonCodes;
-import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,8 +38,8 @@ final class StubAuthenticationFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
       return;
     }
-    Optional<Actor> actor = StubUserHeader.parse(header);
-    if (actor.isEmpty()) {
+    Optional<ActorAuthentication> authentication = StubUserHeader.authenticate(header);
+    if (authentication.isEmpty()) {
       problems.write(
           request,
           response,
@@ -50,7 +49,7 @@ final class StubAuthenticationFilter extends OncePerRequestFilter {
       return;
     }
     SecurityContext context = contexts.createEmptyContext();
-    context.setAuthentication(new ActorAuthentication(actor.get()));
+    context.setAuthentication(authentication.get());
     contexts.setContext(context);
     chain.doFilter(request, response);
   }

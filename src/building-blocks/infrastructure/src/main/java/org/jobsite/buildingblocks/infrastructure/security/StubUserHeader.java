@@ -12,8 +12,9 @@ import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 
 /**
  * Parser of the stub-mode header (Foundations §8.2): {@code X-Stub-User:
- * <userAccountId>;roles=JOB_SEEKER,EMPLOYER_OWNER;mfa=true}. {@code roles} and {@code mfa} are
- * optional; {@code mfa} defaults to {@code false}.
+ * <userAccountId>;roles=JOB_SEEKER,EMPLOYER_OWNER;mfa=true;sid=<session>}. {@code roles}, {@code
+ * mfa} and {@code sid} are optional; {@code mfa} defaults to {@code false}; {@code sid} is the
+ * session reference given to {@link AuthenticatedRequestRefiner}.
  */
 final class StubUserHeader {
 
@@ -24,6 +25,11 @@ final class StubUserHeader {
           "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
   private StubUserHeader() {}
+
+  /** The authentication, or empty if the header is malformed. */
+  static Optional<ActorAuthentication> authenticate(String header) {
+    return parse(header).map(a -> new ActorAuthentication(a, sessionOf(header)));
+  }
 
   /** The actor, or empty if the header is malformed. */
   static Optional<Actor> parse(String header) {
@@ -62,6 +68,11 @@ final class StubUserHeader {
             roles.add(parsed.get());
           }
         }
+        case "sid" -> {
+          if (value.isEmpty()) {
+            return Optional.empty();
+          }
+        }
         case "mfa" -> {
           if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
             return Optional.empty();
@@ -74,6 +85,16 @@ final class StubUserHeader {
       }
     }
     return Optional.of(Actor.user(new UserAccountId(UUID.fromString(id)), roles, mfa));
+  }
+
+  private static String sessionOf(String header) {
+    for (String part : header.split(";", -1)) {
+      String p = part.strip();
+      if (p.toLowerCase(Locale.ROOT).startsWith("sid=")) {
+        return p.substring(4).strip();
+      }
+    }
+    return null;
   }
 
   private static Optional<Role> role(String name) {

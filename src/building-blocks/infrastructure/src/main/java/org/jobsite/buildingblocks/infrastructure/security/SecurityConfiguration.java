@@ -1,14 +1,15 @@
 package org.jobsite.buildingblocks.infrastructure.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import org.jobsite.buildingblocks.infrastructure.web.CommonCodes;
 import org.jobsite.buildingblocks.infrastructure.web.ProblemFactory;
 import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.jobsite.buildingblocks.sharedkernel.CurrentUser;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderNotFoundException;
@@ -22,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 
 /**
  * The kernel's security filter chain (Foundations §8; questions.md §K P1-KRN-S7).
@@ -48,7 +50,8 @@ public class SecurityConfiguration {
   /** Property selecting the authentication mode. */
   public static final String MODE_PROPERTY = "jobsite.security.mode";
 
-  private static final Profiles STUB_PROFILES = Profiles.of("local | docker | it");
+  /** Fail closed: without an explicit mode the API expects JWTs (§L P1-REV-SEC). */
+  public static final String DEFAULT_MODE = "oidc";
 
   @Bean
   CurrentUser currentUser() {
@@ -63,15 +66,35 @@ public class SecurityConfiguration {
     };
   }
 
+  /** Requests rejected by the firewall get problem+json, not Boot's error JSON. */
+  @Bean
+  RequestRejectedHandler requestRejectedHandler(
+      ProblemFactory problemFactory, ObjectMapper objectMapper) {
+    ProblemResponseWriter problems = new ProblemResponseWriter(problemFactory, objectMapper);
+    return (request, response, ex) ->
+        problems.write(
+            request,
+            response,
+            HttpStatus.BAD_REQUEST,
+            CommonCodes.MALFORMED_REQUEST,
+            "The request could not be read.");
+  }
+
   @Bean
   SecurityFilterChain kernelSecurityFilterChain(
       HttpSecurity http,
       Environment environment,
       ProblemFactory problemFactory,
       ObjectMapper objectMapper,
-      CurrentUser currentUser)
+      CurrentUser currentUser,
+      ObjectProvider<AuthenticatedRequestRefiner> refiners)
       throws Exception {
-    String mode = environment.getProperty(MODE_PROPERTY, "stub");
+    String mode = environment.getProperty(MODE_PROPERTY, DEFAULT_MODE);
+    List<AuthenticatedRequestRefiner> refinerBeans = refiners.orderedStream().toList();
+    if (refinerBeans.size() > 1) {
+      throw new IllegalStateException(
+          "at most one AuthenticatedRequestRefiner bean is allowed, found " + refinerBeans.size());
+    }
     ProblemResponseWriter problems = new ProblemResponseWriter(problemFactory, objectMapper);
     AuthenticationEntryPoint entryPoint =
         (request, response, ex) ->
@@ -112,13 +135,14 @@ public class SecurityConfiguration {
                 .anyRequest()
                 .permitAll())
         .addFilterBefore(new AdminMfaFilter(currentUser, problems), AuthorizationFilter.class);
+    if (!refinerBeans.isEmpty()) {
+      http.addFilterBefore(
+          new RequestRefinementFilter(refinerBeans.get(0), problems), AdminMfaFilter.class);
+    }
 
     switch (mode) {
       case "stub" -> {
-        if (!environment.acceptsProfiles(STUB_PROFILES)) {
-          throw new IllegalStateException(
-              MODE_PROPERTY + "=stub is allowed only with the profiles local, docker or it");
-        }
+        StubModeGuard.requireStubAllowed(environment);
         http.addFilterBefore(
             new StubAuthenticationFilter(problems), AnonymousAuthenticationFilter.class);
       }

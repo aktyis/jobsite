@@ -29,8 +29,10 @@ final class JwtActorConverter implements Converter<Jwt, AbstractAuthenticationTo
     } catch (IllegalArgumentException | NullPointerException e) {
       throw new InvalidBearerTokenException("the token subject is not a user account id");
     }
+    String session = jwt.getClaimAsString("sid");
     return new ActorAuthentication(
-        Actor.user(new UserAccountId(subject), roles(jwt), mfaVerified(jwt)));
+        Actor.user(new UserAccountId(subject), roles(jwt), mfaVerified(jwt)),
+        session != null ? session : jwt.getId());
   }
 
   static Set<Role> roles(Jwt jwt) {

@@ -2,6 +2,12 @@
 spring:
   application:
     name: jobsite
+  datasource:
+    hikari:
+      # Connection budget (questions.md §L P1-REV-POOL, RoundLimiter): reserve = max(2, pool/3) for
+      # HTTP requests, messaging rounds = (pool - reserve) / 2, each round <= 2 connections.
+      # 30 -> 10 reserved + 10 concurrent relay/inbox rounds across all modules.
+      maximum-pool-size: 30
   flyway:
     enabled: false # one Flyway run per module schema instead (Foundations §7.4)
   jpa:
@@ -29,7 +35,7 @@ management:
 
 jobsite:
   security:
-    mode: stub # allowed only with the profiles local, docker, it (Foundations §8.2)
+    mode: oidc # fail closed; local/docker/it set stub explicitly (questions.md §L P1-REV-SEC)
   messaging:
     relay-poll-interval: 200ms
     inbox-poll-interval: 200ms

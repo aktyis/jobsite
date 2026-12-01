@@ -25,7 +25,7 @@ public final class SpringSecurityCurrentUser implements CurrentUser {
   public Actor actor() {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth == null) {
-      return Actor.system();
+      return Actor.guest();
     }
     if (auth instanceof ActorAuthentication actorAuthentication) {
       return actorAuthentication.actor();
@@ -49,7 +49,6 @@ public final class SpringSecurityCurrentUser implements CurrentUser {
         }
       }
     }
-    return Actor.user(
-        new UserAccountId(account), roles, roles.stream().anyMatch(Role::isAdministrative));
+    return Actor.user(new UserAccountId(account), roles, false); // never MFA (review S5/arch S3)
   }
 }

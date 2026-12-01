@@ -34,7 +34,9 @@ final class AdminMfaFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String path = request.getRequestURI().substring(request.getContextPath().length());
+    // servlet path + path info are decoded and normalized (a percent-encoded "admin" still matches)
+    String path =
+        request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
     if (path.startsWith(ADMIN_PATH) || path.equals("/api/v1/admin")) {
       Actor actor = currentUser.actor();
       if (actor.isAdministrative() && !actor.mfaVerified()) {

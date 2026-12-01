@@ -9,7 +9,9 @@ package org.jobsite.buildingblocks.sharedkernel;
 public interface CurrentUser {
 
   /**
-   * The current caller: a user, {@link Actor#guest()}, or {@link Actor#system()} outside a request.
+   * The current caller: a user, or {@link Actor#guest()} for anonymous requests and threads without
+   * authentication. Only controllers call this; handlers take the {@code Actor} from the command or
+   * query record (§8.2 item 3), and event handlers run as {@link Actor#system()}.
    */
   Actor actor();
 }
