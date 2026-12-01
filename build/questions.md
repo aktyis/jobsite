@@ -286,3 +286,14 @@ Source: `build/reviews/P1.kernel.tests.md` (test-auditor, CHANGES_REQUIRED).
 | Others A1–A27 marked OK by the auditor | Accepted as written in `build/trace/KERNEL.md`. | orchestrator default |
 | P1-KRN-C4 | After-commit wake-up only signals the outbox relay; delivery runs on the relay thread, never synchronously in `afterCommit`. | orchestrator default |
 | P1-KRN-C6 | `InMemoryBus` discard-on-failure, `EnvelopeFactory` signature, `TestActors.employerOwner(...)` args: no locked kernel test. The builder designs them (following §5.9) and covers them with its own unit tests in building-blocks. | orchestrator default |
+
+## L. Phase 1 step 1.5 review decisions (2026-12-01)
+
+Sources: `build/reviews/P1.building-blocks.code.md`, `build/reviews/P1.building-blocks.arch.md` (both CHANGES_REQUIRED).
+
+| ID | Decision | By |
+|---|---|---|
+| P1-REV-SEC | The header stub may run only when **every** active profile is in {local, docker, it} and the mode is set explicitly. The default security mode is `oidc` in code and in the base application.yml. Startup fails otherwise. | orchestrator (fix of code B1) |
+| P1-REV-POOL | Connection budget: no unit of work may hold a connection while it waits for a second one where avoidable (relay releases its batch connection or delivers outside it). The Hikari pool is sized explicitly from the module count, and poller concurrency is capped. Record the formula in a code comment and in the review reply. | orchestrator (fix of code B2 / arch B1) |
+| P1-REV-HOOK | Build the BC-01 C-1 kernel request hook now (accepted at G0): JDK-only SPI `AuthenticatedRequestRefiner` as proposed in arch B2, zero or one bean, runs after authentication and before the admin MFA filter, UNAUTHENTICATED → 401. Covered by builder unit tests. | orchestrator (G0 §I already accepted it) |
+| P1-REV-SHOULD | All SHOULD findings of both reviews are fixed in step 1.5 unless the builder shows one conflicts with a locked test. NITs where cheap. | orchestrator default |
