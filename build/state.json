@@ -100,12 +100,14 @@
         {
           "id": "1.3",
           "agent": "test-designer",
-          "status": "IN_PROGRESS"
+          "status": "DONE",
+          "verified": "2026-12-01 orchestrator: GATE red PASS (both source sets, buildingblocks symbols only); test-auditor APPROVE on re-review; KERNEL locked; 184 tests",
+          "decisions": "questions.md \u00a7K"
         },
         {
           "id": "1.4",
           "agent": "builder",
-          "status": "TODO"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "1.5",
