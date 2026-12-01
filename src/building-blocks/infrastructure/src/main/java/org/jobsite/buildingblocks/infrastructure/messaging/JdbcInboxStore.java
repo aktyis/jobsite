@@ -241,6 +241,29 @@ public final class JdbcInboxStore implements InboxStore {
         == 1;
   }
 
+  /**
+   * Inbox retention (questions.md §M G1-RET): deletes up to {@code limit} PROCESSED rows whose
+   * {@code processed_at} is before {@code cutoff}. Rows in any other status are never deleted.
+   *
+   * @return the number of deleted rows
+   */
+  public int deleteProcessedBefore(ModuleId subscriber, Instant cutoff, int limit) {
+    Objects.requireNonNull(cutoff, "cutoff");
+    if (limit < 1) {
+      throw new IllegalArgumentException("limit must be >= 1, was " + limit);
+    }
+    String schema = subscriber.schema();
+    return jdbc.sql(
+            "DELETE FROM "
+                + schema
+                + ".inbox WHERE ctid IN (SELECT ctid FROM "
+                + schema
+                + ".inbox WHERE status = 'PROCESSED' AND processed_at < :cutoff LIMIT :limit)")
+        .param("cutoff", Rows.utc(cutoff), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("limit", limit)
+        .update();
+  }
+
   /** DEAD rows per handler of the module (metric and health detail, §6.3 item 8). */
   public Map<String, Long> countDeadByHandler(ModuleId subscriber) {
     Map<String, Long> counts = new LinkedHashMap<>();

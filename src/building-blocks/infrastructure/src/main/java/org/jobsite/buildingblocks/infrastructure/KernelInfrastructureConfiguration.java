@@ -15,6 +15,8 @@ import org.jobsite.buildingblocks.infrastructure.messaging.InProcessMessageTrans
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxDeadLetterMetrics;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxEndpoint;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxProcessor;
+import org.jobsite.buildingblocks.infrastructure.messaging.InboxRetentionJob;
+import org.jobsite.buildingblocks.infrastructure.messaging.InboxRetentionProperties;
 import org.jobsite.buildingblocks.infrastructure.messaging.JacksonEventSerializer;
 import org.jobsite.buildingblocks.infrastructure.messaging.JdbcInboxStore;
 import org.jobsite.buildingblocks.infrastructure.messaging.JdbcOutboxStore;
@@ -53,7 +55,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * refreshed, i.e. after every schema has been migrated.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MessagingProperties.class)
+@EnableConfigurationProperties({MessagingProperties.class, InboxRetentionProperties.class})
 @Import({WebConfiguration.class, SecurityConfiguration.class})
 public class KernelInfrastructureConfiguration {
 
@@ -226,6 +228,17 @@ public class KernelInfrastructureConfiguration {
         properties,
         signals,
         limiter);
+  }
+
+  /** Deletes old PROCESSED inbox rows; FAILED and REJECTED rows are kept (§M G1-RET). */
+  @Bean
+  InboxRetentionJob inboxRetentionJob(
+      ModuleFlywayMigrator migrator,
+      JdbcInboxStore store,
+      Clock clock,
+      InboxRetentionProperties properties,
+      RoundLimiter limiter) {
+    return new InboxRetentionJob(moduleIds(migrator), store, clock, properties, limiter);
   }
 
   /** Dead-letter replay, only in the local and docker profiles (§6.3 item 8). */
