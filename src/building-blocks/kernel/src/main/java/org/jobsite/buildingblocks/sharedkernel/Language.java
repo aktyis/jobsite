@@ -1,6 +1,7 @@
 package org.jobsite.buildingblocks.sharedkernel;
 
 import java.util.Locale;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
@@ -27,7 +28,6 @@ public enum Language implements ValueObject {
       }
     }
     return Result.failure(
-        CommonErrors.validation(
-            CommonErrors.UNSUPPORTED_LANGUAGE, "Language must be 'ar' or 'en'."));
+        Error.validation(CommonErrors.UNSUPPORTED_LANGUAGE, "Language must be 'ar' or 'en'."));
   }
 }

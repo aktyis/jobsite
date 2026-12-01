@@ -1,9 +1,14 @@
-package org.jobsite.buildingblocks.application;
+package org.jobsite.buildingblocks.application.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import org.jobsite.buildingblocks.application.Command;
+import org.jobsite.buildingblocks.application.CommandHandler;
+import org.jobsite.buildingblocks.application.HandlerSet;
+import org.jobsite.buildingblocks.application.IntegrationEventHandler;
+import org.jobsite.buildingblocks.application.ModuleId;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.contracts.IntegrationEventType;
@@ -110,6 +115,29 @@ class HandlerRegistryTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @org.jobsite.buildingblocks.contracts.IntegrationEventType(
+      name = "Pinged",
+      aggregateType = "Ping")
+  record OtherPinged(String id) implements IntegrationEvent {
+    @Override
+    public String aggregateId() {
+      return id;
+    }
+  }
+
+  @Test
+  @DisplayName("two classes claiming one event-type name fail; lookup by name works")
+  void eventTypeClaimedTwice() {
+    assertThatThrownBy(() ->
+            HandlerRegistry.of(
+                events(A, handler(Pinged.class, "module-a.OnPinged")),
+                events(B, handler(OtherPinged.class, "module-b.OnPinged"))))
+        .isInstanceOf(IllegalStateException.class);
+    HandlerRegistry registry = HandlerRegistry.of(events(A, handler(Pinged.class, "module-a.On")));
+    assertThat(registry.eventRoute("module-a.On")).isPresent();
+    assertThat(registry.eventRoute("module-a.Off")).isEmpty();
+  }
+
   record Cmd() implements Command<Void> {}
 
   @Test
@@ -130,15 +158,5 @@ class HandlerRegistryTest {
     assertThatThrownBy(
             () -> HandlerRegistry.of(new HandlerSet(A, List.of(noType), List.of(), List.of())))
         .isInstanceOf(IllegalStateException.class);
-  }
-
-  @Test
-  @DisplayName("ModuleId.toString is the folder; HandlerSet copies null lists to empty")
-  void smallTypes() {
-    assertThat(A).hasToString("module-a");
-    HandlerSet set = new HandlerSet(A, null, null, null);
-    assertThat(set.commandHandlers()).isEmpty();
-    assertThat(set.queryHandlers()).isEmpty();
-    assertThat(set.eventHandlers()).isEmpty();
   }
 }

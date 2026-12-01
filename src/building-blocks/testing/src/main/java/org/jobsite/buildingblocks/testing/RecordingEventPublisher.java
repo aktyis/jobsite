@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.EventPublisher;
+import org.jobsite.buildingblocks.application.ModuleId;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 
 /**
@@ -18,20 +19,34 @@ import org.jobsite.buildingblocks.contracts.IntegrationEvent;
  */
 public final class RecordingEventPublisher implements EventPublisher {
 
-  /** Identity wrapper, so that equal events recorded twice are undone one by one. */
-  private record Entry(IntegrationEvent event) {
-    @Override
-    public boolean equals(Object o) {
-      return this == o;
+  /** Identity holder (no equals), so that equal events recorded twice are undone one by one. */
+  private static final class Entry {
+    final IntegrationEvent event;
+
+    Entry(IntegrationEvent event) {
+      this.event = event;
     }
 
-    @Override
-    public int hashCode() {
-      return System.identityHashCode(this);
+    IntegrationEvent event() {
+      return event;
     }
   }
 
   private final List<Entry> recorded = new ArrayList<>();
+  private final ModuleId module;
+
+  /** A recorder usable from any module's handlers. */
+  public RecordingEventPublisher() {
+    this.module = null;
+  }
+
+  /**
+   * The recorder of one module: like the production outbox publisher, it throws {@link
+   * IllegalStateException} when used while another module's message is handled (review arch N8).
+   */
+  public RecordingEventPublisher(ModuleId module) {
+    this.module = Objects.requireNonNull(module, "module");
+  }
 
   @Override
   public void publish(IntegrationEvent event) {
@@ -39,6 +54,10 @@ public final class RecordingEventPublisher implements EventPublisher {
     UnitOfWork.Frame frame = UnitOfWork.current();
     if (frame != null && frame.kind == UnitOfWork.Kind.QUERY) {
       throw new IllegalStateException("a query handler must not publish events (K-42)");
+    }
+    if (frame != null && module != null && !frame.module.equals(module)) {
+      throw new IllegalStateException(
+          "EventPublisher of " + module + " used while handling a message of " + frame.module);
     }
     Entry entry = new Entry(event);
     synchronized (recorded) {

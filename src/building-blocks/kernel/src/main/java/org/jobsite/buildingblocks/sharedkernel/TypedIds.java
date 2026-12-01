@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 
@@ -21,7 +22,7 @@ final class TypedIds {
   static <T> Result<T> parse(String text, String typeName, Function<UUID, T> constructor) {
     if (text == null || !UUID_TEXT.matcher(text).matches()) {
       return Result.failure(
-          CommonErrors.validation(CommonErrors.INVALID_ID, typeName + " must be a UUID."));
+          Error.validation(CommonErrors.INVALID_ID, typeName + " must be a UUID."));
     }
     return Result.success(constructor.apply(UUID.fromString(text)));
   }

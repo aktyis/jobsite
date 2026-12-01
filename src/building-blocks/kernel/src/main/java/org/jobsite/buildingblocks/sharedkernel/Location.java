@@ -1,6 +1,7 @@
 package org.jobsite.buildingblocks.sharedkernel;
 
 import java.util.Objects;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
@@ -28,7 +29,7 @@ public record Location(String governorateCode, String localityCode) implements V
   public static Result<Location> of(String governorateCode, String localityCode) {
     if (governorateCode == null || governorateCode.isBlank()) {
       return Result.failure(
-          CommonErrors.validation(CommonErrors.INVALID_LOCATION, "A governorate is required."));
+          Error.validation(CommonErrors.INVALID_LOCATION, "A governorate is required."));
     }
     return Result.success(new Location(governorateCode, localityCode));
   }

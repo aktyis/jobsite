@@ -1,4 +1,4 @@
-package org.jobsite.buildingblocks.application;
+package org.jobsite.buildingblocks.application.internal;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -8,11 +8,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.jobsite.buildingblocks.application.Command;
+import org.jobsite.buildingblocks.application.CommandHandler;
+import org.jobsite.buildingblocks.application.HandlerSet;
+import org.jobsite.buildingblocks.application.IntegrationEventHandler;
+import org.jobsite.buildingblocks.application.ModuleId;
+import org.jobsite.buildingblocks.application.Query;
+import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.buildingblocks.contracts.IntegrationEvents;
 import org.jobsite.buildingblocks.domain.Result;
 
 /**
- * Routing tables built from all {@link HandlerSet}s (Foundations §5.5, §5.6), shared by the
+ * <b>Kernel-internal.</b> Module code never references this type (review arch S2): calling a
+ * handler through it bypasses the transaction, the K-47 rules and the message context. Use {@code
+ * CommandBus} / {@code QueryBus}.
+ *
+ * <p>Routing tables built from all {@link HandlerSet}s (Foundations §5.5, §5.6), shared by the
  * production buses and {@code InMemoryBus} so that both route identically.
  *
  * <p>K-40: building the registry fails with {@link IllegalStateException} when two handlers serve
@@ -137,6 +148,11 @@ public final class HandlerRegistry {
     return List.copyOf(eventHandlersByName.values());
   }
 
+  /** The subscription of the event handler with this name, if any. */
+  public Optional<EventRoute> eventRoute(String handlerName) {
+    return Optional.ofNullable(eventHandlersByName.get(handlerName));
+  }
+
   /** The event handler with this name, if it belongs to the module. */
   public Optional<IntegrationEventHandler<?>> eventHandler(ModuleId module, String handlerName) {
     EventRoute route = eventHandlersByName.get(handlerName);
@@ -181,6 +197,16 @@ public final class HandlerRegistry {
       throw new IllegalStateException("event handler " + name + " returns no eventType()");
     }
     String eventType = IntegrationEvents.typeOf(handler.eventType()).name();
+    List<EventRoute> existing = subscriptionsByEventType.getOrDefault(eventType, List.of());
+    if (!existing.isEmpty() && existing.get(0).handler().eventType() != eventClass) {
+      throw new IllegalStateException(
+          "event type '"
+              + eventType
+              + "' is claimed by two classes: "
+              + existing.get(0).handler().eventType().getName()
+              + " and "
+              + eventClass.getName());
+    }
     EventRoute route = new EventRoute(module, eventType, handler);
     if (eventHandlersByName.putIfAbsent(name, route) != null) {
       throw new IllegalStateException("two event handlers are named '" + name + "'");

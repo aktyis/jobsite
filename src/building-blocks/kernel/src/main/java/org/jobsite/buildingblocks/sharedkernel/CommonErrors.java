@@ -1,7 +1,5 @@
 package org.jobsite.buildingblocks.sharedkernel;
 
-import org.jobsite.buildingblocks.domain.Error;
-
 /** Reserved {@code COMMON_*} codes of the shared-kernel value objects (Foundations §9.2). */
 final class CommonErrors {
 
@@ -14,8 +12,4 @@ final class CommonErrors {
   static final String INVALID_EXPERIENCE_RANGE = "COMMON_INVALID_EXPERIENCE_RANGE";
 
   private CommonErrors() {}
-
-  static Error validation(String code, String message) {
-    return Error.validation(code, message);
-  }
 }

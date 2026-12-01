@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 
 /**
@@ -12,7 +13,8 @@ import org.jobsite.buildingblocks.sharedkernel.Language;
  * maps its aggregate to it and owns the compliance rules ({@code JobPostingSchemaCompliance}).
  *
  * <p>K-08: no business validation; {@code employmentType} and {@code skills} are defensive,
- * unmodifiable copies ({@code null} becomes an empty list); value equality.
+ * unmodifiable copies ({@code null} becomes an empty list, {@code null} elements are dropped);
+ * value equality.
  *
  * @param title job title
  * @param description description
@@ -57,9 +59,13 @@ public record CanonicalJobPosting(
     URI url,
     String identifier) {
 
-  /** Copies the list components (K-08). */
+  /** Copies the list components (K-08); null elements are dropped (untrusted partner rows). */
   public CanonicalJobPosting {
-    employmentType = employmentType == null ? List.of() : List.copyOf(employmentType);
-    skills = skills == null ? List.of() : List.copyOf(skills);
+    employmentType = copy(employmentType);
+    skills = copy(skills);
+  }
+
+  private static List<String> copy(List<String> values) {
+    return values == null ? List.of() : values.stream().filter(Objects::nonNull).toList();
   }
 }

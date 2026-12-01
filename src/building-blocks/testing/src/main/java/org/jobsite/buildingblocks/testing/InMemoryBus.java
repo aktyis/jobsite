@@ -1,14 +1,18 @@
 package org.jobsite.buildingblocks.testing;
 
+import java.util.List;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.CommandHandler;
-import org.jobsite.buildingblocks.application.HandlerRegistry;
 import org.jobsite.buildingblocks.application.HandlerSet;
+import org.jobsite.buildingblocks.application.IntegrationEventHandler;
 import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.internal.HandlerRegistry;
+import org.jobsite.buildingblocks.contracts.EventEnvelope;
+import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.domain.Result;
 
 /**
@@ -27,6 +31,11 @@ import org.jobsite.buildingblocks.domain.Result;
  *       failure of the caller); a send to the caller's own module throws {@link
  *       IllegalStateException}; a nested ask is allowed.
  * </ul>
+ *
+ * <p>Subscribers: {@link #deliver(String, EventEnvelope)} and {@link #publish(EventEnvelope)} run
+ * event handlers the way the production inbox does: inside an EVENT frame of the subscriber's
+ * module, so a {@code Failure} or exception discards the events the handler recorded, a send to the
+ * subscriber's own module throws and a send to another module is a nested unit (review arch S1).
  *
  * <p>State is per thread; an instance may be shared by tests running on different threads.
  */
@@ -78,6 +87,64 @@ public final class InMemoryBus implements CommandBus, QueryBus {
         frame.rollback();
       }
     }
+  }
+
+  /**
+   * Runs the named event handler with the envelope, like one inbox row in production.
+   *
+   * @throws IllegalStateException for an unknown handler name or a payload of the wrong class
+   */
+  public Result<Void> deliver(String handlerName, EventEnvelope<?> envelope) {
+    Objects.requireNonNull(handlerName, "handlerName");
+    Objects.requireNonNull(envelope, "envelope");
+    HandlerRegistry.EventRoute route =
+        registry
+            .eventRoute(handlerName)
+            .orElseThrow(
+                () -> new IllegalStateException("no event handler named '" + handlerName + "'"));
+    return deliver(route, envelope);
+  }
+
+  /**
+   * Runs every handler subscribed to the envelope's event type, in registration order, each as its
+   * own unit (one result per subscription; empty if nobody subscribes).
+   */
+  public List<Result<Void>> publish(EventEnvelope<?> envelope) {
+    Objects.requireNonNull(envelope, "envelope");
+    return registry.subscriptions(envelope.eventType()).stream()
+        .map(route -> deliver(route, envelope))
+        .toList();
+  }
+
+  private Result<Void> deliver(HandlerRegistry.EventRoute route, EventEnvelope<?> envelope) {
+    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.EVENT);
+    boolean succeeded = false;
+    try {
+      Result<Void> result =
+          Objects.requireNonNull(
+              invoke(route.handler(), envelope), () -> route.handler().name() + " returned null");
+      succeeded = result.isSuccess();
+      return result;
+    } finally {
+      UnitOfWork.pop(frame);
+      if (!succeeded) {
+        frame.rollback();
+      }
+    }
+  }
+
+  @SuppressWarnings("unchecked") // checked with isInstance before the cast
+  private static <E extends IntegrationEvent> Result<Void> invoke(
+      IntegrationEventHandler<E> handler, EventEnvelope<?> envelope) {
+    if (!handler.eventType().isInstance(envelope.payload())) {
+      throw new IllegalStateException(
+          handler.name()
+              + " expects "
+              + handler.eventType().getName()
+              + " but the payload is "
+              + envelope.payload().getClass().getName());
+    }
+    return handler.handle((EventEnvelope<E>) envelope);
   }
 
   @Override

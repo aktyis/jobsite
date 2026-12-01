@@ -1,5 +1,6 @@
 package org.jobsite.buildingblocks.sharedkernel;
 
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
@@ -22,7 +23,7 @@ public record LocalizedText(String ar, String en) implements ValueObject {
   public static Result<LocalizedText> of(String ar, String en) {
     if (!complete(ar, en)) {
       return Result.failure(
-          CommonErrors.validation(
+          Error.validation(
               CommonErrors.LOCALIZED_TEXT_INCOMPLETE, "Arabic and English texts are required."));
     }
     return Result.success(new LocalizedText(ar, en));

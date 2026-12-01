@@ -17,7 +17,8 @@ final class UnitOfWork {
 
   enum Kind {
     COMMAND,
-    QUERY
+    QUERY,
+    EVENT
   }
 
   /** One send or ask on the current thread. */

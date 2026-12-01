@@ -2,6 +2,7 @@ package org.jobsite.buildingblocks.sharedkernel;
 
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 
 /**
@@ -36,7 +37,7 @@ final class TaxonomyCodes {
     String code = input == null ? null : input.strip();
     if (!isValid(code)) {
       return Result.failure(
-          CommonErrors.validation(
+          Error.validation(
               CommonErrors.INVALID_TAXONOMY_CODE, typeName + " is not a valid taxonomy code."));
     }
     return Result.success(constructor.apply(code));

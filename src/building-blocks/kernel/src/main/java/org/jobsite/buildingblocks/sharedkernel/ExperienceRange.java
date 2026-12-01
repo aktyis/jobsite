@@ -1,5 +1,6 @@
 package org.jobsite.buildingblocks.sharedkernel;
 
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
@@ -22,7 +23,7 @@ public record ExperienceRange(Integer minYears, Integer maxYears) implements Val
   public static Result<ExperienceRange> of(Integer minYears, Integer maxYears) {
     if (!valid(minYears, maxYears)) {
       return Result.failure(
-          CommonErrors.validation(
+          Error.validation(
               CommonErrors.INVALID_EXPERIENCE_RANGE,
               "Experience years must not be negative and the minimum must not exceed the"
                   + " maximum."));
