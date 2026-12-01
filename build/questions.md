@@ -273,3 +273,14 @@ Source: `build/reviews/P1.arch-rules.md` "Questions for the orchestrator".
 | P1-ARCH-Q7 | Fixed-class rule (§3.1): not now; revisit in Phase 2 | default |
 | P1-ARCH-Q8 | Exempt `org.jobsite.buildingblocks.testing..` from R6 and R11 (test-only classpath, never in production jar); all other packages stay strict | human |
 | P1-ARCH-Q9 | Lock `tests/architecture` in `build/locks/tests.lock`; changes need human approval | human |
+
+## K. Phase 1 step 1.3 kernel test review decisions (2026-12-01)
+
+Source: `build/reviews/P1.kernel.tests.md` (test-auditor, CHANGES_REQUIRED).
+
+| ID | Decision | By |
+|---|---|---|
+| P1-KRN-S7 (A15, A16) | The REST API is stateless: Bearer JWT (Keycloak) or the local header stub, no cookie session. CSRF is disabled in both security modes. The admin replay endpoint allows ADMIN. | human |
+| P1-KRN-S8 (A9) | `PostgresTestContainer` (building-blocks-testing) holds a static `@Container @ServiceConnection PostgreSQLContainer<?>` field, so it can be used with `@ImportTestcontainers(PostgresTestContainer.class)`. It is a builder contract. | orchestrator default |
+| P1-KRN-A24 | `ResultResponses` is a static helper (`ok(Result, Function)`), message key = error code. It is a builder contract. | orchestrator default |
+| Others A1–A27 marked OK by the auditor | Accepted as written in `build/trace/KERNEL.md`. | orchestrator default |
