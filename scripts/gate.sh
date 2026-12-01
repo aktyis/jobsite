@@ -4,6 +4,8 @@
 # Usage: scripts/gate.sh <gate> [BC-NN|KERNEL] [<gate> [BC-NN|KERNEL] ...]
 #   gates: build unit arch integration coverage locked red lock mutation all smoke
 #   lock targets: BC-NN (tests/modules/<folder>), KERNEL (tests/kernel), ARCH (tests/architecture)
+#   mutation targets: BC-NN (domain + application), KERNEL (building-blocks kernel + application)
+#   all [target] = build arch locked unit integration coverage (mutation runs separately, §10)
 # Gates run in order and stop at the first failure. Every gate ends with
 #   GATE <name> <PASS|FAIL> exit=<code>
 # Logs: build/gates/[<target>.][<slice>.]<gate>.log  (set GATE_SLICE=S03 for slice logs)
@@ -251,13 +253,26 @@ gate_red() {
   fi
 }
 
+mutation_score() { # PIT mutations.xml -> "mutation: killed/total (score%)"
+  [ -f "$1" ] || return 0
+  local total killed
+  total="$(grep -c '<mutation ' "$1")"
+  killed="$(grep -c "<mutation detected='true'" "$1")"
+  [ "$total" -gt 0 ] && say "mutation: $killed/$total killed ($((killed * 100 / total))%)"
+}
+
 gate_mutation() {
   local target="$1"
-  if [ -z "$target" ] || [ "$target" = KERNEL ]; then say "mutation needs a module target BC-NN"; return 64; fi
+  [ -z "$target" ] && { say "mutation needs a target: BC-NN or KERNEL"; return 64; }
+  if [ "$target" = KERNEL ]; then # building-blocks kernel + application, tests/kernel unit tests
+    gradle :tests-kernel:pitest || return
+    mutation_score "$ROOT/out/tests-kernel/reports/pitest/mutations.xml"
+    return 0
+  fi
   resolve_module "$target" || return
   local p; p="$(tests_project "$M" acceptance)"
   [ -z "$p" ] && { say "no acceptance test project for $M"; return 3; }
-  gradle "$p:pitest" && return 0
+  gradle "$p:pitest" && { mutation_score "$ROOT/out/tests-$M-acceptance/reports/pitest/mutations.xml"; return 0; }
   local rc=$?
   grep -q 'No mutations found' "$LOG" && say "mutation: no mutations found - $M has no production code in domain + application yet"
   return $rc
