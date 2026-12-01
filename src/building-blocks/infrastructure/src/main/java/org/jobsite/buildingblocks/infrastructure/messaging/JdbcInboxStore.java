@@ -1,0 +1,269 @@
+package org.jobsite.buildingblocks.infrastructure.messaging;
+
+import java.sql.Types;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.jobsite.buildingblocks.application.ModuleId;
+import org.jobsite.buildingblocks.application.messaging.EventTypeRegistry;
+import org.jobsite.buildingblocks.application.messaging.InboxRecord;
+import org.jobsite.buildingblocks.application.messaging.InboxStatus;
+import org.jobsite.buildingblocks.application.messaging.InboxStore;
+import org.jobsite.buildingblocks.application.messaging.OutboxRecord;
+import org.jobsite.buildingblocks.contracts.EventEnvelope;
+import org.jobsite.buildingblocks.contracts.IntegrationEvent;
+import org.jobsite.buildingblocks.domain.Error;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * {@link InboxStore} over {@code <schema>.inbox} (Foundations §6.3): dedupe by {@code (event_id,
+ * handler_name)} (K-60), readiness respecting the order per aggregate (K-63), retries and dead
+ * letters (K-62, K-65).
+ */
+public final class JdbcInboxStore implements InboxStore {
+
+  private static final Logger log = LoggerFactory.getLogger(JdbcInboxStore.class);
+
+  private final JdbcClient jdbc;
+  private final JacksonEventSerializer serializer;
+  private final EventTypeRegistry types;
+  private final Clock clock;
+
+  /** Creates the store. */
+  public JdbcInboxStore(
+      DataSource dataSource,
+      JacksonEventSerializer serializer,
+      EventTypeRegistry types,
+      Clock clock) {
+    this.jdbc = JdbcClient.create(Objects.requireNonNull(dataSource, "dataSource"));
+    this.serializer = Objects.requireNonNull(serializer, "serializer");
+    this.types = Objects.requireNonNull(types, "types");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  @Override
+  public boolean receive(
+      ModuleId subscriber, String handlerName, ModuleId source, OutboxRecord record) {
+    EventEnvelope<?> e = record.envelope();
+    int inserted =
+        jdbc.sql(
+                "INSERT INTO "
+                    + subscriber.schema()
+                    + ".inbox (event_id, handler_name, source_module, source_position, event_type,"
+                    + " event_version, aggregate_type, aggregate_id, occurred_at, correlation_id,"
+                    + " causation_id, payload, status, attempts, received_at)"
+                    + " VALUES (:eventId, :handler, :source, :position, :eventType, :version,"
+                    + " :aggregateType, :aggregateId, :occurredAt, :correlationId, :causationId,"
+                    + " CAST(:payload AS jsonb), 'RECEIVED', 0, :receivedAt)"
+                    + " ON CONFLICT (event_id, handler_name) DO NOTHING")
+            .param("eventId", e.eventId())
+            .param("handler", handlerName)
+            .param("source", source.folder())
+            .param("position", record.position())
+            .param("eventType", e.eventType())
+            .param("version", e.version())
+            .param("aggregateType", e.aggregateType())
+            .param("aggregateId", e.aggregateId())
+            .param("occurredAt", Rows.utc(e.occurredAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+            .param("correlationId", e.correlationId())
+            .param("causationId", e.causationId(), Types.OTHER)
+            .param("payload", serializer.serialize(e.payload()))
+            .param("receivedAt", Rows.utc(clock.instant()), Types.TIMESTAMP_WITH_TIMEZONE)
+            .update();
+    return inserted == 1;
+  }
+
+  @Override
+  public List<InboxRecord> fetchReady(ModuleId subscriber, int limit, Instant now) {
+    String schema = subscriber.schema();
+    List<RawRow> rows =
+        jdbc.sql(
+                "SELECT i.event_id, i.handler_name, i.source_module, i.source_position,"
+                    + " i.event_type, i.event_version, i.aggregate_type, i.aggregate_id,"
+                    + " i.occurred_at, i.correlation_id, i.causation_id, i.payload::text AS payload,"
+                    + " i.attempts, i.status FROM "
+                    + schema
+                    + ".inbox i WHERE (i.status = 'RECEIVED'"
+                    + " OR (i.status = 'FAILED' AND i.next_attempt_at <= :now))"
+                    + " AND NOT EXISTS (SELECT 1 FROM "
+                    + schema
+                    + ".inbox p WHERE p.handler_name = i.handler_name"
+                    + " AND p.source_module = i.source_module AND p.aggregate_type = i.aggregate_type"
+                    + " AND p.aggregate_id = i.aggregate_id AND p.source_position < i.source_position"
+                    + " AND p.status IN ('RECEIVED', 'FAILED', 'DEAD'))"
+                    + " ORDER BY i.source_position, i.handler_name LIMIT :limit")
+            .param("now", Rows.utc(now), Types.TIMESTAMP_WITH_TIMEZONE)
+            .param("limit", limit)
+            .query((rs, n) ->
+                new RawRow(
+                    Rows.uuid(rs, "event_id"),
+                    rs.getString("handler_name"),
+                    rs.getString("source_module"),
+                    rs.getLong("source_position"),
+                    rs.getString("event_type"),
+                    rs.getInt("event_version"),
+                    rs.getString("aggregate_type"),
+                    rs.getString("aggregate_id"),
+                    Rows.instant(rs, "occurred_at"),
+                    Rows.uuid(rs, "correlation_id"),
+                    Rows.uuid(rs, "causation_id"),
+                    rs.getString("payload"),
+                    rs.getInt("attempts"),
+                    InboxStatus.valueOf(rs.getString("status"))))
+            .list();
+    List<InboxRecord> records = new ArrayList<>(rows.size());
+    for (RawRow row : rows) {
+      try {
+        records.add(row.toRecord(types, serializer));
+      } catch (RuntimeException e) {
+        log.error(
+            "Inbox {} row ({}, {}) cannot be read; parked as DEAD",
+            subscriber,
+            row.eventId(),
+            row.handlerName(),
+            e);
+        markDead(subscriber, row.eventId(), row.handlerName(), Rows.describe(e), now);
+      }
+    }
+    return records;
+  }
+
+  @Override
+  public void markProcessed(ModuleId subscriber, UUID eventId, String handlerName, Instant at) {
+    jdbc.sql(
+            "UPDATE "
+                + subscriber.schema()
+                + ".inbox SET status = 'PROCESSED', attempts = attempts + 1, processed_at = :at,"
+                + " next_attempt_at = NULL, last_error = NULL"
+                + " WHERE event_id = :eventId AND handler_name = :handler")
+        .param("at", Rows.utc(at), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("eventId", eventId)
+        .param("handler", handlerName)
+        .update();
+  }
+
+  @Override
+  public void markRejected(
+      ModuleId subscriber, UUID eventId, String handlerName, Error error, Instant at) {
+    jdbc.sql(
+            "UPDATE "
+                + subscriber.schema()
+                + ".inbox SET status = 'REJECTED', attempts = attempts + 1, processed_at = :at,"
+                + " next_attempt_at = NULL, last_error = :error"
+                + " WHERE event_id = :eventId AND handler_name = :handler")
+        .param("at", Rows.utc(at), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("error", Rows.errorText(error.code() + ": " + error.message()))
+        .param("eventId", eventId)
+        .param("handler", handlerName)
+        .update();
+  }
+
+  @Override
+  public void markFailed(
+      ModuleId subscriber, UUID eventId, String handlerName, String error, Instant nextAttemptAt) {
+    jdbc.sql(
+            "UPDATE "
+                + subscriber.schema()
+                + ".inbox SET status = 'FAILED', attempts = attempts + 1,"
+                + " next_attempt_at = :next, last_error = :error"
+                + " WHERE event_id = :eventId AND handler_name = :handler")
+        .param("next", Rows.utc(nextAttemptAt), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("error", Rows.errorText(error))
+        .param("eventId", eventId)
+        .param("handler", handlerName)
+        .update();
+  }
+
+  @Override
+  public void markDead(
+      ModuleId subscriber, UUID eventId, String handlerName, String error, Instant at) {
+    jdbc.sql(
+            "UPDATE "
+                + subscriber.schema()
+                + ".inbox SET status = 'DEAD', attempts = attempts + 1, next_attempt_at = NULL,"
+                + " last_error = :error WHERE event_id = :eventId AND handler_name = :handler")
+        .param("error", Rows.errorText(error))
+        .param("eventId", eventId)
+        .param("handler", handlerName)
+        .update();
+  }
+
+  /**
+   * Replay of a dead letter (Foundations §6.3 item 8): a DEAD row goes back to RECEIVED with {@code
+   * attempts = 0}.
+   *
+   * @return {@code false} if there is no DEAD row with this key
+   */
+  public boolean replay(ModuleId subscriber, UUID eventId, String handlerName) {
+    return jdbc.sql(
+                "UPDATE "
+                    + subscriber.schema()
+                    + ".inbox SET status = 'RECEIVED', attempts = 0, next_attempt_at = NULL,"
+                    + " last_error = NULL, processed_at = NULL"
+                    + " WHERE event_id = :eventId AND handler_name = :handler AND status = 'DEAD'")
+            .param("eventId", eventId)
+            .param("handler", handlerName)
+            .update()
+        == 1;
+  }
+
+  /** DEAD rows per handler of the module (metric and health detail, §6.3 item 8). */
+  public Map<String, Long> countDeadByHandler(ModuleId subscriber) {
+    Map<String, Long> counts = new LinkedHashMap<>();
+    jdbc.sql(
+            "SELECT handler_name, count(*) AS n FROM "
+                + subscriber.schema()
+                + ".inbox WHERE status = 'DEAD' GROUP BY handler_name ORDER BY handler_name")
+        .query(rs -> {
+          counts.put(rs.getString("handler_name"), rs.getLong("n"));
+        });
+    return counts;
+  }
+
+  private record RawRow(
+      UUID eventId,
+      String handlerName,
+      String source,
+      long sourcePosition,
+      String eventType,
+      int version,
+      String aggregateType,
+      String aggregateId,
+      Instant occurredAt,
+      UUID correlationId,
+      UUID causationId,
+      String payload,
+      int attempts,
+      InboxStatus status) {
+
+    InboxRecord toRecord(EventTypeRegistry types, JacksonEventSerializer serializer) {
+      Class<? extends IntegrationEvent> type = types.resolve(eventType, version);
+      IntegrationEvent event = serializer.deserialize(payload, type);
+      return new InboxRecord(
+          eventId,
+          handlerName,
+          new ModuleId(source),
+          sourcePosition,
+          new EventEnvelope<>(
+              eventId,
+              eventType,
+              version,
+              occurredAt,
+              aggregateType,
+              aggregateId,
+              correlationId,
+              causationId,
+              event),
+          attempts,
+          status);
+    }
+  }
+}

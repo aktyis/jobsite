@@ -1,0 +1,2 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+org.jobsite.buildingblocks.infrastructure.KernelDefaultsEnvironmentPostProcessor
