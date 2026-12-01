@@ -78,7 +78,7 @@
     {
       "id": "P1",
       "name": "Foundation",
-      "status": "AWAITING_GATE",
+      "status": "DONE",
       "gate": "G1",
       "steps": [
         {
@@ -119,12 +119,13 @@
           "verified": "2026-12-01 code-reviewer APPROVE + architect APPROVE on re-review (fix loop 1); gates all KERNEL/mutation KERNEL 96%/smoke PASS",
           "decisions": "questions.md \u00a7L"
         }
-      ]
+      ],
+      "gateResult": "G1 PASSED 2026-12-01"
     },
     {
       "id": "P2",
       "name": "Contracts for all modules",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "gate": "G2"
     },
     {

@@ -297,3 +297,10 @@ Sources: `build/reviews/P1.building-blocks.code.md`, `build/reviews/P1.building-
 | P1-REV-POOL | Connection budget: no unit of work may hold a connection while it waits for a second one where avoidable (relay releases its batch connection or delivers outside it). The Hikari pool is sized explicitly from the module count, and poller concurrency is capped. Record the formula in a code comment and in the review reply. | orchestrator (fix of code B2 / arch B1) |
 | P1-REV-HOOK | Build the BC-01 C-1 kernel request hook now (accepted at G0): JDK-only SPI `AuthenticatedRequestRefiner` as proposed in arch B2, zero or one bean, runs after authentication and before the admin MFA filter, UNAUTHENTICATED → 401. Covered by builder unit tests. | orchestrator (G0 §I already accepted it) |
 | P1-REV-SHOULD | All SHOULD findings of both reviews are fixed in step 1.5 unless the builder shows one conflicts with a locked test. NITs where cheap. | orchestrator default |
+
+## M. Gate G1 (2026-12-01)
+
+| ID | Decision | By |
+|---|---|---|
+| G1-RET (arch N9) | Inbox retention: PROCESSED rows deleted after 30 days; FAILED/REJECTED rows kept. Value is a system setting (`kernel.inbox-retention-days` = 30). The builder implements it in building-blocks before wave 1. | human |
+| G1 | Phase 1 approved. Start Phase 2 (contracts for all 15 modules). Arabic kernel messages need native review and the legal defaults need MoL/PEF confirmation before release. | human |

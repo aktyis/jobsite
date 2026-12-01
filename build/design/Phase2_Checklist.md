@@ -167,5 +167,5 @@ New cross-module points found during this revision. BC-11 does not fix other pac
 
 - **K-47 provider rule (arch review S5):** every module that exposes a `contracts.api` command must route it through `CommandBus.send`, so the K-47 nested semantics apply. This can't be checked by the kernel, so the code-reviewer checks it per slice. See items (a)–(e) in `build/reviews/P1.building-blocks.arch.md` S5.
 - **Broker transport (arch N4):** if a broker replaces the in-process transport later, it forwards raw JSON. Not relevant in the monolith.
-- **Inbox retention (arch N9):** decided at G1 (see questions.md).
+- **Inbox retention (arch N9):** G1 decided 30 days for PROCESSED rows (questions.md §M). Builder task before wave 1.
 - **Step 1.5 re-review NITs (non-blocking, revisit before multi-instance or wave 7):** inbox claim ignores attempts and backoff; the connection budget assumes one level of cross-module nesting; Hikari detection should use unwrap, not instanceof; nested sends on the HTTP side can still run short of connections; the request refiner runs outside the buses; tests must not wrap bus calls in @Transactional.
