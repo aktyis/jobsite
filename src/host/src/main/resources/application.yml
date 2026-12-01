@@ -29,12 +29,10 @@ management:
 
 jobsite:
   security:
-    mode: stub
-    interim:
-      enabled: true # step 1.1 only, see InterimSecurityConfiguration
-  flyway:
-    interim:
-      enabled: true # step 1.1 only, see InterimSchemaMigrationConfiguration
-      schemas: taxonomy # module schemas in Foundations §2.1 order; extend as modules are enabled
+    mode: stub # allowed only with the profiles local, docker, it (Foundations §8.2)
+  messaging:
+    relay-poll-interval: 200ms
+    inbox-poll-interval: 200ms
+    max-attempts: 10
   opensearch:
     url: http://localhost:9200

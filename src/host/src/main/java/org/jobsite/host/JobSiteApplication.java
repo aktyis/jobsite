@@ -1,10 +1,17 @@
 package org.jobsite.host;
 
+import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
+import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
-/** JobSite modular monolith - the only composition root (Foundations R11). */
+/**
+ * JobSite modular monolith - the only composition root (Foundations R11). Imports the kernel
+ * infrastructure (Foundations §5.8) and each enabled module's {@code <Pkg>ModuleConfiguration}.
+ */
 @SpringBootApplication
+@Import({KernelInfrastructureConfiguration.class, TaxonomyModuleConfiguration.class})
 public class JobSiteApplication {
 
   public static void main(String[] args) {
