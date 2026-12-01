@@ -69,24 +69,50 @@ class InboxIT extends KernelIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-KRN-161 K-60 delivering the same envelope twice results in one handler invocation and one PROCESSED row")
+      "T-KRN-161 K-60 delivering the same (real, already delivered) outbox record again results in one handler invocation and one PROCESSED row")
   void duplicateDeliveryHandledOnce() {
-    String item = fresh();
-    OutboxRecord record = record(item);
-
-    transport.deliver(ALPHA, record);
-    transport.deliver(ALPHA, record);
-
+    UUID id = UUID.randomUUID();
+    String item = id.toString();
+    commandBus.send(new AlphaCreateItem(id, "duplicate", Mode.SUCCEED));
     await(Duration.ofSeconds(15))
-        .untilAsserted(() ->
-            assertThat(inbox("kernel_beta", BETA_ON_CREATED, item))
-                .singleElement()
-                .satisfies(r -> assertThat(r.get("status")).isEqualTo("PROCESSED")));
+        .untilAsserted(() -> {
+          assertThat(inbox("kernel_beta", BETA_ON_CREATED, item))
+              .singleElement()
+              .satisfies(r -> assertThat(r.get("status")).isEqualTo("PROCESSED"));
+          assertThat(alphaEvent(item).get("status")).isEqualTo("PUBLISHED");
+        });
+
+    transport.deliver(
+        ALPHA, recordFromOutbox(alphaEvent(item), new AlphaItemCreated(item, "duplicate")));
+
     Awaitility.await()
         .during(Duration.ofMillis(1500))
         .atMost(Duration.ofSeconds(3))
-        .until(() -> script.invocations(BETA_ON_CREATED, item) == 1);
+        .until(() ->
+            script.invocations(BETA_ON_CREATED, item) == 1
+                && inbox("kernel_beta", BETA_ON_CREATED, item).size() == 1);
+    assertThat(inbox("kernel_beta", BETA_ON_CREATED, item).get(0).get("status"))
+        .isEqualTo("PROCESSED");
     assertThat(handledCount("kernel_beta", BETA_ON_CREATED, item)).isEqualTo(1);
+  }
+
+  /** The OutboxRecord of a real kernel_alpha.outbox row (§6.1 columns → envelope fields). */
+  private static OutboxRecord recordFromOutbox(Map<String, Object> row, AlphaItemCreated payload) {
+    EventEnvelope<AlphaItemCreated> envelope =
+        new EventEnvelope<>(
+            (UUID) row.get("event_id"),
+            (String) row.get("event_type"),
+            ((Number) row.get("event_version")).intValue(),
+            toInstant(row.get("occurred_at")),
+            (String) row.get("aggregate_type"),
+            (String) row.get("aggregate_id"),
+            (UUID) row.get("correlation_id"),
+            (UUID) row.get("causation_id"),
+            payload);
+    return new OutboxRecord(
+        ((Number) row.get("position")).longValue(),
+        envelope,
+        ((Number) row.get("attempts")).intValue());
   }
 
   @Test
@@ -197,9 +223,9 @@ class InboxIT extends KernelIntegrationTest {
           assertThat(inboxStatusOfStep("kernel_gamma", GAMMA_ON_STEPPED, blocked, 1))
               .isEqualTo("FAILED");
           assertThat(handledSteps("kernel_gamma", GAMMA_ON_STEPPED, other)).containsExactly(1);
+          assertThat(inboxStatusOfStep("kernel_gamma", GAMMA_ON_STEPPED, blocked, 2))
+              .isEqualTo("RECEIVED");
         });
-    assertThat(inboxStatusOfStep("kernel_gamma", GAMMA_ON_STEPPED, blocked, 2))
-        .isEqualTo("RECEIVED");
     assertThat(handledSteps("kernel_gamma", GAMMA_ON_STEPPED, blocked)).isEmpty();
 
     await(Duration.ofSeconds(30))
@@ -263,7 +289,7 @@ class InboxIT extends KernelIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-KRN-169 K-65 replaying a DEAD row resets it to RECEIVED with attempts=0 and processing resumes in order")
+      "T-KRN-169 K-65 replaying a DEAD row (actuator endpoint) makes processing resume in order")
   void replayResumesInOrder() throws Exception {
     String item = fresh();
     script.script(GAMMA_ON_STEPPED, item, Outcome.THROW, Outcome.THROW, Outcome.THROW);

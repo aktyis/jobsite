@@ -10,12 +10,14 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionFactory;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.QueryBus;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -41,6 +43,9 @@ import org.springframework.test.context.ActiveProfiles;
     })
 @ActiveProfiles({"local", "it"})
 @Tag("KERNEL")
+// A builder that delivered synchronously inside afterCommit would block send() on a held inbox
+// lock; the timeout turns such a hang into a failure (contract: trace "Builder contract" C4).
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
 public abstract class KernelIntegrationTest {
 
   /** Foundations §6.3 item 7 with max-attempts=3: attempts at t0, t0+1 s, t0+6 s. */

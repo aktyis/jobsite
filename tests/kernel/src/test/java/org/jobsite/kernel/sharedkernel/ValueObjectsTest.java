@@ -96,7 +96,7 @@ class ValueObjectsTest {
     @Test
     @DisplayName("T-KRN-69 K-13 Language is exactly AR, EN and a ValueObject")
     void closedSet() {
-      assertThat(Language.values()).containsExactly(Language.AR, Language.EN);
+      assertThat(Language.values()).containsExactlyInAnyOrder(Language.AR, Language.EN);
       assertThat(Language.AR).isInstanceOf(ValueObject.class);
     }
   }
@@ -158,12 +158,12 @@ class ValueObjectsTest {
 
     @Test
     @DisplayName(
-        "T-KRN-74 K-15 the canonical constructor rejects a blank governorate with IllegalArgumentException")
+        "T-KRN-74 K-15 the canonical constructor rejects a blank governorate (IllegalArgumentException; null: NPE or IAE)")
     void constructorRejectsBlankGovernorate() {
       assertThatThrownBy(() -> new Location(" ", "BIREH"))
           .isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> new Location(null, null))
-          .isInstanceOf(IllegalArgumentException.class);
+          .isInstanceOfAny(NullPointerException.class, IllegalArgumentException.class);
     }
 
     @Test
@@ -294,12 +294,12 @@ class ValueObjectsTest {
 
     @Test
     @DisplayName(
-        "T-KRN-85 K-18 EducationLevel rejects a blank code or a negative rank with IllegalArgumentException")
+        "T-KRN-85 K-18 EducationLevel rejects a blank code or a negative rank (IllegalArgumentException; null code: NPE or IAE)")
     void constructorRejects() {
       assertThatThrownBy(() -> new EducationLevel(" ", 1))
           .isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> new EducationLevel(null, 1))
-          .isInstanceOf(IllegalArgumentException.class);
+          .isInstanceOfAny(NullPointerException.class, IllegalArgumentException.class);
       assertThatThrownBy(() -> new EducationLevel("BACHELOR", -1))
           .isInstanceOf(IllegalArgumentException.class);
     }

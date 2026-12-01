@@ -14,6 +14,7 @@ import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.kernel.integration.support.FixtureEvents.BetaItemCreated;
 import org.jobsite.kernel.integration.support.FixtureEvents.BetaNoticed;
+import org.jobsite.kernel.integration.support.FixtureMessages.AlphaItemVisible;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaContextProbe;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaCreateItem;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaItemExists;
@@ -48,6 +49,7 @@ final class BetaHandlers {
   List<QueryHandler<?, ?>> queries() {
     return List.of(
         query(BetaItemExists.class, this::exists),
+        query(AlphaItemVisible.class, this::alphaVisible),
         query(BetaQueryThatPublishes.class, this::publishes),
         query(BetaQueryThatWrites.class, this::writes));
   }
@@ -72,6 +74,15 @@ final class BetaHandlers {
   private Result<Boolean> exists(BetaItemExists q) {
     Integer n =
         jdbc.sql("SELECT count(*) FROM kernel_beta.item WHERE id = :id")
+            .param("id", q.itemId())
+            .query(Integer.class)
+            .single();
+    return Result.success(n > 0);
+  }
+
+  private Result<Boolean> alphaVisible(AlphaItemVisible q) {
+    Integer n =
+        jdbc.sql("SELECT count(*) FROM kernel_alpha.item WHERE id = :id")
             .param("id", q.itemId())
             .query(Integer.class)
             .single();

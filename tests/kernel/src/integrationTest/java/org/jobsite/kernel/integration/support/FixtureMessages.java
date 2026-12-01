@@ -49,6 +49,13 @@ public final class FixtureMessages {
   /** Whether kernel_beta.item has the row. */
   public record BetaItemExists(UUID itemId) implements Query<Boolean> {}
 
+  /**
+   * Reads kernel_alpha.item (test code may cross schemas): true if the row is visible to the
+   * query's transaction. Asked nested from an alpha handler that inserted the row and has not
+   * committed.
+   */
+  public record AlphaItemVisible(UUID itemId) implements Query<Boolean> {}
+
   /** Tries EventPublisher.publish inside a query; returns the thrown exception class name. */
   public record BetaQueryThatPublishes(String itemId) implements Query<String> {}
 

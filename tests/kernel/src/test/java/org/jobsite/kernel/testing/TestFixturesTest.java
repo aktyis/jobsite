@@ -10,9 +10,14 @@ import java.util.Set;
 import java.util.UUID;
 import org.jobsite.buildingblocks.application.EventPublisher;
 import org.jobsite.buildingblocks.domain.IdGenerator;
+import org.jobsite.buildingblocks.sharedkernel.Actor;
+import org.jobsite.buildingblocks.sharedkernel.ActorType;
+import org.jobsite.buildingblocks.sharedkernel.Role;
+import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.buildingblocks.testing.MutableClock;
 import org.jobsite.buildingblocks.testing.RecordingEventPublisher;
 import org.jobsite.buildingblocks.testing.SequentialIdGenerator;
+import org.jobsite.buildingblocks.testing.TestActors;
 import org.jobsite.kernel.fixture.SampleIntegrationEvent;
 import org.jobsite.kernel.fixture.VersionedIntegrationEvent;
 import org.junit.jupiter.api.DisplayName;
@@ -72,5 +77,32 @@ class TestFixturesTest {
     recorder.clear();
 
     assertThat(recorder.events()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("T-KRN-183 §5.9 TestActors.jobSeeker(u) is a USER actor of u with role JOB_SEEKER")
+  void testActorsJobSeeker() {
+    UserAccountId account =
+        new UserAccountId(UUID.fromString("00000000-0000-0000-0000-0000000000a1"));
+
+    Actor seeker = TestActors.jobSeeker(account);
+
+    assertThat(seeker.userAccountId()).isEqualTo(account);
+    assertThat(seeker.hasRole(Role.JOB_SEEKER)).isTrue();
+    assertThat(seeker.type()).isEqualTo(ActorType.USER);
+  }
+
+  @Test
+  @DisplayName(
+      "T-KRN-184 §5.9 TestActors.admin(mfa) is a USER actor with role ADMIN and the given mfaVerified")
+  void testActorsAdmin() {
+    Actor withMfa = TestActors.admin(true);
+    Actor withoutMfa = TestActors.admin(false);
+
+    assertThat(withMfa.hasRole(Role.ADMIN)).isTrue();
+    assertThat(withMfa.mfaVerified()).isTrue();
+    assertThat(withMfa.type()).isEqualTo(ActorType.USER);
+    assertThat(withoutMfa.hasRole(Role.ADMIN)).isTrue();
+    assertThat(withoutMfa.mfaVerified()).isFalse();
   }
 }

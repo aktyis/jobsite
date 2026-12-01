@@ -24,7 +24,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
-import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
@@ -59,32 +58,23 @@ class CommandBusIT extends KernelIntegrationTest {
       "T-KRN-132 K-40 two handlers for the same command type fail at startup with IllegalStateException")
   void duplicateRegistrationFailsAtStartup() {
     // control: the same composition without the duplicate starts
-    try (ConfigurableApplicationContext started = duplicateApp(false).run()) {
+    try (ConfigurableApplicationContext started =
+        DuplicateHandlersApplication.builder(connection, jdbc, false, false).run()) {
       assertThat(started.isActive()).isTrue();
     }
 
     Throwable thrown =
         catchThrowable(() -> {
-          try (ConfigurableApplicationContext ignored = duplicateApp(true).run()) {
+          try (ConfigurableApplicationContext ignored =
+              DuplicateHandlersApplication.builder(connection, jdbc, true, false).run()) {
             // must not start
           }
         });
 
     assertThat(thrown).isNotNull();
-    assertThat(rootCause(thrown)).isInstanceOf(IllegalStateException.class);
-  }
-
-  private SpringApplicationBuilder duplicateApp(boolean duplicate) {
-    return new SpringApplicationBuilder(DuplicateHandlersApplication.class)
-        .profiles("local", "it")
-        .properties(
-            "spring.datasource.url=" + connection.getJdbcUrl(),
-            "spring.datasource.username=" + connection.getUsername(),
-            "spring.datasource.password=" + connection.getPassword(),
-            "spring.flyway.enabled=false",
-            "jobsite.security.mode=stub",
-            "server.port=0",
-            "kernel-fixture.duplicate=" + duplicate);
+    assertThat(DuplicateHandlersApplication.causedByIllegalState(thrown))
+        .as("IllegalStateException in the cause chain of %s", thrown)
+        .isTrue();
   }
 
   @Test
@@ -193,13 +183,5 @@ class CommandBusIT extends KernelIntegrationTest {
 
     assertThat(outbox("kernel_alpha", id.toString())).isEmpty();
     assertThat(itemExists("kernel_alpha", id)).isFalse();
-  }
-
-  private static Throwable rootCause(Throwable t) {
-    Throwable root = t;
-    while (root.getCause() != null) {
-      root = root.getCause();
-    }
-    return root;
   }
 }

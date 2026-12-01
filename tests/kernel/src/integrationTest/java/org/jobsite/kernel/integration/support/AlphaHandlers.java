@@ -19,6 +19,7 @@ import org.jobsite.kernel.integration.support.FixtureMessages.AlphaCallsAlpha;
 import org.jobsite.kernel.integration.support.FixtureMessages.AlphaCallsBeta;
 import org.jobsite.kernel.integration.support.FixtureMessages.AlphaContextProbe;
 import org.jobsite.kernel.integration.support.FixtureMessages.AlphaCreateItem;
+import org.jobsite.kernel.integration.support.FixtureMessages.AlphaItemVisible;
 import org.jobsite.kernel.integration.support.FixtureMessages.AlphaPublishNotice;
 import org.jobsite.kernel.integration.support.FixtureMessages.AlphaPublishSteps;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaContextProbe;
@@ -131,7 +132,9 @@ final class AlphaHandlers {
     Result<Boolean> exists = queryBus.getObject().ask(new BetaItemExists(c.betaItemId()));
     Result<String> publishAttempt =
         queryBus.getObject().ask(new BetaQueryThatPublishes(c.betaItemId().toString()));
+    Result<Boolean> sawOuterRow = queryBus.getObject().ask(new AlphaItemVisible(c.alphaItemId()));
     probe.result("ask-exists:" + c.alphaItemId(), exists);
+    probe.result("ask-visible:" + c.alphaItemId(), sawOuterRow);
     probe.result("ask-publish:" + c.alphaItemId(), publishAttempt);
     return Result.success("asked");
   }

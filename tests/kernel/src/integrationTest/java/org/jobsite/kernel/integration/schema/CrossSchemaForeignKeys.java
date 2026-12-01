@@ -13,7 +13,7 @@ import java.util.List;
  * (authoritative) and {@code information_schema.table_constraints} + {@code
  * constraint_column_usage} (the wording of R24).
  */
-final class CrossSchemaForeignKeys {
+public final class CrossSchemaForeignKeys {
   private CrossSchemaForeignKeys() {}
 
   private static final String PG_CONSTRAINT =
@@ -41,7 +41,7 @@ final class CrossSchemaForeignKeys {
       ORDER BY 1
       """;
 
-  static List<String> find(Connection connection) throws SQLException {
+  public static List<String> find(Connection connection) throws SQLException {
     List<String> found = new ArrayList<>(query(connection, PG_CONSTRAINT));
     for (String s : query(connection, INFORMATION_SCHEMA)) {
       if (!found.contains(s)) {

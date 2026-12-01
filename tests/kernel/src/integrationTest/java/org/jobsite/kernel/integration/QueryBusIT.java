@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.UUID;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.kernel.integration.support.DuplicateHandlersApplication;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaCreateItem;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaItemExists;
 import org.jobsite.kernel.integration.support.FixtureMessages.BetaQueryThatPublishes;
@@ -15,9 +16,38 @@ import org.jobsite.kernel.integration.support.KernelIntegrationTest;
 import org.jobsite.kernel.integration.support.Mode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
+import org.springframework.context.ConfigurableApplicationContext;
 
 /** Foundations §5.5 K-40 (QueryBus) and K-42 against the JDBC TransactionalQueryBus. */
 class QueryBusIT extends KernelIntegrationTest {
+
+  @Autowired JdbcConnectionDetails connection;
+
+  @Test
+  @SuppressWarnings("try")
+  @DisplayName(
+      "T-KRN-181 K-40 two handlers for the same query type fail at startup with IllegalStateException")
+  void duplicateQueryRegistrationFailsAtStartup() {
+    try (ConfigurableApplicationContext started =
+        DuplicateHandlersApplication.builder(connection, jdbc, false, false).run()) {
+      assertThat(started.isActive()).isTrue();
+    }
+
+    Throwable thrown =
+        catchThrowable(() -> {
+          try (ConfigurableApplicationContext ignored =
+              DuplicateHandlersApplication.builder(connection, jdbc, false, true).run()) {
+            // must not start
+          }
+        });
+
+    assertThat(thrown).isNotNull();
+    assertThat(DuplicateHandlersApplication.causedByIllegalState(thrown))
+        .as("IllegalStateException in the cause chain of %s", thrown)
+        .isTrue();
+  }
 
   @Test
   @DisplayName("T-KRN-140 K-40 QueryBus.ask routes the query to its registered handler")

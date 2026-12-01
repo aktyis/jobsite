@@ -103,7 +103,7 @@ class NestedCallsIT extends KernelIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-KRN-154 K-47 a nested ask returns the callee's Result; publish inside it throws IllegalStateException")
+      "T-KRN-154 K-47 a nested ask joins the outer transaction (sees its uncommitted row) and returns the callee's Result; publish inside it throws IllegalStateException")
   void nestedAsk() {
     UUID beta = UUID.randomUUID();
     commandBus.send(new BetaCreateItem(beta, Mode.SUCCEED));
@@ -113,6 +113,8 @@ class NestedCallsIT extends KernelIntegrationTest {
 
     assertThat(result).isEqualTo(Result.success("asked"));
     assertThat(probe.result("ask-exists:" + alpha)).contains(Result.success(true));
+    // joined: the nested query sees the outer handler's uncommitted row (S5)
+    assertThat(probe.result("ask-visible:" + alpha)).contains(Result.success(true));
     assertThat(probe.result("ask-publish:" + alpha))
         .contains(Result.success(IllegalStateException.class.getName()));
     assertThat(outbox("kernel_beta", beta.toString(), "BetaNoticed")).isEmpty();

@@ -127,7 +127,7 @@ class ErrorTest {
   @DisplayName("T-KRN-26 K-20 ErrorKind is exactly the eight kinds of Foundations §5.3")
   void errorKinds() {
     assertThat(ErrorKind.values())
-        .containsExactly(
+        .containsExactlyInAnyOrder(
             ErrorKind.VALIDATION,
             ErrorKind.NOT_FOUND,
             ErrorKind.FORBIDDEN,

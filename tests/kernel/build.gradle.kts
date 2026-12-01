@@ -4,10 +4,12 @@
 //                               Testcontainers; runs in gate.sh integration)
 plugins { id("jobsite.locked-tests") }
 
-val integrationTest by sourceSets.creating {
-  compileClasspath += sourceSets.test.get().output
-  runtimeClasspath += sourceSets.test.get().output
-}
+// Independent of src/test (no shared fixtures), so both source sets compile, and report, on their
+// own: gate.sh red KERNEL shows the missing kernel symbols of both (test-auditor S1).
+val integrationTest by sourceSets.creating
+
+// Report every missing symbol, not only javac's first 100 (red-for-the-right-reason evidence).
+tasks.withType<JavaCompile>().configureEach { options.compilerArgs.addAll(listOf("-Xmaxerrs", "10000")) }
 
 configurations["integrationTestImplementation"].extendsFrom(configurations.testImplementation.get())
 configurations["integrationTestRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
