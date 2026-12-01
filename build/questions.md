@@ -284,3 +284,5 @@ Source: `build/reviews/P1.kernel.tests.md` (test-auditor, CHANGES_REQUIRED).
 | P1-KRN-S8 (A9) | `PostgresTestContainer` (building-blocks-testing) holds a static `@Container @ServiceConnection PostgreSQLContainer<?>` field, so it can be used with `@ImportTestcontainers(PostgresTestContainer.class)`. It is a builder contract. | orchestrator default |
 | P1-KRN-A24 | `ResultResponses` is a static helper (`ok(Result, Function)`), message key = error code. It is a builder contract. | orchestrator default |
 | Others A1–A27 marked OK by the auditor | Accepted as written in `build/trace/KERNEL.md`. | orchestrator default |
+| P1-KRN-C4 | After-commit wake-up only signals the outbox relay; delivery runs on the relay thread, never synchronously in `afterCommit`. | orchestrator default |
+| P1-KRN-C6 | `InMemoryBus` discard-on-failure, `EnvelopeFactory` signature, `TestActors.employerOwner(...)` args: no locked kernel test. The builder designs them (following §5.9) and covers them with its own unit tests in building-blocks. | orchestrator default |
