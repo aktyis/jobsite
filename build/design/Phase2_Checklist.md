@@ -169,3 +169,10 @@ New cross-module points found during this revision. BC-11 does not fix other pac
 - **Broker transport (arch N4):** if a broker replaces the in-process transport later, it forwards raw JSON. Not relevant in the monolith.
 - **Inbox retention (arch N9):** G1 decided 30 days for PROCESSED rows (questions.md §M). Builder task before wave 1.
 - **Step 1.5 re-review NITs (non-blocking, revisit before multi-instance or wave 7):** inbox claim ignores attempts and backoff; the connection budget assumes one level of cross-module nesting; Hikari detection should use unwrap, not instanceof; nested sends on the HTTP side can still run short of connections; the request refiner runs outside the buses; tests must not wrap bus calls in @Transactional.
+
+## Notes from the Phase 2 contracts builders (2026-12-01)
+
+- **BC-10:** the module-local `ActorType` planned in §5.1 / C-5 breaks R25 (the simple name is reserved for the kernel). Rename it (e.g. `ActivityActorType`) before the BC-10 domain slice.
+- **BC-08 / Event Map #35:** the payload includes `sourceName` (BC-08 C-2), but the Event Map payload column doesn't list it yet. srs-doc and the Vault Event Map need a sync after G2.
+- **BC-09:** the #48 subscription (G0) isn't in the package text; no contract change is needed.
+- **BC-14 → BC-11:** weight keys are `MatchingFactor` names mapped onto `Map<String, BigDecimal>` in the BC-14 adapter.

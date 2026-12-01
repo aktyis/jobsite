@@ -304,3 +304,4 @@ Sources: `build/reviews/P1.building-blocks.code.md`, `build/reviews/P1.building-
 |---|---|---|
 | G1-RET (arch N9) | Inbox retention: PROCESSED rows deleted after 30 days; FAILED/REJECTED rows kept. Value is a system setting (`kernel.inbox-retention-days` = 30). The builder implements it in building-blocks before wave 1. | human |
 | G1 | Phase 1 approved. Start Phase 2 (contracts for all 15 modules). Arabic kernel messages need native review and the legal defaults need MoL/PEF confirmation before release. | human |
+| G1-RET-impl | Inbox retention is an application property `kernel.inbox-retention-days` (default 30), not a BC-14 system setting: the kernel cannot depend on a module (R12) and BC-14 setting keys are module-prefixed (G-XQ-15). Implemented in de42524. | orchestrator default |

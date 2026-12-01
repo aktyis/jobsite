@@ -126,12 +126,26 @@
       "id": "P2",
       "name": "Contracts for all modules",
       "status": "IN_PROGRESS",
-      "gate": "G2"
+      "gate": "G2",
+      "steps": [
+        {
+          "id": "2.1",
+          "agent": "builder x4",
+          "status": "DONE",
+          "verified": "2026-12-01 orchestrator: GATE build PASS, GATE arch PASS (165), locked PASS; SeekerDataPurged defined once; no contracts->contracts deps"
+        },
+        {
+          "id": "2.2",
+          "agent": "architect",
+          "status": "IN_PROGRESS",
+          "output": "build/reviews/contracts.arch.md"
+        }
+      ]
     },
     {
       "id": "P2b",
       "name": "Saga catalog",
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "gate": "G2"
     },
     {
