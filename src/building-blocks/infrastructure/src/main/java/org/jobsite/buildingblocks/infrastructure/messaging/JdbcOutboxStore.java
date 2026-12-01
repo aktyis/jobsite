@@ -172,6 +172,33 @@ public final class JdbcOutboxStore implements OutboxStore {
         .update();
   }
 
+  /**
+   * Hides claimed rows from other relay rounds until {@code until} (the relay's lease); {@code
+   * markPublished} / {@code markFailed} replace it.
+   */
+  public void lease(ModuleId module, List<UUID> eventIds, Instant until) {
+    if (eventIds.isEmpty()) {
+      return;
+    }
+    jdbc.sql(
+            "UPDATE "
+                + module.schema()
+                + ".outbox SET next_attempt_at = :until WHERE event_id IN (:ids)")
+        .param("until", Rows.utc(until), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("ids", eventIds)
+        .update();
+  }
+
+  /** PENDING rows that failed at least once (health detail, review N2). */
+  public long countFailing(ModuleId module) {
+    return jdbc.sql(
+            "SELECT count(*) FROM "
+                + module.schema()
+                + ".outbox WHERE status = 'PENDING' AND attempts > 0")
+        .query(Long.class)
+        .single();
+  }
+
   /** Number of PENDING rows (health detail). */
   public long countPending(ModuleId module) {
     return jdbc.sql("SELECT count(*) FROM " + module.schema() + ".outbox WHERE status = 'PENDING'")

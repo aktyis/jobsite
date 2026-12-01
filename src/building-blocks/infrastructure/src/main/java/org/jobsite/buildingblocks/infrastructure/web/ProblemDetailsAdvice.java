@@ -186,9 +186,19 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     return response;
   }
 
-  private static Map<String, String> entry(String field, MessageSourceResolvable error) {
+  /**
+   * One {@code errors[]} entry. Only Bean Validation messages are user text; a binding failure
+   * (type mismatch) carries Spring's conversion message with class names, so it gets a fixed text
+   * (§9.2, review S4).
+   */
+  static Map<String, String> entry(String field, MessageSourceResolvable error) {
     Map<String, String> entry = new LinkedHashMap<>();
     entry.put("field", field == null ? "" : field);
+    if (error instanceof FieldError fe && fe.isBindingFailure()) {
+      entry.put("code", "typeMismatch");
+      entry.put("message", "has an invalid value");
+      return entry;
+    }
     String[] codes = error.getCodes();
     String code = codes != null && codes.length > 0 ? codes[codes.length - 1] : "Invalid";
     entry.put("code", code);

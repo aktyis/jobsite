@@ -4,8 +4,8 @@ import java.util.Objects;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.CommandHandler;
-import org.jobsite.buildingblocks.application.HandlerRegistry;
 import org.jobsite.buildingblocks.application.MessageContext;
+import org.jobsite.buildingblocks.application.internal.HandlerRegistry;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.CurrentUser;
@@ -21,6 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>K-41: a top-level send runs in one transaction ({@code PROPAGATION_REQUIRED}); {@code
  *       Failure} marks it rollback-only, an exception rolls it back and propagates.
  *   <li>K-44: correlation id from the request or new; actor from {@link CurrentUser}.
+ *   <li>A top-level send inside a transaction the bus did not open (e.g. an {@code @Transactional}
+ *       caller) throws {@link IllegalStateException}: joining it would break K-41 (review S6).
  *   <li>K-47: a send issued inside another module's handler runs in a new transaction ({@code
  *       PROPAGATION_REQUIRES_NEW}) with the caller's message context; a send to the handler's own
  *       module, or from a query handler, throws {@link IllegalStateException}.
@@ -59,6 +61,7 @@ public final class TransactionalCommandBus implements CommandBus {
     MessageContext context;
     TransactionTemplate transaction;
     if (caller == null) {
+      ForeignTransactions.reject(command);
       context = topLevel.create();
       transaction = required;
     } else {

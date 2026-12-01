@@ -8,7 +8,6 @@ import org.jobsite.buildingblocks.application.IntegrationEventHandler;
 import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.application.ModuleId;
 import org.jobsite.buildingblocks.application.messaging.InboxRecord;
-import org.jobsite.buildingblocks.application.messaging.InboxStore;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.domain.Error;
@@ -32,12 +31,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * then, in a new transaction: kind UNAVAILABLE or an exception → FAILED with backoff (DEAD after
  * {@code max-attempts}); any other kind → REJECTED with the code in {@code last_error} (K-62 …
  * K-65).
+ *
+ * <p>Each row is claimed with {@code FOR UPDATE SKIP LOCKED} inside its handling transaction and
+ * every status change is guarded by the row's open status, so several threads or application
+ * instances may poll the same inbox (review S2). Errors thrown by a handler (other than fatal
+ * {@link VirtualMachineError}s) count as failed attempts, so a poison row ends DEAD (review S1).
  */
 public final class InboxProcessor implements SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(InboxProcessor.class);
 
-  private final InboxStore store;
+  private final JdbcInboxStore store;
   private final HandlerRegistryProvider handlers;
   private final ExecutionScope scope;
   private final Clock clock;
@@ -51,13 +55,14 @@ public final class InboxProcessor implements SmartLifecycle {
   /** Creates the processor over the given modules (started with the application context). */
   public InboxProcessor(
       List<ModuleId> modules,
-      InboxStore store,
+      JdbcInboxStore store,
       HandlerRegistryProvider handlers,
       ExecutionScope scope,
       PlatformTransactionManager transactions,
       Clock clock,
       MessagingProperties properties,
-      MessagingSignals signals) {
+      MessagingSignals signals,
+      RoundLimiter limiter) {
     this.store = Objects.requireNonNull(store, "store");
     this.handlers = Objects.requireNonNull(handlers, "handlers");
     this.scope = Objects.requireNonNull(scope, "scope");
@@ -70,7 +75,8 @@ public final class InboxProcessor implements SmartLifecycle {
     this.maxAttempts = properties.maxAttempts();
     this.batchSize = properties.batchSize();
     this.pollers =
-        new ModulePollers("inbox", modules, properties.inboxPollInterval(), this::processRound);
+        new ModulePollers(
+            "inbox", modules, properties.inboxPollInterval(), limiter, this::processRound);
   }
 
   /** Wakes the module's inbox thread (e.g. after a replay). */
@@ -78,8 +84,8 @@ public final class InboxProcessor implements SmartLifecycle {
     pollers.wake(module);
   }
 
-  /** One round for a module; {@code true} if rows were handled. Public for tests and tooling. */
-  public boolean processRound(ModuleId module) {
+  /** One round for a module; {@code true} if rows were handled. */
+  boolean processRound(ModuleId module) {
     List<InboxRecord> ready = store.fetchReady(module, batchSize, clock.instant());
     ready.forEach(r -> process(module, r));
     return !ready.isEmpty();
@@ -102,7 +108,13 @@ public final class InboxProcessor implements SmartLifecycle {
     Result<Void> outcome;
     try {
       outcome = handle(module, row, handler.get());
-    } catch (RuntimeException e) {
+    } catch (VirtualMachineError e) {
+      if (!(e instanceof StackOverflowError)) {
+        throw e;
+      }
+      retryOrDead(module, row, Rows.describe(e));
+      return;
+    } catch (Exception | LinkageError | AssertionError e) { // review S1: poison rows end DEAD
       log.warn(
           "Inbox {}: handler {} threw on event {} (attempt {})",
           module,
@@ -113,8 +125,8 @@ public final class InboxProcessor implements SmartLifecycle {
       retryOrDead(module, row, Rows.describe(e));
       return;
     }
-    if (outcome.isSuccess()) {
-      return;
+    if (outcome == null || outcome.isSuccess()) {
+      return; // null: another thread or instance holds the row (not claimed)
     }
     Error error = outcome.error();
     if (error.kind() == ErrorKind.UNAVAILABLE) {
@@ -125,6 +137,7 @@ public final class InboxProcessor implements SmartLifecycle {
     }
   }
 
+  /** Handles the row in one transaction; {@code null} if the row could not be claimed. */
   private Result<Void> handle(
       ModuleId module, InboxRecord row, IntegrationEventHandler<?> handler) {
     EventEnvelope<?> envelope = row.envelope();
@@ -132,20 +145,24 @@ public final class InboxProcessor implements SmartLifecycle {
         new MessageContext(envelope.correlationId(), envelope.eventId(), Actor.system());
     ExecutionScope.Frame frame =
         new ExecutionScope.Frame(module, ExecutionScope.Kind.EVENT, context);
-    return handling.execute(status ->
-        scope.call(
-            frame,
-            () -> {
-              Result<Void> result =
-                  Objects.requireNonNull(
-                      invoke(handler, envelope), () -> handler.name() + " returned null");
-              if (result.isSuccess()) {
-                store.markProcessed(module, row.eventId(), row.handlerName(), clock.instant());
-              } else {
-                status.setRollbackOnly();
-              }
-              return result;
-            }));
+    return handling.execute(status -> {
+      if (!store.claim(module, row.eventId(), row.handlerName())) {
+        return null; // another thread or instance holds the row (review S2)
+      }
+      return scope.call(
+          frame,
+          () -> {
+            Result<Void> result =
+                Objects.requireNonNull(
+                    invoke(handler, envelope), () -> handler.name() + " returned null");
+            if (result.isSuccess()) {
+              store.markProcessed(module, row.eventId(), row.handlerName(), clock.instant());
+            } else {
+              status.setRollbackOnly();
+            }
+            return result;
+          });
+    });
   }
 
   private void retryOrDead(ModuleId module, InboxRecord row, String error) {
@@ -198,5 +215,10 @@ public final class InboxProcessor implements SmartLifecycle {
   @Override
   public boolean isRunning() {
     return pollers.isRunning();
+  }
+
+  @Override
+  public int getPhase() {
+    return OutboxRelay.PHASE;
   }
 }

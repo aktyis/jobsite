@@ -30,9 +30,9 @@ class BackoffTest {
     assertThat(p.inboxPollInterval()).isEqualTo(Duration.ofMillis(200));
     assertThat(p.maxAttempts()).isEqualTo(10);
     assertThat(p.batchSize()).isEqualTo(100);
-    assertThatThrownBy(() -> new MessagingProperties(Duration.ZERO, null, null, null))
+    assertThatThrownBy(() -> new MessagingProperties(Duration.ZERO, null, null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new MessagingProperties(null, null, 0, null))
+    assertThatThrownBy(() -> new MessagingProperties(null, null, 0, null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

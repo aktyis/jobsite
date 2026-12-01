@@ -1,7 +1,9 @@
 package org.jobsite.buildingblocks.infrastructure;
 
+import com.zaxxer.hikari.HikariDataSource;
 import java.time.Clock;
 import java.util.List;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.jobsite.buildingblocks.application.HandlerSet;
 import org.jobsite.buildingblocks.application.ModuleId;
@@ -21,6 +23,7 @@ import org.jobsite.buildingblocks.infrastructure.messaging.MessagingHealthIndica
 import org.jobsite.buildingblocks.infrastructure.messaging.MessagingProperties;
 import org.jobsite.buildingblocks.infrastructure.messaging.MessagingSignals;
 import org.jobsite.buildingblocks.infrastructure.messaging.OutboxRelay;
+import org.jobsite.buildingblocks.infrastructure.messaging.RoundLimiter;
 import org.jobsite.buildingblocks.infrastructure.messaging.ScopedMessageContextHolder;
 import org.jobsite.buildingblocks.infrastructure.messaging.TransactionalCommandBus;
 import org.jobsite.buildingblocks.infrastructure.messaging.TransactionalQueryBus;
@@ -41,6 +44,10 @@ import org.springframework.transaction.PlatformTransactionManager;
  * IdGenerator}, the buses, the outbox publisher factory, relay and inbox processor, the per-schema
  * Flyway migrator, Jackson support, problem+json mapping and the security filter chain.
  *
+ * <p>{@link Clock} and {@link IdGenerator} are plain beans: an integration test that needs a {@code
+ * MutableClock} or {@code SequentialIdGenerator} declares its own bean with {@code @Primary}
+ * (review N6).
+ *
  * <p>Modules contribute {@link ModuleDescriptor} and {@link HandlerSet} beans from their {@code
  * <Pkg>ModuleConfiguration}. The relay and the inbox processor start after the context is
  * refreshed, i.e. after every schema has been migrated.
@@ -49,6 +56,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 @EnableConfigurationProperties(MessagingProperties.class)
 @Import({WebConfiguration.class, SecurityConfiguration.class})
 public class KernelInfrastructureConfiguration {
+
+  /** Hikari's default maximum pool size, used when the pool size is not configured. */
+  static final int DEFAULT_POOL_SIZE = 10;
 
   @Bean
   Clock clock() {
@@ -74,8 +84,24 @@ public class KernelInfrastructureConfiguration {
   }
 
   @Bean
-  HandlerRegistryProvider handlerRegistryProvider(ObjectProvider<HandlerSet> handlerSets) {
-    return new HandlerRegistryProvider(handlerSets);
+  HandlerRegistryProvider handlerRegistryProvider(
+      ObjectProvider<HandlerSet> handlerSets, ObjectProvider<ModuleDescriptor> descriptors) {
+    return new HandlerRegistryProvider(
+        handlerSets,
+        () -> descriptors.orderedStream().map(ModuleDescriptor::id).collect(Collectors.toSet()));
+  }
+
+  /**
+   * Shared bound on concurrent messaging rounds, derived from the Hikari pool size (§L P1-REV-POOL;
+   * formula in {@link RoundLimiter}).
+   */
+  @Bean
+  RoundLimiter messagingRoundLimiter(DataSource dataSource, MessagingProperties properties) {
+    int pool = DEFAULT_POOL_SIZE;
+    if (dataSource instanceof HikariDataSource hikari && hikari.getMaximumPoolSize() > 0) {
+      pool = hikari.getMaximumPoolSize();
+    }
+    return RoundLimiter.forPool(pool, properties.maxConcurrentRounds());
   }
 
   @Bean
@@ -173,9 +199,10 @@ public class KernelInfrastructureConfiguration {
       PlatformTransactionManager transactions,
       Clock clock,
       MessagingProperties properties,
-      MessagingSignals signals) {
+      MessagingSignals signals,
+      RoundLimiter limiter) {
     return new OutboxRelay(
-        moduleIds(migrator), store, transport, transactions, clock, properties, signals);
+        moduleIds(migrator), store, transport, transactions, clock, properties, signals, limiter);
   }
 
   @Bean
@@ -187,9 +214,18 @@ public class KernelInfrastructureConfiguration {
       PlatformTransactionManager transactions,
       Clock clock,
       MessagingProperties properties,
-      MessagingSignals signals) {
+      MessagingSignals signals,
+      RoundLimiter limiter) {
     return new InboxProcessor(
-        moduleIds(migrator), store, handlers, scope, transactions, clock, properties, signals);
+        moduleIds(migrator),
+        store,
+        handlers,
+        scope,
+        transactions,
+        clock,
+        properties,
+        signals,
+        limiter);
   }
 
   /** Dead-letter replay, only in the local and docker profiles (§6.3 item 8). */

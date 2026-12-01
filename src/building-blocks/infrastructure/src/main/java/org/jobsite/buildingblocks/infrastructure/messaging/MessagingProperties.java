@@ -10,13 +10,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param inboxPollInterval inbox polling delay (default 200 ms; {@code it}: 50 ms)
  * @param maxAttempts inbox attempts before a row becomes DEAD (default 10)
  * @param batchSize rows per poll (default 100)
+ * @param maxConcurrentRounds messaging rounds running at once; default derived from the connection
+ *     pool ({@link RoundLimiter})
  */
 @ConfigurationProperties("jobsite.messaging")
 public record MessagingProperties(
     Duration relayPollInterval,
     Duration inboxPollInterval,
     Integer maxAttempts,
-    Integer batchSize) {
+    Integer batchSize,
+    Integer maxConcurrentRounds) {
 
   /** Applies the defaults and validates. */
   public MessagingProperties {
@@ -33,6 +36,12 @@ public record MessagingProperties(
     if (maxAttempts < 1) {
       throw new IllegalArgumentException("jobsite.messaging.max-attempts must be >= 1");
     }
+    if (maxConcurrentRounds != null && maxConcurrentRounds < 1) {
+      throw new IllegalArgumentException("jobsite.messaging.max-concurrent-rounds must be >= 1");
+    }
+    if (maxConcurrentRounds != null && maxConcurrentRounds < 1) {
+      throw new IllegalArgumentException("jobsite.messaging.max-concurrent-rounds must be >= 1");
+    }
     if (batchSize < 1) {
       throw new IllegalArgumentException("jobsite.messaging.batch-size must be >= 1");
     }
@@ -40,6 +49,6 @@ public record MessagingProperties(
 
   /** All defaults. */
   public static MessagingProperties defaults() {
-    return new MessagingProperties(null, null, null, null);
+    return new MessagingProperties(null, null, null, null, null);
   }
 }

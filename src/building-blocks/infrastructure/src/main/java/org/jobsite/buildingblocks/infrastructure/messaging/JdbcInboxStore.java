@@ -32,6 +32,9 @@ public final class JdbcInboxStore implements InboxStore {
 
   private static final Logger log = LoggerFactory.getLogger(JdbcInboxStore.class);
 
+  /** Status guard of every {@code mark*}: only an open row changes (review S2). */
+  private static final String OPEN_STATUS = " AND status IN ('RECEIVED', 'FAILED')";
+
   private final JdbcClient jdbc;
   private final JacksonEventSerializer serializer;
   private final EventTypeRegistry types;
@@ -136,6 +139,25 @@ public final class JdbcInboxStore implements InboxStore {
     return records;
   }
 
+  /**
+   * Claims an open row for the current transaction ({@code FOR UPDATE SKIP LOCKED}, review S2).
+   * Another instance or thread handling the same row makes this return {@code false}, so a handler
+   * succeeds at most once per row (§6.3 item 4).
+   */
+  public boolean claim(ModuleId subscriber, UUID eventId, String handlerName) {
+    return !jdbc.sql(
+            "SELECT 1 FROM "
+                + subscriber.schema()
+                + ".inbox WHERE event_id = :eventId AND handler_name = :handler"
+                + OPEN_STATUS
+                + " FOR UPDATE SKIP LOCKED")
+        .param("eventId", eventId)
+        .param("handler", handlerName)
+        .query(Integer.class)
+        .list()
+        .isEmpty();
+  }
+
   @Override
   public void markProcessed(ModuleId subscriber, UUID eventId, String handlerName, Instant at) {
     jdbc.sql(
@@ -143,7 +165,8 @@ public final class JdbcInboxStore implements InboxStore {
                 + subscriber.schema()
                 + ".inbox SET status = 'PROCESSED', attempts = attempts + 1, processed_at = :at,"
                 + " next_attempt_at = NULL, last_error = NULL"
-                + " WHERE event_id = :eventId AND handler_name = :handler")
+                + " WHERE event_id = :eventId AND handler_name = :handler"
+                + OPEN_STATUS)
         .param("at", Rows.utc(at), Types.TIMESTAMP_WITH_TIMEZONE)
         .param("eventId", eventId)
         .param("handler", handlerName)
@@ -158,7 +181,8 @@ public final class JdbcInboxStore implements InboxStore {
                 + subscriber.schema()
                 + ".inbox SET status = 'REJECTED', attempts = attempts + 1, processed_at = :at,"
                 + " next_attempt_at = NULL, last_error = :error"
-                + " WHERE event_id = :eventId AND handler_name = :handler")
+                + " WHERE event_id = :eventId AND handler_name = :handler"
+                + OPEN_STATUS)
         .param("at", Rows.utc(at), Types.TIMESTAMP_WITH_TIMEZONE)
         .param("error", Rows.errorText(error.code() + ": " + error.message()))
         .param("eventId", eventId)
@@ -174,7 +198,8 @@ public final class JdbcInboxStore implements InboxStore {
                 + subscriber.schema()
                 + ".inbox SET status = 'FAILED', attempts = attempts + 1,"
                 + " next_attempt_at = :next, last_error = :error"
-                + " WHERE event_id = :eventId AND handler_name = :handler")
+                + " WHERE event_id = :eventId AND handler_name = :handler"
+                + OPEN_STATUS)
         .param("next", Rows.utc(nextAttemptAt), Types.TIMESTAMP_WITH_TIMEZONE)
         .param("error", Rows.errorText(error))
         .param("eventId", eventId)
@@ -189,7 +214,8 @@ public final class JdbcInboxStore implements InboxStore {
             "UPDATE "
                 + subscriber.schema()
                 + ".inbox SET status = 'DEAD', attempts = attempts + 1, next_attempt_at = NULL,"
-                + " last_error = :error WHERE event_id = :eventId AND handler_name = :handler")
+                + " last_error = :error WHERE event_id = :eventId AND handler_name = :handler"
+                + OPEN_STATUS)
         .param("error", Rows.errorText(error))
         .param("eventId", eventId)
         .param("handler", handlerName)

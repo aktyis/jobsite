@@ -4,7 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import org.jobsite.buildingblocks.application.HandlerRegistry;
+import org.jobsite.buildingblocks.application.internal.HandlerRegistry;
 import org.jobsite.buildingblocks.application.messaging.EventTypeRegistry;
 import org.jobsite.buildingblocks.application.messaging.Subscription;
 import org.jobsite.buildingblocks.application.messaging.SubscriptionRegistry;

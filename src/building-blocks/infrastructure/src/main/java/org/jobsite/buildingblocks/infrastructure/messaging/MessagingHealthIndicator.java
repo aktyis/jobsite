@@ -8,8 +8,8 @@ import org.springframework.boot.actuate.health.Health;
 
 /**
  * Health contributor {@code messaging} (Foundations §6.3 item 8, §7.5): UP while the relay and the
- * inbox processor run; details: pending outbox rows and DEAD inbox rows (dead letters do not make
- * health DOWN).
+ * inbox processor run; details: pending outbox rows, pending rows that failed delivery at least
+ * once (e.g. unreadable payloads), and DEAD inbox rows (they do not make health DOWN).
  */
 public final class MessagingHealthIndicator extends AbstractHealthIndicator {
 
@@ -36,17 +36,37 @@ public final class MessagingHealthIndicator extends AbstractHealthIndicator {
 
   @Override
   protected void doHealthCheck(Health.Builder builder) {
-    long pending = 0;
-    long dead = 0;
-    for (ModuleId m : modules) {
-      pending += outbox.countPending(m);
-      dead += inbox.countDeadByHandler(m).values().stream().mapToLong(Long::longValue).sum();
-    }
+    Counts counts = counts();
     boolean running = relay.isRunning() && processor.isRunning();
     (running ? builder.up() : builder.down())
         .withDetail("relayRunning", relay.isRunning())
         .withDetail("inboxProcessorRunning", processor.isRunning())
-        .withDetail("pendingOutbox", pending)
-        .withDetail("deadInbox", dead);
+        .withDetail("pendingOutbox", counts.pending())
+        .withDetail("failingOutbox", counts.failing())
+        .withDetail("deadInbox", counts.dead());
   }
+
+  /** Row counts, cached for {@link #CACHE_NANOS} (the health endpoint is public, review N4). */
+  private synchronized Counts counts() {
+    long now = System.nanoTime();
+    if (cached == null || now - cachedAt > CACHE_NANOS) {
+      long pending = 0;
+      long failing = 0;
+      long dead = 0;
+      for (ModuleId m : modules) {
+        pending += outbox.countPending(m);
+        failing += outbox.countFailing(m);
+        dead += inbox.countDeadByHandler(m).values().stream().mapToLong(Long::longValue).sum();
+      }
+      cached = new Counts(pending, failing, dead);
+      cachedAt = now;
+    }
+    return cached;
+  }
+
+  private record Counts(long pending, long failing, long dead) {}
+
+  private static final long CACHE_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+  private Counts cached;
+  private long cachedAt;
 }
