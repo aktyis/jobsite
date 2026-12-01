@@ -78,7 +78,7 @@
     {
       "id": "P1",
       "name": "Foundation",
-      "status": "IN_PROGRESS",
+      "status": "AWAITING_GATE",
       "gate": "G1",
       "steps": [
         {
@@ -115,7 +115,9 @@
         {
           "id": "1.5",
           "agent": "code-reviewer+architect",
-          "status": "IN_PROGRESS"
+          "status": "DONE",
+          "verified": "2026-12-01 code-reviewer APPROVE + architect APPROVE on re-review (fix loop 1); gates all KERNEL/mutation KERNEL 96%/smoke PASS",
+          "decisions": "questions.md \u00a7L"
         }
       ]
     },
