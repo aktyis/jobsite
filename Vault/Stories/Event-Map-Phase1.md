@@ -39,7 +39,7 @@
 | 6 | `JobPreferencesChanged` | JSP | Set Job Preferences | MR → re-rank jobs for this seeker | jobSeekerId, preferences (type, location, salary range, work arrangement) | FR-09, FR-89 |
 | 7 | `ProfileVisibilityChanged` | JSP | Change Profile Visibility | MR → include or exclude the seeker as a Candidate · JD → no-op (Job Discovery holds no seeker profile; TD §9) | jobSeekerId, visibility (public/private) | FR-10, FR-94 |
 | 8 | `AccountDeletionRequested` | JSP | Request Account Deletion | MR → remove from candidates, shortlists and talent pools · CVA → delete parsed data · ACT → anonymize/purge · NTF → confirm · IAM → disable the account | jobSeekerId, requestedAt | FR-10, NFR-33, NFR-37 |
-| 9 | `JobSeekerDeactivated` | JSP | Deactivate (seeker or admin command from BO) | MR → exclude · JD → suspend the seeker's saved-search alerts · NTF → inform the seeker | jobSeekerId, reason, byAdmin (bool) | FR-39 |
+| 9 | `JobSeekerDeactivated` | JSP | Deactivate (seeker or admin command from BO) | MR → exclude · JD → suspend the seeker's saved-search alerts · NTF → inform the seeker · APP → hide the seeker's applications from employer views (G2 Q-SAGA-04) | jobSeekerId, reason, byAdmin (bool) | FR-39 |
 | **CV & Job Posting Analysis** |||||||
 | 10 | `ResumeParsed` | CVA | Parse Resume | JSP → pre-fill the profile, flag low-confidence fields for review · NTF → "please review your extracted CV" | jobSeekerId, resumeId, parsedResumeId, extracted-field **counts** only (no CV text; JSP reads values via CVA `ParsedResumeReader`, G-XQ-05) | FR-05, FR-80, FR-83 |
 | 11 | `ResumeParsingFailed` | CVA | Parse Resume | JSP → fall back to the manual stepwise form · NTF → inform the seeker | jobSeekerId, resumeId, reason | FR-05–06 |
@@ -94,7 +94,7 @@
 | 46 | `SeekerDataPurged` | CVA, MR, JD, ACT, APP, IAM, DLS (each one) | Reaction to `AccountDeletionRequested` (#8) after the context deleted or anonymized the seeker's data | JSP → `AccountDeletion` process manager records the acknowledgment; when all 7 contexts have acknowledged, the seeker moves to `DELETED` and NTF confirms | jobSeekerId, context (CVA/MR/JD/ACT/APP/IAM/DLS), purgedAt | NFR-33, NFR-37; Q-GAP-02 |
 | 47 | `BehaviorConsentChanged` | JSP | Change Behavior Consent (opt-in, default off) | ACT → start/stop producing behavior signals for this seeker · MR → stop using behavior signals when consent is withdrawn | jobSeekerId, consentGiven (bool), changedAt | NFR-39–40; Q-GAP-08 |
 | **Added 2026-11-30 (gate G0, G-EV-01…06)** |||||||
-| 48 | `JobSeekerReactivated` | JSP | Reactivate Job Seeker (self or admin) | MR → mark active + recalculate · CVA → rebuild Seeker Matching Profile (G0 §I, BC-09 C-2) · JD → resume saved-search alerts · NTF → inform the seeker · ACT → log | jobSeekerId, byAdmin (bool), reactivatedAt | FR-39; G-EV-01 |
+| 48 | `JobSeekerReactivated` | JSP | Reactivate Job Seeker (self or admin) | MR → mark active + recalculate · CVA → rebuild Seeker Matching Profile (G0 §I, BC-09 C-2) · JD → resume saved-search alerts · NTF → inform the seeker · ACT → log · APP → show the applications again (G2 Q-SAGA-04) | jobSeekerId, byAdmin (bool), reactivatedAt | FR-39; G-EV-01 |
 | 49 | `EmployerVerificationRejected` | EMP | Verify Employer Manually (officer rejects, reason required) | NTF → inform the employer with the reason · *(employer verificationStatus returns to UNVERIFIED)* | employerId, reason, rejectedAt | FR-16, US-31 AC3; G-EV-02 |
 | 50 | `EmployerVerificationRevoked` | EMP | Revoke Employer Verification (command from BO) | JD → remove Verified badge from all listings · NTF → inform the employer | employerId, reason, revokedAt | FR-17, US-32 AC3; G-EV-03 |
 | 51 | `EmployerReactivated` | EMP | Reinstate Employer (command from BO) | MR → employer active again for its jobs · NTF → inform the employer *(postings return only via #22 when resumed)* | employerId, reactivatedAt | FR-39; G-EV-04 |
@@ -162,7 +162,7 @@
 ### 🟨 Application Tracking
 | Publishes | Subscribes to |
 |---|---|
-| `JobApplied`, `ApplicationStatusChanged`, `CandidateHired`, `SeekerDataPurged` | `JobExpired`, `JobSuspended` (JP → close open applications) · `AccountDeletionRequested` (JSP → purge) |
+| `JobApplied`, `ApplicationStatusChanged`, `CandidateHired`, `SeekerDataPurged` | `JobExpired`, `JobSuspended` (JP → close open applications) · `AccountDeletionRequested` (JSP → purge) · `JobSeekerDeactivated`, `JobSeekerReactivated` (JSP → hide / show applications, G2) |
 
 ### 🟩 Notification (Generic)
 | Publishes | Subscribes to |

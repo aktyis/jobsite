@@ -305,3 +305,20 @@ Sources: `build/reviews/P1.building-blocks.code.md`, `build/reviews/P1.building-
 | G1-RET (arch N9) | Inbox retention: PROCESSED rows deleted after 30 days; FAILED/REJECTED rows kept. Value is a system setting (`kernel.inbox-retention-days` = 30). The builder implements it in building-blocks before wave 1. | human |
 | G1 | Phase 1 approved. Start Phase 2 (contracts for all 15 modules). Arabic kernel messages need native review and the legal defaults need MoL/PEF confirmation before release. | human |
 | G1-RET-impl | Inbox retention is an application property `kernel.inbox-retention-days` (default 30), not a BC-14 system setting: the kernel cannot depend on a module (R12) and BC-14 setting keys are module-prefixed (G-XQ-15). Implemented in de42524. | orchestrator default |
+
+## N. Gate G2 (2026-12-03)
+
+Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.md` §12 (Q-SAGA-##).
+
+| ID | Decision | By |
+|---|---|---|
+| CX-04 | BC-02 `ReferenceListKey` gets `LANGUAGE_LEVEL`, ordered `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE` (order = rank), seeded in BC-02 §11. | human |
+| CX-07 | Adding a constant to an enum used in an event payload is **breaking**: it needs a new `<Event>V2`. This clarifies Foundations §6.5 additive-only. | human |
+| CX-errata | Mechanical fixes CX-01, 02, 03, 05, 06, 08, 09, 10, 11, 12, 14 approved en bloc. Package texts (BC-01, 04, 05, 07, 08, 09, 10, 12, Foundations §2.3) and the contracts get revised before the contracts freeze. | human |
+| Q-SAGA-01 | Account deletion: escalation (ERROR + admin list) 7 days after the request; legal completion deadline 30 days (MoL/PEF to confirm). The 72 h STALLED timeout and 24 h re-publish stay. | human |
+| Q-SAGA-02 | The dead-letter tool (inbox list and replay) is enabled in **all** profiles: ADMIN with MFA, management port only (not public), and every replay is logged with the admin ID. | human |
+| Q-SAGA-03 | Failed admin follow-up steps (IAM disable/enable after ban, deactivate, reinstate) are retried by BO every 5 min for 24 h, then given up with an ERROR log and an admin list. | human |
+| Q-SAGA-04 | APP subscribes to #9/#48. It hides a deactivated seeker's applications from employer views and blocks status changes, and shows them again on #48 (Event Map subscriber change only). | human |
+| Q-SAGA-05 | Manual employer verification has no automatic decision. WARN and a metric when the oldest open case is older than 5 working days. | human (default) |
+| Q-SAGA-06 | ADMIN may start a partner import with `ignoreUnchangedHash = true` (a BC-08 local command option). | human (default) |
+| G2 | Saga Catalog approved (copied to `Vault/Stories/Saga_Catalog.md`). After the errata, contracts are frozen: changes go through questions.md. | human |

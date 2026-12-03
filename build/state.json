@@ -137,16 +137,25 @@
         {
           "id": "2.2",
           "agent": "architect",
+          "status": "DONE",
+          "output": "build/reviews/contracts.arch.md",
+          "verdict": "CHANGES_REQUIRED -> errata approved at G2"
+        },
+        {
+          "id": "2.3",
+          "agent": "builder + architect",
           "status": "IN_PROGRESS",
-          "output": "build/reviews/contracts.arch.md"
+          "what": "G2 errata: contract code + kernel (CX-02, replay prod) and package texts"
         }
-      ]
+      ],
+      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)"
     },
     {
       "id": "P2b",
       "name": "Saga catalog",
-      "status": "IN_PROGRESS",
-      "gate": "G2"
+      "status": "DONE",
+      "gate": "G2",
+      "output": "build/design/Saga_Catalog.md (copied to Vault/Stories)"
     },
     {
       "id": "P3",
