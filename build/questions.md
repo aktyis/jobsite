@@ -330,3 +330,12 @@ Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.m
 | ID | Decision | By |
 |---|---|---|
 | Q-BC02-P01…P08 | All DEFAULTABLE; the planner's proposed defaults are accepted as written in `build/plan/BC-02.slices.md` "Questions" (migrations V2–V5; no fixture migration in wave 1; keep package admin paths with MFA by role; label factory maps to `TAXONOMY_LABEL_REQUIRED`; I12/AC-07 asserted via DB columns; concurrent publish → `TAXONOMY_CONCURRENT_PUBLISH`; domain-owned enums mapped in application). | orchestrator default |
+| Q-BC03-PL-07 | Foundations §6.2 named exceptions get "BC-03 seeker document purge on #8, bound: all documents of one seeker". | human |
+| Q-BC03-PL-03/04 | Follow the package: Tesseract `ara+eng` OCR (`TikaTesseractExtractionEngine`, fallback `tika`) and an S3 adapter (AWS SDK v2, tested on MinIO); the runtime default stays the local file store. Foundations §1.3/§7.3 updated. Platform-engineer adds the deps, the Dockerfile packages and MinIO KMS. | human |
+| Q-BC03-PL-01,02,05,06,08 | Planner defaults accepted (see `build/plan/BC-03.slices.md`). | orchestrator default |
+| Q-BC01-P01 | Kernel fix: `RequestRefinementFilter` keeps a non-blank module error code of an UNAUTHENTICATED refiner failure (Foundations §9.1 allows a module code for 401); otherwise `COMMON_UNAUTHENTICATED`. | orchestrator default |
+| Q-BC01-P02 | Kernel extension: schedulers can run a top-level send under a given `MessageContext` (causationId, correlationId, `Actor.system()`). It serves the BC-01 purge ack and the BC-04 `AccountDeletionReconciler`. IAM adds `purge_correlation_id`. | orchestrator default |
+| Q-BC01-P03…P12 | Planner defaults accepted (see `build/plan/BC-01.slices.md`). | orchestrator default |
+| P3-HTTP-STATUS | Statuses with no `ErrorKind` (410 `SIGNED_URL_EXPIRED`, 413, 422 in BC-02 §12) are mapped locally in the module's controller/advice for those specific codes, with the problem+json body and `code` kept. No kernel change. | orchestrator default |
+| Q-BC02-T01 | The CSV import `rowErrors[]` goes in the import result DTO (a success response with a per-row error list), or in a module-local problem extension for a full reject, not in the kernel `Error`. | orchestrator default |
+| Q-BC02-T02 | `TAXONOMY_INVALID_QUERY`: search text blank after trim or longer than 100 chars (Foundations §3.6 limits). Add the test. | orchestrator default |
