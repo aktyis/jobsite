@@ -2,11 +2,14 @@ package org.jobsite.buildingblocks.testing;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.application.HandlerSet;
 import org.jobsite.buildingblocks.application.IntegrationEventHandler;
+import org.jobsite.buildingblocks.application.MessageContext;
+import org.jobsite.buildingblocks.application.MessageContextHolder;
 import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.application.QueryHandler;
@@ -14,6 +17,7 @@ import org.jobsite.buildingblocks.application.internal.HandlerRegistry;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.Actor;
 
 /**
  * {@link CommandBus} and {@link QueryBus} for acceptance tests (Foundations §5.6, §5.9, §10.3): the
@@ -37,9 +41,16 @@ import org.jobsite.buildingblocks.domain.Result;
  * module, so a {@code Failure} or exception discards the events the handler recorded, a send to the
  * subscriber's own module throws and a send to another module is a nested unit (review arch S1).
  *
+ * <p>Message context (K-44, Q-BC01-P02): the bus is also the {@link MessageContextHolder}. A plain
+ * top-level send gets a new correlation id, no causation and {@link Actor#system()} (there is no
+ * {@code CurrentUser} here); {@link #send(Command, MessageContext)} uses the given context; a
+ * nested send inherits its caller's; an event delivery uses the envelope's correlation id, the
+ * envelope's event id as causation and {@link Actor#system()}. {@link
+ * RecordingEventPublisher#published()} shows the context of each recorded event.
+ *
  * <p>State is per thread; an instance may be shared by tests running on different threads.
  */
-public final class InMemoryBus implements CommandBus, QueryBus {
+public final class InMemoryBus implements CommandBus, QueryBus, MessageContextHolder {
 
   private final HandlerRegistry registry;
 
@@ -61,21 +72,49 @@ public final class InMemoryBus implements CommandBus, QueryBus {
     Objects.requireNonNull(command, "command");
     HandlerRegistry.Route<CommandHandler<?, ?>> route = registry.commandRoute(command.getClass());
     UnitOfWork.Frame caller = UnitOfWork.current();
-    if (caller != null) {
-      if (caller.kind == UnitOfWork.Kind.QUERY) {
-        throw new IllegalStateException(
-            "a query handler must not send commands (" + command.getClass().getName() + ")");
-      }
-      if (caller.module.equals(route.module())) {
-        throw new IllegalStateException(
-            "a handler of module "
-                + caller.module
-                + " must not send a command of its own module ("
-                + command.getClass().getName()
-                + ", K-47)");
-      }
+    if (caller == null) {
+      return run(command, route, newTopLevelContext());
     }
-    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.COMMAND);
+    if (caller.kind == UnitOfWork.Kind.QUERY) {
+      throw new IllegalStateException(
+          "a query handler must not send commands (" + command.getClass().getName() + ")");
+    }
+    if (caller.module.equals(route.module())) {
+      throw new IllegalStateException(
+          "a handler of module "
+              + caller.module
+              + " must not send a command of its own module ("
+              + command.getClass().getName()
+              + ", K-47)");
+    }
+    return run(command, route, caller.context);
+  }
+
+  /**
+   * A top-level send under the given {@code SYSTEM} context (Q-BC01-P02), like the production bus.
+   *
+   * @throws IllegalArgumentException if the actor is not {@code SYSTEM}
+   * @throws IllegalStateException inside a send, ask or event delivery
+   */
+  @Override
+  public <R> Result<R> send(Command<R> command, MessageContext context) {
+    Objects.requireNonNull(command, "command");
+    MessageContext.requireSystem(context);
+    HandlerRegistry.Route<CommandHandler<?, ?>> route = registry.commandRoute(command.getClass());
+    if (UnitOfWork.current() != null) {
+      throw new IllegalStateException(
+          "send(command, context) is top-level only; a nested send inherits the caller's context ("
+              + command.getClass().getName()
+              + ", K-47)");
+    }
+    return run(command, route, context);
+  }
+
+  private static <R> Result<R> run(
+      Command<R> command,
+      HandlerRegistry.Route<CommandHandler<?, ?>> route,
+      MessageContext context) {
+    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.COMMAND, context);
     boolean succeeded = false;
     try {
       Result<R> result = HandlerRegistry.invoke(route.handler(), command);
@@ -87,6 +126,20 @@ public final class InMemoryBus implements CommandBus, QueryBus {
         frame.rollback();
       }
     }
+  }
+
+  /**
+   * The context of the innermost send, ask or event delivery on this thread; outside any, a new
+   * top-level context (new correlation id, no causation, {@link Actor#system()}).
+   */
+  @Override
+  public MessageContext current() {
+    UnitOfWork.Frame frame = UnitOfWork.current();
+    return frame != null ? frame.context : newTopLevelContext();
+  }
+
+  private static MessageContext newTopLevelContext() {
+    return MessageContext.system(UUID.randomUUID(), null);
   }
 
   /**
@@ -117,7 +170,11 @@ public final class InMemoryBus implements CommandBus, QueryBus {
   }
 
   private Result<Void> deliver(HandlerRegistry.EventRoute route, EventEnvelope<?> envelope) {
-    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.EVENT);
+    UnitOfWork.Frame frame =
+        UnitOfWork.push(
+            route.module(),
+            UnitOfWork.Kind.EVENT,
+            MessageContext.system(envelope.correlationId(), envelope.eventId()));
     boolean succeeded = false;
     try {
       Result<Void> result =
@@ -151,7 +208,7 @@ public final class InMemoryBus implements CommandBus, QueryBus {
   public <R> Result<R> ask(Query<R> query) {
     Objects.requireNonNull(query, "query");
     HandlerRegistry.Route<QueryHandler<?, ?>> route = registry.queryRoute(query.getClass());
-    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.QUERY);
+    UnitOfWork.Frame frame = UnitOfWork.push(route.module(), UnitOfWork.Kind.QUERY, current());
     try {
       return HandlerRegistry.invoke(route.handler(), query);
     } finally {

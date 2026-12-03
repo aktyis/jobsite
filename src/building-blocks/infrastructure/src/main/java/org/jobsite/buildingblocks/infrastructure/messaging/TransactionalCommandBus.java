@@ -26,6 +26,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>K-47: a send issued inside another module's handler runs in a new transaction ({@code
  *       PROPAGATION_REQUIRES_NEW}) with the caller's message context; a send to the handler's own
  *       module, or from a query handler, throws {@link IllegalStateException}.
+ *   <li>Q-BC01-P02: {@link #send(Command, MessageContext)} is a top-level send (same transaction
+ *       rules) under the given {@code SYSTEM} context; inside a handler it throws {@link
+ *       IllegalStateException}.
  * </ul>
  */
 public final class TransactionalCommandBus implements CommandBus {
@@ -58,28 +61,46 @@ public final class TransactionalCommandBus implements CommandBus {
     HandlerRegistry.Route<CommandHandler<?, ?>> route =
         handlers.registry().commandRoute(command.getClass());
     ExecutionScope.Frame caller = scope.current();
-    MessageContext context;
-    TransactionTemplate transaction;
     if (caller == null) {
       ForeignTransactions.reject(command);
-      context = topLevel.create();
-      transaction = required;
-    } else {
-      if (caller.kind() == ExecutionScope.Kind.QUERY) {
-        throw new IllegalStateException(
-            "a query handler must not send commands (" + command.getClass().getName() + ")");
-      }
-      if (caller.module().equals(route.module())) {
-        throw new IllegalStateException(
-            "a handler of module "
-                + caller.module()
-                + " must not send a command of its own module ("
-                + command.getClass().getName()
-                + ", K-47)");
-      }
-      context = caller.context();
-      transaction = requiresNew;
+      return run(command, route, topLevel.create(), required);
     }
+    if (caller.kind() == ExecutionScope.Kind.QUERY) {
+      throw new IllegalStateException(
+          "a query handler must not send commands (" + command.getClass().getName() + ")");
+    }
+    if (caller.module().equals(route.module())) {
+      throw new IllegalStateException(
+          "a handler of module "
+              + caller.module()
+              + " must not send a command of its own module ("
+              + command.getClass().getName()
+              + ", K-47)");
+    }
+    return run(command, route, caller.context(), requiresNew);
+  }
+
+  @Override
+  public <R> Result<R> send(Command<R> command, MessageContext context) {
+    Objects.requireNonNull(command, "command");
+    MessageContext.requireSystem(context);
+    HandlerRegistry.Route<CommandHandler<?, ?>> route =
+        handlers.registry().commandRoute(command.getClass());
+    if (scope.current() != null) {
+      throw new IllegalStateException(
+          "send(command, context) is top-level only; a nested send inherits the caller's context ("
+              + command.getClass().getName()
+              + ", K-47)");
+    }
+    ForeignTransactions.reject(command);
+    return run(command, route, context, required);
+  }
+
+  private <R> Result<R> run(
+      Command<R> command,
+      HandlerRegistry.Route<CommandHandler<?, ?>> route,
+      MessageContext context,
+      TransactionTemplate transaction) {
     ExecutionScope.Frame frame =
         new ExecutionScope.Frame(route.module(), ExecutionScope.Kind.COMMAND, context);
     return transaction.execute(status ->

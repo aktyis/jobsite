@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.EventPublisher;
+import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.application.ModuleId;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 
@@ -19,16 +20,31 @@ import org.jobsite.buildingblocks.contracts.IntegrationEvent;
  */
 public final class RecordingEventPublisher implements EventPublisher {
 
+  /**
+   * One recorded event with the message context it was published under (Q-BC01-P02).
+   *
+   * @param event the event
+   * @param context correlation, causation and actor of the {@link InMemoryBus} send or delivery
+   *     that published it; {@code null} when published outside any bus call
+   */
+  public record Published(IntegrationEvent event, MessageContext context) {
+
+    /** Requires the event. */
+    public Published {
+      Objects.requireNonNull(event, "event");
+    }
+  }
+
   /** Identity holder (no equals), so that equal events recorded twice are undone one by one. */
   private static final class Entry {
-    final IntegrationEvent event;
+    final Published published;
 
-    Entry(IntegrationEvent event) {
-      this.event = event;
+    Entry(Published published) {
+      this.published = published;
     }
 
     IntegrationEvent event() {
-      return event;
+      return published.event();
     }
   }
 
@@ -59,7 +75,7 @@ public final class RecordingEventPublisher implements EventPublisher {
       throw new IllegalStateException(
           "EventPublisher of " + module + " used while handling a message of " + frame.module);
     }
-    Entry entry = new Entry(event);
+    Entry entry = new Entry(new Published(event, frame != null ? frame.context : null));
     synchronized (recorded) {
       recorded.add(entry);
     }
@@ -82,6 +98,13 @@ public final class RecordingEventPublisher implements EventPublisher {
   public List<IntegrationEvent> events() {
     synchronized (recorded) {
       return recorded.stream().map(Entry::event).toList();
+    }
+  }
+
+  /** All recorded events with their message context, in publish order. */
+  public List<Published> published() {
+    synchronized (recorded) {
+      return recorded.stream().map(e -> e.published).toList();
     }
   }
 

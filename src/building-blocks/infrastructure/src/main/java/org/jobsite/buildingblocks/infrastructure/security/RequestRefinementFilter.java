@@ -48,12 +48,14 @@ final class RequestRefinementFilter extends OncePerRequestFilter {
     if (refined.isFailure()) {
       Error error = refined.error();
       if (error.kind() == ErrorKind.UNAUTHENTICATED) {
+        // Q-BC01-P01: a module code is allowed for 401 (Foundations §9.1)
+        boolean moduleCode = error.code() != null && !error.code().isBlank();
         problems.write(
             request,
             response,
             HttpStatus.UNAUTHORIZED,
-            CommonCodes.UNAUTHENTICATED,
-            "Authentication is required.");
+            moduleCode ? error.code() : CommonCodes.UNAUTHENTICATED,
+            moduleCode ? error.message() : "Authentication is required.");
       } else {
         problems.write(
             request,

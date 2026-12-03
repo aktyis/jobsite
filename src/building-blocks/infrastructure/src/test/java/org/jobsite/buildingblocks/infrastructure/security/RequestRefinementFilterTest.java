@@ -73,18 +73,22 @@ class RequestRefinementFilterTest {
   }
 
   @Test
-  @DisplayName("UNAUTHENTICATED failure: 401 COMMON_UNAUTHENTICATED, chain stops")
+  @DisplayName("UNAUTHENTICATED failure: 401 with the module code (Q-BC01-P01), chain stops")
   void unauthenticated() throws Exception {
     authenticate(SEEKER, null);
     MockFilterChain chain = new MockFilterChain();
 
     MockHttpServletResponse response =
         run(
-            (a, s) -> Result.failure(Error.unauthenticated("IDENTITY_ACCESS_IDLE", "Idle.")),
+            (a, s) ->
+                Result.failure(
+                    Error.unauthenticated("IDENTITY_ACCESS_SESSION_EXPIRED", "Session expired.")),
             chain);
 
     assertThat(response.getStatus()).isEqualTo(401);
-    assertThat(response.getContentAsString()).contains("COMMON_UNAUTHENTICATED");
+    assertThat(response.getContentAsString())
+        .contains("\"code\":\"IDENTITY_ACCESS_SESSION_EXPIRED\"")
+        .doesNotContain("COMMON_UNAUTHENTICATED");
     assertThat(chain.getRequest()).isNull();
   }
 

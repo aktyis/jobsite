@@ -16,7 +16,9 @@ import org.jobsite.buildingblocks.sharedkernel.Actor;
  * <ul>
  *   <li>{@code Success(actor)}: the request continues as {@code actor}; it must be the same user
  *       account (a different account is a bug and fails the request).
- *   <li>{@code Failure} of kind {@code UNAUTHENTICATED}: 401 {@code COMMON_UNAUTHENTICATED}.
+ *   <li>{@code Failure} of kind {@code UNAUTHENTICATED}: 401 with the failure's module code and
+ *       message (e.g. {@code IDENTITY_ACCESS_SESSION_EXPIRED}); {@code COMMON_UNAUTHENTICATED} only
+ *       if the code is blank (Q-BC01-P01, Foundations §9.1).
  *   <li>Any other {@code Failure}: problem+json with the status of its kind and its code.
  * </ul>
  *

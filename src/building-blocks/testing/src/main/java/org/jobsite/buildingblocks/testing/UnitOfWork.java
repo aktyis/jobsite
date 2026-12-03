@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.application.ModuleId;
 
 /**
@@ -25,11 +26,13 @@ final class UnitOfWork {
   static final class Frame {
     final ModuleId module;
     final Kind kind;
+    final MessageContext context;
     private final List<Runnable> undo = new ArrayList<>();
 
-    private Frame(ModuleId module, Kind kind) {
+    private Frame(ModuleId module, Kind kind, MessageContext context) {
       this.module = module;
       this.kind = kind;
+      this.context = context;
     }
 
     void onRollback(Runnable action) {
@@ -53,8 +56,8 @@ final class UnitOfWork {
     return FRAMES.get().peek();
   }
 
-  static Frame push(ModuleId module, Kind kind) {
-    Frame frame = new Frame(module, kind);
+  static Frame push(ModuleId module, Kind kind, MessageContext context) {
+    Frame frame = new Frame(module, kind, context);
     FRAMES.get().push(frame);
     return frame;
   }
