@@ -322,3 +322,4 @@ Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.m
 | Q-SAGA-05 | Manual employer verification has no automatic decision. WARN and a metric when the oldest open case is older than 5 working days. | human (default) |
 | Q-SAGA-06 | ADMIN may start a partner import with `ignoreUnchangedHash = true` (a BC-08 local command option). | human (default) |
 | G2 | Saga Catalog approved (copied to `Vault/Stories/Saga_Catalog.md`). After the errata, contracts are frozen: changes go through questions.md. | human |
+| Q-SAGA-02-impl | In production the actuator runs on its own management port (`MANAGEMENT_PORT`, default 8081), and startup fails outside local/docker/it if that port is not separate. Exception: `local` and `docker` serve actuator on the app port, because the locked kernel test and the smoke check use it there. Developer machines only. | orchestrator default |
