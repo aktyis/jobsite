@@ -200,8 +200,9 @@
       "folder": "document-language",
       "type": "Generic",
       "wave": 1,
-      "status": "PLANNING",
-      "slices": []
+      "status": "READY_TO_BUILD",
+      "slices": [],
+      "testsLocked": "2026-12-03"
     },
     {
       "bc": "BC-04",
