@@ -48,8 +48,8 @@ import org.springframework.transaction.support.TransactionTemplate;
       "spring.jpa.open-in-view=false",
       "spring.jpa.hibernate.ddl-auto=none",
       "spring.jpa.properties.hibernate.jdbc.time_zone=UTC",
-      "spring.servlet.multipart.max-file-size=5MB",
-      "spring.servlet.multipart.max-request-size=6MB",
+      "spring.servlet.multipart.max-file-size=8MB",
+      "spring.servlet.multipart.max-request-size=9MB",
       "jobsite.security.mode=stub",
       "jobsite.messaging.relay-poll-interval=50ms",
       "jobsite.messaging.inbox-poll-interval=50ms"

@@ -126,6 +126,26 @@ class CsvImportIT extends TaxonomyIntegrationTest {
   }
 
   @Test
+  @DisplayName(
+      "AC-BC02-08 a CSV larger than 5 MB (under the 10,000-row limit) answers 413 TAXONOMY_CSV_TOO_LARGE")
+  void tooManyBytes() throws Exception {
+    String ref = "https://data.europa.eu/esco/skill/" + "x".repeat(450);
+    String label = "y".repeat(190);
+    String csv =
+        IntStream.rangeClosed(1, 6_500)
+            .mapToObj(i -> "I08-B" + i + ",ا" + label + ",E" + label + ",HARD,,," + ref)
+            .collect(Collectors.joining("\n", SKILL_HEADER + "\n", "\n"));
+    byte[] bytes = csv.getBytes(StandardCharsets.UTF_8);
+    assertThat(bytes.length).isBetween(5 * 1024 * 1024 + 1, 8 * 1024 * 1024 - 1);
+
+    MockHttpServletResponse response = importCsv(bytes, "SKILL", null);
+
+    assertThat(response.getStatus()).isEqualTo(413);
+    assertThat(body(response).path("code").asText()).isEqualTo("TAXONOMY_CSV_TOO_LARGE");
+    assertThat(count("SELECT count(*) FROM taxonomy.proposed_change")).isZero();
+  }
+
+  @Test
   @DisplayName("AC-BC02-08 a CSV with more than 10,000 rows answers 413 TAXONOMY_CSV_TOO_LARGE")
   void tooManyRows() throws Exception {
     String csv =

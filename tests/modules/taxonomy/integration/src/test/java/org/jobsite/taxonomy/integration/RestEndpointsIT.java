@@ -94,6 +94,35 @@ class RestEndpointsIT extends TaxonomyIntegrationTest {
   @Nested
   class Reads {
 
+    @Test
+    @DisplayName("AC-BC02-02 §12 GET /skills?q&lang&type filters by skill type")
+    void typeFilter() throws Exception {
+      givenProposedSkill("REST-HARD", "مهارة", "Skill hard");
+      var soft =
+          commandBus.send(
+              new org.jobsite.taxonomy.application.command.ProposeAddSkillCommand(
+                  "REST-SOFT",
+                  "مهارة لينة",
+                  "Skill soft",
+                  org.jobsite.taxonomy.contracts.api.SkillType.SOFT,
+                  java.util.List.of(),
+                  null,
+                  ADMIN));
+      assertThat(soft.isSuccess()).as(describe(soft)).isTrue();
+      givenPublished();
+
+      JsonNode hits =
+          body(
+              perform(
+                  get("/api/v1/skills")
+                      .param("q", "skill")
+                      .param("lang", "en")
+                      .param("type", "SOFT")));
+
+      assertThat(hits).hasSize(1);
+      assertThat(hits.get(0).path("code").asText()).isEqualTo("REST-SOFT");
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"/api/v1/skills", "/api/v1/occupations", "/api/v1/training-programs"})
     @DisplayName(
@@ -389,6 +418,25 @@ class RestEndpointsIT extends TaxonomyIntegrationTest {
 
   @Nested
   class Releases {
+
+    @Test
+    @DisplayName(
+        "AC-BC02-11 §12 POST /taxonomy-releases answers 422 TAXONOMY_SYNONYM_CONFLICT when the publish re-check fails")
+    void publishRecheckIs422() throws Exception {
+      givenProposedSkill("REST-OTHER", "جداول", "Tables", en("tabulator"));
+      givenPublished();
+      givenProposedSkill("REST-S", "إكسل", "Spreadsheets", en("excel"));
+      assertThat(
+              jdbc.sql(
+                      "UPDATE taxonomy.skill_synonym SET term = 'excel', normalized_term = 'excel'"
+                          + " WHERE skill_code = 'REST-OTHER'")
+                  .update())
+          .isOne();
+
+      assertProblem(asAdmin(post("/api/v1/taxonomy-releases")), 422, "TAXONOMY_SYNONYM_CONFLICT");
+      assertThat(count("SELECT count(*) FROM taxonomy.taxonomy_release WHERE version > 2"))
+          .isZero();
+    }
 
     @Test
     @DisplayName(

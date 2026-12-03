@@ -260,9 +260,16 @@ class OccupationAndTrainingAcceptanceTest {
 
   @Test
   @DisplayName(
-      "AC-BC02-04 INV-BC02-04 an occupation cannot be replaced by an item of another type or a retired one")
+      "AC-BC02-04 INV-BC02-04 an occupation cannot be replaced by itself, an item of another type, an unknown code or a retired occupation")
   void occupationReplacementInvalid() {
     givenOccupationTreePublished();
+    assertSuccess(tax.proposeTrainingProgram("TP-404", "دورة", "Course", null));
+    assertSuccess(tax.proposeOccupation("isco:7214", "عمال", "Riveters", "isco:72"));
+    tax.givenPublished();
+    assertSuccess(
+        tax.bus.send(
+            new ProposeRetireCommand(TaxonomyItemType.OCCUPATION, "isco:7214", null, ADMIN)));
+    tax.givenPublished();
 
     assertFailure(
         tax.bus.send(
@@ -272,6 +279,17 @@ class OccupationAndTrainingAcceptanceTest {
         tax.bus.send(
             new ProposeRetireCommand(TaxonomyItemType.OCCUPATION, "isco:7212", "TP-404", ADMIN)),
         "TAXONOMY_REPLACEMENT_INVALID");
+    assertFailure(
+        tax.bus.send(
+            new ProposeRetireCommand(TaxonomyItemType.OCCUPATION, "isco:7212", "isco:9999", ADMIN)),
+        "TAXONOMY_REPLACEMENT_INVALID");
+    assertFailure(
+        tax.bus.send(
+            new ProposeRetireCommand(TaxonomyItemType.OCCUPATION, "isco:7212", "isco:7214", ADMIN)),
+        "TAXONOMY_REPLACEMENT_INVALID");
+    assertSuccess(
+        tax.bus.send(
+            new ProposeRetireCommand(TaxonomyItemType.OCCUPATION, "isco:7212", "isco:72", ADMIN)));
   }
 
   @Test

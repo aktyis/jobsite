@@ -1,7 +1,6 @@
 package org.jobsite.taxonomy.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.Statement;
@@ -104,7 +103,7 @@ class PublishTransactionIT extends TaxonomyIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC02-I02 AC-BC02-05 INV-BC02-11 an injected failure while writing the outbox rolls back the release, the items and the change set")
+      "T-BC02-I02 AC-BC02-05 INV-BC02-11 an injected failure (exception or Failure) while writing the outbox rolls back the release, the items and the change set")
   void injectedFailureRollsBackAll() {
     givenProposedSkill("I02-X", "لحام", "Welding");
     UUID changeSet = openChangeSetId();
@@ -118,8 +117,17 @@ class PublishTransactionIT extends TaxonomyIntegrationTest {
                 + " FOR EACH ROW EXECUTE FUNCTION taxonomy.i02_fail()")
         .update();
     try {
-      assertThatThrownBy(() -> commandBus.send(new PublishTaxonomyReleaseCommand(ADMIN)))
-          .isInstanceOf(RuntimeException.class);
+      // An infrastructure fault may surface as an exception or as a Failure; what counts is that
+      // nothing of the publish was committed (asserted below).
+      Result<TaxonomyVersion> outcome;
+      try {
+        outcome = commandBus.send(new PublishTaxonomyReleaseCommand(ADMIN));
+      } catch (RuntimeException expected) {
+        outcome = null;
+      }
+      assertThat(outcome == null || outcome.isFailure())
+          .as("publish must not succeed while the outbox insert fails: %s", outcome)
+          .isTrue();
     } finally {
       jdbc.sql("DROP TRIGGER IF EXISTS i02_fail ON taxonomy.outbox").update();
       jdbc.sql("DROP FUNCTION IF EXISTS taxonomy.i02_fail()").update();
