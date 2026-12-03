@@ -324,3 +324,9 @@ Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.m
 | G2 | Saga Catalog approved (copied to `Vault/Stories/Saga_Catalog.md`). After the errata, contracts are frozen: changes go through questions.md. | human |
 | Q-SAGA-02-impl | In production the actuator runs on its own management port (`MANAGEMENT_PORT`, default 8081), and startup fails outside local/docker/it if that port is not separate. Exception: `local` and `docker` serve actuator on the app port, because the locked kernel test and the smoke check use it there. Developer machines only. | orchestrator default |
 | G2-errata-docs | Package errata accepted as written, with three deviations from the Saga Catalog: the verification WARN lives in BC-14 `VerificationQueueAgeMonitor`; BC-13 uses one `applicant_visibility` row per seeker; the admin path is `/api/v1/admin/account-deletions`. Packages copied to Vault 2026-12-03. Contracts frozen. | orchestrator default |
+
+## O. Wave 1 planning questions (2026-12-03)
+
+| ID | Decision | By |
+|---|---|---|
+| Q-BC02-P01…P08 | All DEFAULTABLE; the planner's proposed defaults are accepted as written in `build/plan/BC-02.slices.md` "Questions" (migrations V2–V5; no fixture migration in wave 1; keep package admin paths with MFA by role; label factory maps to `TAXONOMY_LABEL_REQUIRED`; I12/AC-07 asserted via DB columns; concurrent publish → `TAXONOMY_CONCURRENT_PUBLISH`; domain-owned enums mapped in application). | orchestrator default |
