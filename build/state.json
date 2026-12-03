@@ -181,7 +181,7 @@
       "folder": "identity-access",
       "type": "Generic",
       "wave": 1,
-      "status": "TODO",
+      "status": "PLANNING",
       "slices": []
     },
     {
@@ -190,7 +190,7 @@
       "folder": "taxonomy",
       "type": "Supporting",
       "wave": 1,
-      "status": "TODO",
+      "status": "PLANNING",
       "slices": []
     },
     {
@@ -199,7 +199,7 @@
       "folder": "document-language",
       "type": "Generic",
       "wave": 1,
-      "status": "TODO",
+      "status": "PLANNING",
       "slices": []
     },
     {
@@ -320,7 +320,7 @@
         "CONTRACTS(all)"
       ],
       "why": "everything depends on these",
-      "status": "TODO"
+      "status": "DONE"
     },
     {
       "wave": 1,
@@ -330,7 +330,7 @@
         "BC-03"
       ],
       "why": "upstream OHS / generic ports; no sync dependencies",
-      "status": "TODO"
+      "status": "IN_PROGRESS"
     },
     {
       "wave": 2,

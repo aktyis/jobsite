@@ -8,7 +8,8 @@
 - **Handover packages:** 16 approved packages in `Vault/Handover_Packages/` (Foundations + BC-01…BC-15). Open follow-ups: `build/design/Phase2_Checklist.md`.
 - **Scope:** BC-13 Application Tracking in Phase 1; US-61 / FR-119 deferred.
 - **Phase 1 Foundation in progress:** step 1.1 DONE (commit 55f68a8; GATE build PASS, GATE smoke PASS, health 200; local ports overridable via POSTGRES_PORT / APP_PORT / OPENSEARCH_PORT because 5432/8080 are busy on this machine). Step 1.2 DONE (165 ArchUnit tests, tests/architecture locked). Step 1.3 DONE (184 kernel tests, KERNEL locked, auditor APPROVE). Step 1.4 DONE (building-blocks implemented; gate all PASS; 321 kernel tests green; smoke PASS). Step 1.5 DONE (both reviews APPROVE after one fix loop). **G1 PASSED 2026-12-01** (inbox retention 30 days, questions.md §M).
-- **Phase 2 + 2b done, G2 PASSED 2026-12-03** (questions.md §N; Saga Catalog in Vault/Stories). G2 errata being applied (contract code + package texts); then contracts frozen and Phase 3 wave 1. Note: Arabic COMMON_* messages (kernel-messages_ar.properties) need native-speaker review.
+- **Phase 2 + 2b done, G2 PASSED 2026-12-03** (questions.md §N; Saga Catalog in Vault/Stories). G2 errata applied (code verified; 13 packages re-copied to Vault); contracts frozen.
+- **Phase 3 Wave 1 in progress** (BC-01, BC-02, BC-03): step 3.1 planners running. Note: Arabic COMMON_* messages (kernel-messages_ar.properties) need native-speaker review.
 - **No BLOCKING questions open.** Legal/privacy defaults G-XQ-17, G-XQ-33, G-HQ-05 await MoL/PEF confirmation (non-blocking).
 
 ## Where things are
