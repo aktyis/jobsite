@@ -5,7 +5,9 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
+import org.jobsite.buildingblocks.sharedkernel.EmployerId;
+import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
+import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 
 /**
  * A job posting (package §9.3). {@code legalJustification} is not exposed.
@@ -46,11 +48,11 @@ import java.util.UUID;
  * @param searchable status ACTIVE and visibility PUBLIC
  */
 public record JobPostingView(
-    UUID jobPostingId,
+    JobPostingId jobPostingId,
     String status,
     String sourceType,
-    UUID employerId,
-    UUID partnerId,
+    EmployerId employerId,
+    PartnerId partnerId,
     String externalJobRef,
     String sourceName,
     URI backlinkUrl,

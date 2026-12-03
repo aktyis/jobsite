@@ -2,7 +2,7 @@ package org.jobsite.partnerintegration.contracts.api;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.UUID;
+import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 
 /**
  * Summary of a partner job site.
@@ -17,7 +17,7 @@ import java.util.UUID;
  * @param approvedAt approval time; {@code null} if never approved
  */
 public record PartnerSummaryView(
-    UUID partnerId,
+    PartnerId partnerId,
     String organizationName,
     URI website,
     String status,

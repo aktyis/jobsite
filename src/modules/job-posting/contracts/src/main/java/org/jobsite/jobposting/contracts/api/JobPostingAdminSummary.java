@@ -2,7 +2,9 @@ package org.jobsite.jobposting.contracts.api;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
+import org.jobsite.buildingblocks.sharedkernel.EmployerId;
+import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
+import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 
 /**
  * A posting in the admin list (package §9.3).
@@ -19,12 +21,12 @@ import java.util.UUID;
  * @param hasFlaggedCodes whether retired taxonomy codes are flagged
  */
 public record JobPostingAdminSummary(
-    UUID jobPostingId,
+    JobPostingId jobPostingId,
     String title,
     String status,
     String sourceType,
-    UUID employerId,
-    UUID partnerId,
+    EmployerId employerId,
+    PartnerId partnerId,
     String sourceName,
     LocalDate deadline,
     Instant publishedAt,
