@@ -21,7 +21,9 @@ import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
  * @param applicationId the application (aggregate id)
  * @param oldStatus the status before the change
  * @param newStatus the status after the change
- * @param jobSeekerId the applicant; {@code null} only if the application was purged (INV-BC13-15)
+ * @param jobSeekerId the applicant; {@code null} only if the application was purged (INV-BC13-15).
+ *     Consumers then derive no seeker-specific effect (e.g. BC-10 records no seeker activity and no
+ *     signal; contracts review CX-09)
  * @param jobPostingId the job
  * @param employerId the employer of the job
  */
