@@ -7,6 +7,7 @@ import org.jobsite.buildingblocks.sharedkernel.ExperienceRange;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.buildingblocks.sharedkernel.Location;
 import org.jobsite.buildingblocks.sharedkernel.SalaryRange;
+import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 import org.jobsite.buildingblocks.sharedkernel.WorkArrangement;
 
 /**
@@ -32,7 +33,7 @@ public record JobRequirementProfileView(
     JobPostingId jobPostingId,
     EmployerId employerId,
     int profileVersion,
-    long taxonomyVersion,
+    TaxonomyVersion taxonomyVersion,
     String occupationCode,
     List<WeightedSkillView> requiredSkills,
     EducationLevel educationLevel,

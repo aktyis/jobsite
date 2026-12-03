@@ -2,6 +2,7 @@ package org.jobsite.cvjobanalysis.contracts.api;
 
 import java.util.List;
 import org.jobsite.buildingblocks.sharedkernel.Language;
+import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 
 /**
  * Result of {@link QueryUnderstanding#expand}.
@@ -20,5 +21,5 @@ public record ExpandedQueryView(
     List<QueryTermView> terms,
     List<String> skillCodes,
     List<String> occupationCodes,
-    long taxonomyVersion,
+    TaxonomyVersion taxonomyVersion,
     boolean degraded) {}

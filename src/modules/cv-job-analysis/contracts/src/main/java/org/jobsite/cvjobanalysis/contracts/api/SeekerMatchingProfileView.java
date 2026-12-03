@@ -6,6 +6,7 @@ import org.jobsite.buildingblocks.sharedkernel.EducationLevel;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Location;
 import org.jobsite.buildingblocks.sharedkernel.SalaryRange;
+import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 import org.jobsite.buildingblocks.sharedkernel.WorkArrangement;
 
 /**
@@ -27,7 +28,7 @@ import org.jobsite.buildingblocks.sharedkernel.WorkArrangement;
 public record SeekerMatchingProfileView(
     JobSeekerId jobSeekerId,
     int profileVersion,
-    long taxonomyVersion,
+    TaxonomyVersion taxonomyVersion,
     List<WeightedSkillView> skills,
     EducationLevel educationLevel,
     List<String> trainingProgramCodes,

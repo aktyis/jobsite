@@ -5,6 +5,7 @@ import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.contracts.IntegrationEventType;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Language;
+import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 
 /**
  * Event Map #10 ResumeParsed.
@@ -27,7 +28,7 @@ public record ResumeParsed(
     UUID resumeId,
     UUID parsedResumeId,
     Language detectedLanguage,
-    long taxonomyVersion,
+    TaxonomyVersion taxonomyVersion,
     int fieldCount,
     int needsReviewCount)
     implements IntegrationEvent {
