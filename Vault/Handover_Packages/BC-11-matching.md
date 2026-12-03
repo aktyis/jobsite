@@ -11,9 +11,15 @@
 | Tactical Design § | §5 (incl. §5.1 projections, §5.5 policies, §5.7 recalculation flow), plus §2, §3, §16.3, §16.4, §17, §19 D1/D2/D4/D8, §20 Q1/Q6/Q8/Q9 |
 | Stories | US-12 (AC2), US-22 (shared with BC-12), US-25, US-26 (shared with BC-15), US-27, US-35 (shared with BC-05/BC-07/BC-10), US-43, US-44, US-45, US-46, US-47, US-48, US-59 |
 | SRS | FR-63, FR-70–78, FR-85–96, FR-117 (candidate search activity, via #52), FR-151; NFR-03, NFR-39, NFR-158 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 | Author | `planner` (Phase 0b step 2; revision Phase 0b batch 4) |
+
+### Revision log (2026-12-03, G2 errata)
+
+- **Purge guard (Saga Catalog §2.5, slice SAGA-AD-6):** the #8 purge transaction writes `purged_seeker(job_seeker_id)`; every seeker-keyed handler (#6, #7, #9, #12, #37, #40, #42, #47, #48) and every `SEEKER` / `SEEKER_CLEANUP` task checks it first and returns `Success` without effect for a tombstoned seeker, so a late event (e.g. CVA's #12 after MR's purge) cannot re-create matches (new INV-BC11-36, §8.2, §11, AC-BC11-47, tests T-BC11-A51, A52, I18; T-SAGA-AccountDeletion-14, -21). The purge handler never returns a business `Failure` (Saga R-SAGA-2).
+- **CX-03:** BC-09 `SeekerMatchingProfileView` / `JobRequirementProfileView` now carry kernel `TaxonomyVersion` instead of `long`; the `MatchingProfileSource` adapter maps 1:1 (§9.2 unchanged in shape).
+- **CX-12 (FYI):** no change in BC-11.
 
 ### Revision log (2026-11-30, G0 decisions)
 
@@ -391,6 +397,7 @@ Any backward or terminal-leaving transition → `MATCHING_RECOMMENDATION_INVALID
 | INV-BC11-33 | Education is one weighted criterion, never a hard filter in seeker-side ranking: a job whose education requirement the seeker does not meet can still be recommended if the overall score reaches the threshold (education shown as a gap). | `JobRanker`, `MatchScoringService` | US-12 AC2, FR-08 |
 | INV-BC11-34 | Every accepted `SearchCandidates` publishes exactly one `CandidateSearchPerformed` (#52) in the same transaction, also when the result is empty; a rejected search (validation, authorization) publishes nothing. #52 carries no seeker data (no seeker IDs, no profile values). | `SearchCandidatesHandler` | US-47 AC4, FR-117, G-EV-05 |
 | INV-BC11-35 | Multi-aggregate writes happen only in the named exceptions: one recalculation chunk (≤ 200 `Match` aggregates of one seeker or one job) and the seeker purge. Every other command writes one aggregate per transaction (projections are not aggregates). | handlers, `RecalculationWorker`, reviewer | G-XQ-19, Foundations §6.2 |
+| INV-BC11-36 | **Purge guard.** The #8 purge transaction inserts `purged_seeker(job_seeker_id, purged_at)` (ID only). Afterwards every seeker-keyed event handler (#6, #7, #9, #12, #37, #40, #42, #47, #48) and every `SEEKER` / `SEEKER_CLEANUP` task for that seeker returns `Success` without creating a `SeekerMatchingView`, `Match`, `Recommendation`, `BehaviorProfile`, `MatchOutcome` or task row (DEBUG log with IDs). A job-keyed task skips tombstoned seekers. A repeated #8 still re-acks (INV-30). | `PurgedSeekerGuard` in each subscriber, `RecalculationWorker` | NFR-37, US-16 AC3, Saga Catalog §2.5 |
 
 ---
 
@@ -469,7 +476,7 @@ Internal domain events (not published): `MatchCrossedThreshold`, `ShortlistRegen
 | `JobRequirementProfileUpdated` (#13) | BC-09 | `RefreshJobProjection(jobPostingId, profileVersion)`; enqueue `JOB` recalculation task | inbox + `profileVersion` |
 | `JobPreferencesChanged` (#6) | BC-04 | `ApplyJobPreferences(jobSeekerId, preference, occurredAt)`: store, `preferenceRevision + 1`; enqueue `SEEKER` task (overlay, G-XQ-30); the in-app ranking boost reflects it immediately (US-14 AC2) | inbox; ignored if `occurredAt` ≤ `preferenceChangedAt` |
 | `ProfileVisibilityChanged` (#7) | BC-04 | `ChangeSeekerVisibility(jobSeekerId, visible)`; `PRIVATE` → enqueue `SEEKER_CLEANUP` (drop from all shortlists and talent pools, one aggregate per transaction; INV-17, 18); `PUBLIC` → enqueue `SHORTLIST` tasks for the jobs of the seeker's `ABOVE_THRESHOLD` matches | inbox; state-based (set, not toggle) |
-| `AccountDeletionRequested` (#8) | BC-04 | `OnAccountDeletionRequested` sends `PurgeSeekerData(jobSeekerId)` and, on success, publishes #46 (`PurgeContext.MR`) in the same transaction | inbox; purge idempotent; ack per processed #8 |
+| `AccountDeletionRequested` (#8) | BC-04 | `OnAccountDeletionRequested` sends `PurgeSeekerData(jobSeekerId)` (deletes and writes the `purged_seeker` tombstone) and, on success, publishes #46 (`PurgeContext.MR`) in the same transaction. Unknown or already purged seeker → `Success` + ack (Saga R-SAGA-2) | inbox; purge idempotent; ack per processed #8 |
 | `JobSeekerDeactivated` (#9) | BC-04 | `DeactivateSeeker(jobSeekerId)`: `active=false`; enqueue `SEEKER` task (recalculation of an inactive seeker withdraws all its matches, chunked) and `SEEKER_CLEANUP` (drop from shortlists) | inbox; state-based |
 | `JobSeekerReactivated` (#48) | BC-04 | `ReactivateSeeker(jobSeekerId)`: `active=true`; enqueue `SEEKER` task (withdrawn matches are recalculated, crossings publish #14, changed jobs get `SHORTLIST` tasks); talent pool membership becomes visible again at read time (G-EV-01) | inbox; state-based |
 | `BehaviorConsentChanged` (#47) | BC-04 | `ChangeBehaviorConsent(jobSeekerId, consentGiven, changedAt)`; false → delete `BehaviorProfile` rows | inbox; last write by `changedAt` |
@@ -483,6 +490,8 @@ Internal domain events (not published): `MatchCrossedThreshold`, `ShortlistRegen
 | `CandidateHired` (#42) | BC-13 | `RecordHire(applicationId, jobSeekerId, jobPostingId, hiredAt)`: `MatchOutcome.hiredAt`, score/policy snapshot (outcome feedback) | inbox + PK |
 
 Consumed payload records are the publishers' (source of truth, BUILD_ORCHESTRATOR §7.3), with kernel typed IDs after XR-23: BC-04 (`JobPreferencesChanged(JobSeekerId, PreferencesPayload)`, `ProfileVisibilityChanged(JobSeekerId, String visibility)`, `AccountDeletionRequested(JobSeekerId, Instant requestedAt)`, `JobSeekerDeactivated(JobSeekerId, String reason, boolean byAdmin)`, `BehaviorConsentChanged(JobSeekerId, boolean consentGiven, Instant changedAt)`, `JobSeekerReactivated(JobSeekerId jobSeekerId, boolean byAdmin, Instant reactivatedAt)`), BC-07 (`JobPublished(JobPostingId, EmployerId /*nullable*/, PostingSourceType, Instant publishedAt, LocalDate deadline)`, #25–#28 by `jobPostingId`), BC-09 §8.1 (#12, #13), BC-05 (`EmployerDeactivated(EmployerId employerId, String reason)`, `EmployerReactivated(EmployerId employerId, Instant reactivatedAt)`), BC-10 (`BehaviorSignalRecorded(JobSeekerId jobSeekerId, String signalType, JobPostingId jobPostingId /*nullable*/, double weight, Instant occurredAt)`), BC-13 (`JobApplied(UUID applicationId, JobSeekerId jobSeekerId, JobPostingId jobPostingId, EmployerId employerId)`, `CandidateHired(UUID applicationId, JobSeekerId jobSeekerId, JobPostingId jobPostingId, Instant hiredAt)`). If a publisher still ships raw `UUID`s, the subscriber wraps them (wire format identical).
+
+**Purge guard (INV-BC11-36, Saga §2.5).** Every seeker-keyed row above (#6, #7, #9, #12, #37, #40, #42, #47, #48) first checks `purged_seeker`; a tombstoned seeker → `Success`, no state change, no task, no event.
 
 ---
 
@@ -607,7 +616,7 @@ Roles: **EMP** = `EMPLOYER_OWNER` or `EMPLOYER_RECRUITER` whose `EmployerMembers
 | `MarkRecommendationViewed` | `(Actor actor, JobPostingId job)` | `Result<Void>` (creates an `IN_APP` Recommendation in ISSUED if none, then VIEWED) | `MATCHING_RECOMMENDATION_INVALID_TRANSITION`, `MATCHING_JOB_NOT_FOUND` | – | SEEKER |
 | `DismissRecommendation` | `(Actor actor, JobPostingId job)` | `Result<Void>` (open recommendations of the pair → DISMISSED; see Appendix C, C-1) | as above | – | SEEKER |
 | `IssueWeeklyRecommendationsForSeeker` | `(JobSeekerId id, LocalDate weekOf)` | `Result<List<RecommendationId>>` (top 10, excluding jobs already recommended in the previous 4 weeks, applied or dismissed; see Appendix C, C-1) | – | #16 if ≥ 1 | system |
-| `PurgeSeekerData` | `(JobSeekerId id)` | `Result<Integer>` | – | none itself; the calling subscriber publishes #46 (`PurgeContext.MR`) on success (R10) | system |
+| `PurgeSeekerData` | `(JobSeekerId id)` | `Result<Integer>` (also inserts `purged_seeker`, on conflict do nothing) | – (never a business `Failure`, Saga R-SAGA-2) | none itself; the calling subscriber publishes #46 (`PurgeContext.MR`) on success (R10) | system |
 
 **Named exception — purge (G-XQ-19):** the #8 subscriber transaction runs `PurgeSeekerData` (deletes all `Match`, `Recommendation`, projection, behavior, outcome and task rows of the seeker, calls `forgetSeeker`/`dropSeeker` on every `Shortlist`/`TalentPool` containing the seeker) and then appends the #46 outbox row. Bound: one seeker.
 
@@ -675,7 +684,7 @@ Schema `matching`. No foreign keys to other schemas (seeker, job, employer, admi
 - `RecommendationRepository`: `findOpenInApp(JobSeekerId, JobPostingId)`, `findOpenByPair(JobSeekerId, JobPostingId)`, `Set<JobPostingId> findRecentlyRecommended(JobSeekerId, LocalDate sinceWeek)`, `Set<JobPostingId> findDismissed(JobSeekerId)`, `save`, `saveAll`, `int deleteBySeeker`.
 - `SeekerMatchingViewStore`, `JobMatchingViewStore`, `BehaviorProfileStore`, `MatchOutcomeStore`, `RecalculationTaskStore`: upsert/find/delete per key; `JobMatchingViewStore.findRecommendableWithProfile()` streams in pages of 1 000; `JobMatchingViewStore.setEmployerActive(EmployerId, boolean)` returns changed job ids; `SeekerMatchingViewStore.findActiveWithProfile()` likewise; `RecalculationTaskStore.deleteForTarget(UUID)` (purge).
 
-**Flyway** `src/modules/matching/infrastructure/src/main/resources/db/migration/matching/V1__matching_init.sql`: projection tables → policy tables + **seed** (`matching_policy` 'PLATFORM', version 1 ACTIVE with the G-HQ-04 values, reason "initial policy") → `match` → shortlist tables → talent pool tables → JQR tables → `recommendation` → `match_outcome` → `recalculation_task` → `weekly_batch_run` → indexes/checks. Unqualified names only (R22, R23).
+**Flyway** `src/modules/matching/infrastructure/src/main/resources/db/migration/matching/V1__matching_init.sql`: projection tables → policy tables + **seed** (`matching_policy` 'PLATFORM', version 1 ACTIVE with the G-HQ-04 values, reason "initial policy") → `match` → shortlist tables → talent pool tables → JQR tables → `recommendation` → `match_outcome` → `recalculation_task` → `weekly_batch_run` → indexes/checks. Unqualified names only (R22, R23). `V2__purged_seeker.sql`: `purged_seeker (job_seeker_id uuid primary key, purged_at timestamptz not null)`, ID only, kept as the purge guard (SAGA-AD-6, INV-36).
 
 ---
 
@@ -823,6 +832,8 @@ Each test has `@Tag("BC-11")` and IDs in `@DisplayName`. Mutation threshold 80 %
 | T-BC11-A48 | `MatchingPolicyAdminApi.adjust` called with an actor without `MATCHING_POLICY_OWNER` / with `changedBy` ≠ caller's `AdminId` | `COMMON_FORBIDDEN`, policy unchanged, no #18 (INV-32) |
 | T-BC11-A49 | default configuration; #12 for a seeker never seen by #7 | `visibleToEmployers = true` (default `PUBLIC`, G-XQ-26); seeker appears in `GetRankedCandidates` |
 | T-BC11-A50 | ArchUnit-style check on module classes | no class in `org.jobsite.matching.application.command` depends on `org.jobsite.jobseekerprofile.contracts..`; `SeekerDataPurged` is referenced only from `application.subscriber`; a publisher fake throwing in the subscriber rolls back the purge (no rows deleted, no ack) (R10, orchestrator note, INV-30) |
+| T-BC11-A51 | tombstone for S (purged) | late #12, #40, #37 and #48 for S; a pending `SEEKER` task for S | `Success` each; no `SeekerMatchingView`, `Match`, `MatchOutcome`, `BehaviorProfile` or task row for S; no #14/#16; the task completes without effect (INV-36; T-SAGA-AccountDeletion-21) |
+| T-BC11-A52 | S already purged (tombstone) or never known | #8 for S with a new `eventId` | `Success`; exactly one #46(MR); no other change (R-SAGA-2; T-SAGA-AccountDeletion-14) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL, `it` profile) — `T-BC11-I##`
 
@@ -845,6 +856,7 @@ Each test has `@Tag("BC-11")` and IDs in `@DisplayName`. Mutation threshold 80 %
 | T-BC11-I15 | seeker with 450 recommendable jobs; `SEEKER` task | 3 committed transactions (transaction listener) with ≤ 200 `match` writes each; final state identical to a single-pass computation (G-XQ-19) |
 | T-BC11-I16 | `POST /candidate-searches` valid | 200; one `CandidateSearchPerformed` outbox row (`aggregate_type="CandidateSearch"`, `aggregate_id`=employerId) committed with the request transaction; payload has no seeker id (INV-34) |
 | T-BC11-I17 | `RankedResultsReader.matchPercentages` with 200 ids on 10 000 `match` rows | p95 ≤ 300 ms over 50 runs (SHOULD; reported, not gating) |
+| T-BC11-I18 | purge via the #8 inbox row, then a #12 for the same seeker from CVA's outbox (different source module) | `purged_seeker` row committed with the purge and the #46 outbox row; the later #12 inbox row is `PROCESSED` and creates no `seeker_matching_view` row (INV-36) |
 
 ---
 
@@ -915,6 +927,7 @@ Event-producing counterparts for the outbox path: `AddCandidateToTalentPool` →
 | AC-BC11-44 | The seed policy (version 1) has weights SKILLS 0.40, EXPERIENCE 0.20, EDUCATION 0.15, LOCATION 0.10, SALARY 0.10, TRAINING 0.05, threshold 60 and shortlist size 100. | US-59 (baseline), G-HQ-04 |
 | AC-BC11-45 | A job's gender requirement never filters or ranks Candidates: Candidates for a job with a gender requirement are the same as for the same job without it. | US-27 AC3, G-HQ-05 (MoL/PEF to confirm) |
 | AC-BC11-46 | `MatchingPolicyAdminApi.adjust` and `rollBack` return `Result<Integer>` (new version) on success and a `Result` failure with the module error code and kind otherwise. | US-59, G-XQ-02, XR-20 |
+| AC-BC11-47 | After a seeker's purge, no late event or task re-creates a projection, match, recommendation, behavior or outcome row for that seeker; a repeated #8 is still acknowledged. | US-16 AC3, NFR-37, Saga Catalog §2.5 |
 
 ---
 
@@ -957,7 +970,7 @@ All questions are resolved by the G0 decisions of 2026-11-30 (`build/questions.m
 | US-12 AC2 | AC-BC11-01 | |
 | US-12 AC3 | gap: BC-04 (nudges, BC04-Q09) | not MR |
 | US-16 AC2 | AC-BC11-11, AC-BC11-42 | hide on #9, re-include on #48 |
-| US-16 AC3 | AC-BC11-34, AC-BC11-40 | owner of the story: BC-04 |
+| US-16 AC3 | AC-BC11-34, AC-BC11-40, AC-BC11-47 | owner of the story: BC-04; purge guard (Saga §2.5) |
 | US-22 AC1 | AC-BC11-03 | sorting by date/deadline and the sort UI are BC-12 |
 | US-22 AC2 | AC-BC11-02 | |
 | US-22 AC3 | AC-BC11-03 | guest ranking by relevance is BC-12; MR is not called for guests |
@@ -1018,3 +1031,4 @@ New cross-module points found during this revision. BC-11 does not fix other pac
 | C-6 | **Gender requirement display** (G-HQ-05): BC-11 exposes no gender data in candidate cards; display to seekers belongs to BC-07/BC-12 posting views. | BC-07, BC-12 |
 | C-7 | **#51 has limited effect** because BC-07 pauses all postings on #21d and does not auto-resume (G-EV-04); MR becomes recommendable again only with #22. Behaviour is consistent with the EM, recorded here so BC-07/BC-15 tests do not expect re-matching on #51 alone. | BC-07, BC-15 |
 | C-8 | **#6 overlay uses `locations = profile ∪ preference`**: a preferred location removed by the seeker stays in the profile part until BC-09's next build (#12). Accepted as a Phase 1 limitation; the clean fix is G-XQ-30's alternative (BC-04 also publishes #4 `["PREFERENCES"]`). | BC-04, BC-09 (optional) |
+| C-9 | (G2) Saga Catalog §2.5 purge guard applied (INV-36). No other package changes because of it; BC-09/12/13 carry their own guard. | FYI |

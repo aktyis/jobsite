@@ -11,8 +11,13 @@
 | Wave | 1 |
 | Tactical Design § | §15 (plus §2, §2.1, §3, §6.1 `jobSeekerId = userAccountId`, §7.1 `EmployerMembership`, §13.1 BO routing `ResetPassword`/`UnlockAccount`, §16.1) |
 | Stories | US-06, US-29 (activation part), US-53 (recovery part), US-60, US-62, US-63, US-64, US-65, US-66; partial: US-02, US-05; deferred: US-61 (G-EV-07) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (draft), 2026-11-30 (revision) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata) |
+
+**Revision log (2026-12-03, G2 errata)**
+- `AccountType` moved from `contracts.api` to `org.jobsite.identityaccess.contracts.events`, so the #45 subscribers (BC-04, BC-05, BC-10) can read it without importing `contracts.api` in `application` (R10). `CreateUserAccountRequest` (api) imports it from `events` (same-module api → events). Javadoc: `STAFF` is never published in #45; subscribers filter by equality (CX-01; §8.1, §9.3).
+- Payload enum `AccountType` is a closed set: adding a constant is a breaking change and needs `UserAccountActivatedV2` (CX-07, Foundations §6.5 item 7; §8.1).
+- Saga Catalog (G2): IAM has no new slice; T-SAGA-AccountDeletion-19 runs in the existing purge slice (§13.2 note). `disableUserAccount` / `enableUserAccount` idempotency is relied on by the BC-14 follow-up retrier (Q-SAGA-03).
 
 **Revision log (2026-11-30)**
 - Kernel identity: removed `UserAccountId`, `Role`, `CurrentUser`, `AuthenticatedUser` from `contracts.api`; the module uses `sharedkernel` `UserAccountId`, `Role`, `Actor`, `CurrentUser.actor()` (XR-03, G-XQ-03, G-XQ-12). `SpringCurrentUser` is gone; IAM contributes a post-authentication session/role filter instead (§5.1, Appendix C-1).
@@ -325,7 +330,7 @@ Envelope: Tactical Design §2.1 (`eventId, eventType, version=1, occurredAt, agg
 | `UserAccountActivated` | 45 | `VerifyActivationCode` | `record UserAccountActivated(UserAccountId userAccountId, AccountType accountType /* SEEKER, EMPLOYER */, Instant activatedAt)` | `UserAccount` / `userAccountId` |
 | `SeekerDataPurged` | 46 | `CompleteIdentityPurge` (after the #8 grace period) | **BC-04 record** `org.jobsite.jobseekerprofile.contracts.events.SeekerDataPurged(JobSeekerId jobSeekerId, PurgeContext context = IAM, Instant purgedAt)`; `jobSeekerId = new JobSeekerId(userAccountId.value())` | `JobSeeker` / `jobSeekerId` (defined by BC-04); `causationId` = first #8 eventId |
 
-Records #43 and #45 live in `org.jobsite.identityaccess.contracts.events`. `AccountType` lives in `org.jobsite.identityaccess.contracts.api` (shared by #45 and the API). IAM keeps **no** copy of `SeekerDataPurged` / `PurgeContext` (XR-01); its `application` layer imports the BC-04 contracts (already needed for #8), so BC-01 `contracts` gain no dependency.
+Records #43 and #45 live in `org.jobsite.identityaccess.contracts.events`. `AccountType` (`enum AccountType { SEEKER, EMPLOYER, STAFF }`) also lives in `org.jobsite.identityaccess.contracts.events` (CX-01): it is part of the #45 payload, and subscribers' `application` layers may import `contracts.events` but not `contracts.api` (R10). The API record `CreateUserAccountRequest` imports it from `events`. Javadoc on the enum: `STAFF` is never published in #45 (staff accounts are created `ACTIVE`); #45 subscribers compare by equality (`== SEEKER`, `== EMPLOYER`) and ignore every other value. Adding a constant to `AccountType` is a breaking change of #45 (new `UserAccountActivatedV2`, CX-07, Foundations §6.5 item 7). IAM keeps **no** copy of `SeekerDataPurged` / `PurgeContext` (XR-01); its `application` layer imports the BC-04 contracts (already needed for #8), so BC-01 `contracts` gain no dependency.
 Not published (CSV lists them, Event Map does not; G-XQ-37): `UserAuthenticated`, `PasswordReset`. No login/session events (G-EV-07).
 
 ### §8.2 Consumed
@@ -387,7 +392,7 @@ public record ContactDetails(UserAccountId userAccountId, String email, boolean 
 public record AccessLogEntryView(UUID entryId, Instant occurredAt, String eventType,
                                  UserAccountId userAccountId, UserAccountId actorId, String sourceIp,
                                  String outcome, String detailCode) {}
-public enum AccountType { SEEKER, EMPLOYER, STAFF }
+// AccountType is imported from org.jobsite.identityaccess.contracts.events (CX-01, §8.1)
 ```
 
 `actingAdmin` is the admin's `UserAccountId`; BC-14 maps its `AdminId` (`AdminId.value = UserAccountId.value`, G-XQ-12). For `grantEmployerRole` / `revokeEmployerRole` the access-log `actorId` is taken from the current `MessageContext` actor (the OWNER who ran `AddMember`), or null for SYSTEM.
@@ -596,6 +601,8 @@ Test doubles: `FakeExternalIdentityProvider`, `RecordingMessageSender`, `FixedOt
 | T-BC01-A36 | `ApplySecuritySetting(identity-access.deletion-contact-grace-minutes, 5)` then `StartIdentityPurge` | `purgeDueAt = now + 5m`; earlier PURGE_PENDING accounts keep their due time | AC-40 |
 | T-BC01-A37 | `ApplySecuritySetting("cv-job-analysis.low-confidence-threshold", 60)`; `("identity-access.password-min-length", "abc")` | ignored; `SETTING_INVALID` logged, value stays 8 | AC-40 |
 | T-BC01-A38 | `BootstrapAdminInitializer` with no ADMIN; run again | one STAFF ADMIN created + set-password SMS; second run no-op | AC-41 |
+
+Saga Catalog tags (G2): T-BC01-A23, A24 and A35 together carry `T-SAGA-AccountDeletion-19` in `@DisplayName` (one combined test: #8 at `t0`, repeated #8 at `t0 + 30 min`, scheduler at `t0 + 59 min` → still `PURGE_PENDING`, no ack; at `t0 + 60 min` → `PURGED`, exactly one #46(IAM); the repeated #8 does not restart the grace period).
 
 ### §13.3 Integration (Testcontainers PostgreSQL + Flyway)
 

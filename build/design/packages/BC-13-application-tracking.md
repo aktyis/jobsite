@@ -10,9 +10,16 @@
 | Wave | 6 |
 | Tactical Design § | §14 (plus §2, §2.1, §3, §16.1, §17, §20 Q1) |
 | Stories | US-82, US-83, US-84 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 | Sources | TD §14, §16.1, §17 · EM (re-synced 2026-11-30) §2 #8, #26, #28, #40–#42, #46, §3 "Application Tracking", §5, §6 · CSV row "Application Tracking" · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · 00-Shared-Foundations (revised) · BC-03, BC-04, BC-05, BC-07 packages §9.3 (revised) |
+
+### Revision log (2026-12-03, G2 errata)
+
+- **Q-SAGA-04: APP subscribes to #9 / #48** (Event Map subscriber change only, no contract change; Saga Catalog §8, slice SAGA-DC-2). On #9 `JobSeekerDeactivated` the seeker's applications are hidden from every employer view, and employer open/status changes return `APPLICATION_TRACKING_NOT_FOUND`; on #48 `JobSeekerReactivated` they are visible again. State is one row per seeker in `applicant_visibility` (state-based, `changed_at` guard), so each event writes one row; this replaces the Saga Catalog's hint `application.applicant_hidden`, which would update every application of the seeker in one transaction (not a named multi-aggregate exception, G-XQ-19). New INV-BC13-16, §8.2, §9.1, §10, §11, AC-BC13-16, tests T-BC13-A23…A25, I12 (T-SAGA-AccountDeactivationCascade-08).
+- **Purge guard (Saga Catalog §2.5, slice SAGA-AD-8):** the purge transaction writes `purged_seeker(job_seeker_id)`; `ApplyToJob` by a tombstoned seeker → `APPLICATION_TRACKING_NOT_FOUND`; #9/#48 for a tombstoned seeker are `Success` no-ops; the purge never returns a business `Failure` and re-acks every new #8 (new INV-BC13-17, AC-BC13-17, tests T-BC13-A26, A27; T-SAGA-AccountDeletion-17, -23).
+- **CX-06 (consumer side):** BC-07 `JobPostingView.employerId` is now a kernel `EmployerId`; the `JobPostingPort` adapter maps 1:1 (§9.2).
+- **CX-09:** confirmed unchanged: #41 `jobSeekerId` is nullable only after a purge (INV-BC13-15); BC-10 now handles it (Appendix C-2 closed for BC-10).
 
 ### Revision log (2026-11-30, G0 decisions)
 
@@ -196,6 +203,8 @@ stateDiagram-v2
 | INV-BC13-13 | Purged applications are invisible to employers: excluded from employer lists, and open/status change returns `_NOT_FOUND`. | `ApplicationQueries`, `Application.open/moveTo` | G-XQ-17 |
 | INV-BC13-14 | The employer view of an application contains the confirmed profile snapshot and a CV link only; no name, email or mobile (the BC-04 `ConfirmedSeekerProfile` contains none). | `EmployerApplicationDetail` mapping | G-XQ-33 (MoL/PEF to confirm); US-82 AC1 |
 | INV-BC13-15 | #40 always carries `employerId`; #41 always carries `jobSeekerId` (null only for purged applications), `jobPostingId` and `employerId`. | event mapping in handlers | G-XQ-08; BC-10, BC-15 |
+| INV-BC13-16 | **Deactivated applicants are hidden (Q-SAGA-04).** While `applicant_visibility.hidden = true` for a seeker (set on #9, cleared on #48), the seeker's applications are excluded from employer lists and `ApplicationReader` employer-facing reads, and employer `OpenApplication` / `ChangeApplicationStatus` return `_NOT_FOUND`. Applications are not changed; system closure (#26/#28) and the seeker's own reads and withdrawal still work. | `ApplicationVisibilityPolicy`, `ApplicationQueries`, `OpenApplicationHandler`, `ChangeApplicationStatusHandler` | US-16 AC2, Q-SAGA-04 |
+| INV-BC13-17 | **Purge guard.** The purge transaction inserts `purged_seeker(job_seeker_id, purged_at)` (ID only) and deletes the seeker's `applicant_visibility` row. Afterwards `ApplyToJob` by that seeker returns `_NOT_FOUND` with nothing stored and no #40; #9/#48 for that seeker are `Success` no-ops. An unknown or already purged seeker on #8 → `Success` + one ack (Saga R-SAGA-2). | `ApplyToJobHandler`, subscribers | NFR-37, US-16 AC3, Saga Catalog §2.5 |
 
 ---
 
@@ -234,9 +243,11 @@ No personal data in any payload (R18). `ApplicationStatusChanged` is not publish
 |---|---|---|---|---|
 | `JobExpired` | 26 | BC-07 | `RegisterJobClosure(jobPostingId, JOB_EXPIRED)` → `PendingJobClosure` → worker sends `CloseApplication` per open application | `eventId` (inbox, handler `application-tracking.OnJobExpired`) + PK `pending_job_closure.job_posting_id`; `close` is a no-op on non-open applications |
 | `JobSuspended` | 28 | BC-07 | `RegisterJobClosure(jobPostingId, JOB_SUSPENDED)` (as above); also covers admin "remove" (suspend first, G-XQ-42) | `eventId` (handler `application-tracking.OnJobSuspended`) + same PK |
-| `AccountDeletionRequested` | 8 | BC-04 | `PurgeApplicantData(jobSeekerId, requestedAt)`; on success the subscriber publishes `SeekerDataPurged(jobSeekerId, APP, now)` | `eventId` (handler `application-tracking.OnAccountDeletionRequested`); purge idempotent per `jobSeekerId`; always re-acks (BC-04 re-publishes #8 with a new `eventId` when STALLED, G-XQ-18) |
+| `AccountDeletionRequested` | 8 | BC-04 | `PurgeApplicantData(jobSeekerId, requestedAt)` (anonymises, writes the `purged_seeker` tombstone, deletes `applicant_visibility`); on success the subscriber publishes `SeekerDataPurged(jobSeekerId, APP, now)` | `eventId` (handler `application-tracking.OnAccountDeletionRequested`); purge idempotent per `jobSeekerId`; always re-acks (BC-04 re-publishes #8 with a new `eventId` when STALLED, G-XQ-18) |
+| `JobSeekerDeactivated` | 9 | BC-04 | `HideApplicantApplications(jobSeekerId, occurredAt)` → `applicant_visibility(hidden = true)`; applications themselves are not changed (Q-SAGA-04). Tombstoned seeker → no-op (INV-17) | `eventId` (handler `application-tracking.OnJobSeekerDeactivated`); state-based, ignored if `occurredAt ≤ changed_at` |
+| `JobSeekerReactivated` | 48 | BC-04 | `ShowApplicantApplications(jobSeekerId, occurredAt)` → `applicant_visibility(hidden = false)` (Q-SAGA-04). Tombstoned seeker → no-op | `eventId` (handler `application-tracking.OnJobSeekerReactivated`); same guard |
 
-Not consumed (by decision): `JobArchived` (#27): G-XQ-42; `JobSeekerDeactivated` (#9) / `JobSeekerReactivated` (#48): an application is a historic business record, deactivation does not change it.
+Not consumed (by decision): `JobArchived` (#27): G-XQ-42. (#9/#48 are consumed since G2, Q-SAGA-04; the application stays a historic business record, only its visibility to employers changes.)
 
 ---
 
@@ -249,13 +260,15 @@ Not consumed (by decision): `JobArchived` (#27): G-XQ-42; `JobSeekerDeactivated`
 | `JobExpired` (#26) | `org.jobsite.applicationtracking.application.subscriber.OnJobExpired` | `RegisterJobClosureHandler` |
 | `JobSuspended` (#28) | `org.jobsite.applicationtracking.application.subscriber.OnJobSuspended` | `RegisterJobClosureHandler` |
 | `AccountDeletionRequested` (#8) | `org.jobsite.applicationtracking.application.subscriber.OnAccountDeletionRequested` | `PurgeApplicantDataHandler`, then publishes #46 itself |
+| `JobSeekerDeactivated` (#9) | `org.jobsite.applicationtracking.application.subscriber.OnJobSeekerDeactivated` (SAGA-DC-2) | `HideApplicantApplicationsHandler` |
+| `JobSeekerReactivated` (#48) | `org.jobsite.applicationtracking.application.subscriber.OnJobSeekerReactivated` (SAGA-DC-2) | `ShowApplicantApplicationsHandler` |
 | (scheduled) | `org.jobsite.applicationtracking.application.process.ApplicationClosureWorker` | `CloseApplicationHandler` |
 
 ### §9.2 APIs called (ports in `domain.port`; adapters in `infrastructure.adapter`)
 
 | Port (this module) | Provider module / interface | Port methods | Adapter mapping |
 |---|---|---|---|
-| `JobPostingPort` | BC-07 `org.jobsite.jobposting.contracts.api.JobPostingReader` | `Optional<JobSnapshot> findJob(JobPostingId id)`; `record JobSnapshot(JobPostingId id, String status, PostingSource source /*EMPLOYER, PARTNER*/, EmployerId employerId /*nullable for PARTNER*/, URI backlinkUrl /*nullable*/, String title, Language titleLanguage)` | `findById(JobPostingId)` → `JobPostingView.status`, `sourceType`, `employerId` (UUID → `EmployerId`), `backlinkUrl`, `title`, `titleLanguage` |
+| `JobPostingPort` | BC-07 `org.jobsite.jobposting.contracts.api.JobPostingReader` | `Optional<JobSnapshot> findJob(JobPostingId id)`; `record JobSnapshot(JobPostingId id, String status, PostingSource source /*EMPLOYER, PARTNER*/, EmployerId employerId /*nullable for PARTNER*/, URI backlinkUrl /*nullable*/, String title, Language titleLanguage)` | `findById(JobPostingId)` → `JobPostingView.status`, `sourceType`, `employerId` (already `EmployerId` since CX-06; 1:1), `backlinkUrl`, `title`, `titleLanguage` |
 | `SeekerProfileSnapshotPort` | BC-04 `org.jobsite.jobseekerprofile.contracts.api.SeekerProfileReader` | `Result<SeekerProfileSnapshot> snapshot(JobSeekerId id)`; `record SeekerProfileSnapshot(String accountStatus, String profileJson, long profileRevision, DocumentId resumeDocumentId /*nullable*/)`; errors `APPLICATION_TRACKING_PROFILE_NOT_FOUND`, `APPLICATION_TRACKING_UPSTREAM_UNAVAILABLE` | `findConfirmedProfile(JobSeekerId)`: empty → `_PROFILE_NOT_FOUND`; `accountStatus` ← `ConfirmedSeekerProfile.accountStatus`; `profileJson` = JSON of education, experience, skills, training, locations, preferences (no name, contact or gender exist in the DTO); `profileRevision`; `resumeDocumentId` ← **`currentResumeDocumentId`** (XR-15) |
 | `EmployerMembershipPort` | BC-05 `org.jobsite.employer.contracts.api.EmployerMembershipReader` | `boolean isMember(UserAccountId user, EmployerId employer)`; `Optional<EmployerId> employerOf(UserAccountId user)` | `isMember(UserAccountId, EmployerId)`; `findByUserAccountId(UserAccountId).map(EmployerMembershipView::employerId)` (XR-19) |
 | `EmployerNamePort` | BC-05 `org.jobsite.employer.contracts.api.EmployerPublicProfileReader` | `Optional<String> findName(EmployerId id)` | `findPublicProfile(EmployerId).map(EmployerPublicProfile::name)`; empty on error (name is display-only) |
@@ -285,16 +298,18 @@ Error prefix `APPLICATION_TRACKING_`. The controller gets `Actor` from kernel `C
 
 | Name | Input record | Output | Error codes (HTTP) | Events | Roles |
 |---|---|---|---|---|---|
-| `ApplyToJob` | `ApplyToJob(JobPostingId jobPostingId, Actor actor)` | `Result<ApplyOutcome>` | `_JOB_NOT_FOUND` (404), `_JOB_NOT_OPEN` (409), `_ALREADY_APPLIED` (409), `_PROFILE_NOT_FOUND` (409), `_SEEKER_NOT_ACTIVE` (409, BC13-Q08), `_UPSTREAM_UNAVAILABLE` (503) | #40 (only for `Submitted`) | JOB_SEEKER |
+| `ApplyToJob` | `ApplyToJob(JobPostingId jobPostingId, Actor actor)` | `Result<ApplyOutcome>` | `_NOT_FOUND` (404, seeker purged, INV-17), `_JOB_NOT_FOUND` (404), `_JOB_NOT_OPEN` (409), `_ALREADY_APPLIED` (409), `_PROFILE_NOT_FOUND` (409), `_SEEKER_NOT_ACTIVE` (409, BC13-Q08), `_UPSTREAM_UNAVAILABLE` (503) | #40 (only for `Submitted`) | JOB_SEEKER |
 | `WithdrawApplication` | `WithdrawApplication(ApplicationId applicationId, Actor actor)` | `Result<Void>` | `_NOT_FOUND` (404, also for other seekers' applications), `_INVALID_TRANSITION` (409) | #41 | JOB_SEEKER |
-| `OpenApplication` | `OpenApplication(ApplicationId applicationId, Actor actor)` | `Result<EmployerApplicationDetail>` | `_NOT_FOUND` (404, also for non-members and purged), `_UPSTREAM_UNAVAILABLE` (503) | #41 if `SUBMITTED → VIEWED` | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
-| `ChangeApplicationStatus` | `ChangeApplicationStatus(ApplicationId applicationId, ApplicationStatus target, Actor actor)` | `Result<Void>` | `_NOT_FOUND` (404, also purged), `_INVALID_TARGET_STATUS` (400; target not in VIEWED/SHORTLISTED/HIRED/REJECTED), `_INVALID_TRANSITION` (409) | #41; + #42 if `HIRED` | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
+| `OpenApplication` | `OpenApplication(ApplicationId applicationId, Actor actor)` | `Result<EmployerApplicationDetail>` | `_NOT_FOUND` (404, also for non-members, purged and hidden applicants, INV-16), `_UPSTREAM_UNAVAILABLE` (503) | #41 if `SUBMITTED → VIEWED` | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
+| `ChangeApplicationStatus` | `ChangeApplicationStatus(ApplicationId applicationId, ApplicationStatus target, Actor actor)` | `Result<Void>` | `_NOT_FOUND` (404, also purged and hidden applicants, INV-16), `_INVALID_TARGET_STATUS` (400; target not in VIEWED/SHORTLISTED/HIRED/REJECTED), `_INVALID_TRANSITION` (409) | #41; + #42 if `HIRED` | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
 | `RegisterJobClosure` | `RegisterJobClosure(JobPostingId jobPostingId, ClosureReason reason, Instant requestedAt)` | `Result<Void>` | — (upsert) | — | system (#26, #28) |
 | `CloseApplication` | `CloseApplication(ApplicationId applicationId, ClosureReason reason)` | `Result<Void>` | `_NOT_FOUND` (logged) | #41 if it changed | system (worker) |
-| `PurgeApplicantData` | `PurgeApplicantData(JobSeekerId jobSeekerId, Instant requestedAt)` | `Result<Integer>` (applications anonymised; 0 is success) | — | none (the subscriber publishes #46) | system (#8) |
+| `PurgeApplicantData` | `PurgeApplicantData(JobSeekerId jobSeekerId, Instant requestedAt)` | `Result<Integer>` (applications anonymised; 0 is success; also writes `purged_seeker` and deletes `applicant_visibility`) | — (never a business `Failure`, R-SAGA-2) | none (the subscriber publishes #46) | system (#8) |
+| `HideApplicantApplications` | `HideApplicantApplications(JobSeekerId jobSeekerId, Instant eventAt)` | `Result<Void>` | — | — | system (#9, Q-SAGA-04) |
+| `ShowApplicantApplications` | `ShowApplicantApplications(JobSeekerId jobSeekerId, Instant eventAt)` | `Result<Void>` | — | — | system (#48, Q-SAGA-04) |
 | Query `ListMyApplications` | `ListMyApplications(Actor actor, int page, int size)` | `Result<Page<SeekerApplicationView>>` (kernel `Page`); `SeekerApplicationView(UUID applicationId, UUID jobPostingId, String jobTitle, String jobTitleLanguage, String employerName, Instant submittedAt, String status, Instant lastStatusChangeAt)` | — | — | JOB_SEEKER |
 | Query `GetMyApplication` | `GetMyApplication(ApplicationId applicationId, Actor actor)` | `Result<SeekerApplicationDetail>` (view + `List<StatusChangeView> history`) | `_NOT_FOUND` (404) | — | JOB_SEEKER |
-| Query `ListEmployerApplications` | `ListEmployerApplications(Actor actor, JobPostingId jobPostingId /*nullable = all my jobs*/, ApplicationStatus status /*nullable*/, int page, int size)` | `Result<Page<EmployerApplicationView>>`; `EmployerApplicationView(UUID applicationId, UUID jobPostingId, String jobTitle, UUID jobSeekerId, Instant submittedAt, String status, Instant lastStatusChangeAt)`; purged excluded | `_NOT_EMPLOYER_MEMBER` (403, actor has no membership) | — | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
+| Query `ListEmployerApplications` | `ListEmployerApplications(Actor actor, JobPostingId jobPostingId /*nullable = all my jobs*/, ApplicationStatus status /*nullable*/, int page, int size)` | `Result<Page<EmployerApplicationView>>`; `EmployerApplicationView(UUID applicationId, UUID jobPostingId, String jobTitle, UUID jobSeekerId, Instant submittedAt, String status, Instant lastStatusChangeAt)`; purged and hidden applicants excluded (INV-13, INV-16) | `_NOT_EMPLOYER_MEMBER` (403, actor has no membership) | — | EMPLOYER_OWNER, EMPLOYER_RECRUITER |
 | Query `FindApplicationSummary` | `FindApplicationSummary(UUID applicationId)` | `Result<Optional<ApplicationSummaryView>>` | — | — | internal (`ApplicationReader`) |
 
 `EmployerApplicationDetail(UUID applicationId, UUID jobPostingId, String jobTitle, UUID jobSeekerId, String status, Instant submittedAt, String profileSnapshotJson, URI resumeUrl /*nullable, 5 min*/, List<StatusChangeView> history)`: confirmed profile + CV link only, no name or contact (G-XQ-33). `StatusChangeView(String from, String to, String actorType, Instant at, String closureReason)` (no user IDs exposed).
@@ -311,6 +326,8 @@ Schema `application_tracking`. No cross-schema FKs; `job_seeker_id`, `job_postin
 | `application_status_change` | `application_id uuid not null` (FK → `application.id`), `sequence int not null`, `from_status varchar(16) null`, `to_status varchar(16) not null`, `actor_type varchar(16) not null`, `actor_user_account_id uuid null`, `closure_reason varchar(16) null`, `at timestamptz not null` | `(application_id, sequence)` | — (append-only; the only UPDATE in code nulls `actor_user_account_id` of APPLICANT rows on purge) |
 | `profile_snapshot` | `id uuid not null`, `application_id uuid not null` (FK), `profile_json jsonb not null`, `profile_revision bigint not null`, `captured_at timestamptz not null` | `id` | `uq_profile_snapshot_application (application_id)` (insert-only; deleted on purge) |
 | `pending_job_closure` | `job_posting_id uuid not null`, `reason varchar(16) not null`, `requested_at timestamptz not null` | `job_posting_id` | — |
+| `applicant_visibility` (SAGA-DC-2) | `job_seeker_id uuid not null`, `hidden boolean not null`, `changed_at timestamptz not null` | `job_seeker_id` | `ix_applicant_hidden (job_seeker_id) WHERE hidden` (employer list filter: `NOT EXISTS` on this table) |
+| `purged_seeker` (SAGA-AD-8) | `job_seeker_id uuid not null`, `purged_at timestamptz not null` | `job_seeker_id` | — (ID only; purge guard, INV-17) |
 | `outbox`, `inbox` | kernel tables (Foundations §6.2, §6.3) | | |
 
 **Flyway**
@@ -318,6 +335,7 @@ Schema `application_tracking`. No cross-schema FKs; `job_seeker_id`, `job_postin
 - `V1__application.sql`: `application`, `application_status_change`, unique + indexes.
 - `V2__profile_snapshot.sql`: `profile_snapshot`.
 - `V3__pending_job_closure.sql`: `pending_job_closure`.
+- `V4__applicant_visibility_purged_seeker.sql`: `applicant_visibility`, `purged_seeker` (G2: SAGA-DC-2, SAGA-AD-8).
 
 ---
 
@@ -389,6 +407,11 @@ Wrong role → 403 `COMMON_FORBIDDEN`; no credentials → 401 `COMMON_UNAUTHENTI
 | T-BC13-A20 | profile with `currentResumeDocumentId = null` | `ApplyToJob`, then `OpenApplication` | application created; `resumeUrl = null` |
 | T-BC13-A21 | A01 done; fake `DocumentStore` returns `DOCUMENT_LANGUAGE_DOCUMENT_NOT_FOUND` for D (CV deleted later) | `OpenApplication` | 200 detail with snapshot JSON and `resumeUrl = null` (BC13-Q02) |
 | T-BC13-A22 | purged VIEWED application on job J | #28 `JobSuspended(J)` + worker | application CLOSED; #41 carries `jobSeekerId = null`, `jobPostingId`, `employerId` |
+| T-BC13-A23 | seeker S with 2 applications (SUBMITTED on J1, VIEWED on J2) | #9 for S; then `ListEmployerApplications`, `OpenApplication`, `ChangeApplicationStatus(SHORTLISTED)` by a member; then #48 for S; list again | while deactivated: lists exclude both, open and status change → `_NOT_FOUND`, no #41; after #48: both visible, status change allowed (Q-SAGA-04; T-SAGA-AccountDeactivationCascade-08) |
+| T-BC13-A24 | S hidden (#9 at t2) | #48 with `occurredAt = t1 < t2` (late redelivery); #9 redelivered | still hidden (`changed_at` guard); redelivery → no change |
+| T-BC13-A25 | S hidden; job J1 suspended (#28) | worker | S's SUBMITTED application on J1 is CLOSED (system closure unaffected); #41 published; S can still read it via `GetMyApplication` |
+| T-BC13-A26 | tombstone for S | `ApplyToJob` by S | `_NOT_FOUND`; no application row, no snapshot, no #40 (INV-17; T-SAGA-AccountDeletion-23) |
+| T-BC13-A27 | S already purged (tombstone) or never known; then late #9 for S | #8 with a **new** `eventId`; then #9 | `Success`; exactly one #46(APP); no other change; #9 → no `applicant_visibility` row (R-SAGA-2, INV-17; T-SAGA-AccountDeletion-17) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL) — `T-BC13-I##`
 
@@ -403,7 +426,8 @@ Wrong role → 403 `COMMON_FORBIDDEN`; no credentials → 401 `COMMON_UNAUTHENTI
 | T-BC13-I07 | REST: POST apply 201 + Location; duplicate 409; partner 200 redirect; no auth 401; employer role 403; problem+json `code` | as listed |
 | T-BC13-I08 | REST: employer PUT status 204 / 409 / other employer 404 | as listed |
 | T-BC13-I09 | Throughput: 120 `ApplyToJob` commands (distinct seekers) within 60 s on the `it` profile | all succeed; 120 outbox rows; all `PUBLISHED` within 60 s (NFR-08 smoke, FND-Q11) |
-| T-BC13-I10 | Subscriber registry of the module | handlers exist for #8, #26, #28 only; none for #27 (G-XQ-42); the outbox row for #46 has `event_type = SeekerDataPurged`, `aggregate_type = JobSeeker` and payload `context = "APP"` |
+| T-BC13-I10 | Subscriber registry of the module | handlers exist for #8, #9, #26, #28, #48 only (#9/#48 since Q-SAGA-04); none for #27 (G-XQ-42); the outbox row for #46 has `event_type = SeekerDataPurged`, `aggregate_type = JobSeeker` and payload `context = "APP"` |
+| T-BC13-I12 | `ListEmployerApplications` on 1,000 applications of 50 employers with 10 hidden applicants | hidden applicants excluded; query plan uses `ix_application_employer` and `ix_applicant_hidden`; one `applicant_visibility` row written per #9/#48 (no `application` row updated) |
 | T-BC13-I11 | #8 for seeker S with 2 applications (one with history by an employer member) | `application.job_seeker_id`, `resume_document_id`, `snapshot_id` null; `profile_snapshot` rows gone; APPLICANT `actor_user_account_id` null; status, times, job, employer unchanged; one #46 outbox row, same transaction as the purge |
 
 ---
@@ -445,6 +469,8 @@ Wrong role → 403 `COMMON_FORBIDDEN`; no credentials → 401 `COMMON_UNAUTHENTI
 | AC-BC13-13 | On `AccountDeletionRequested`, all of the seeker's applications lose the seeker reference, snapshot, CV reference and applicant actor IDs, and `SeekerDataPurged(APP)` (BC-04 record) is published on every delivery. | T-BC13-A15, U13, U16, I10, I11 | TD §16.1; NFR-33, NFR-37; G-XQ-01 |
 | AC-BC13-14 | The employer's application detail shows the confirmed profile snapshot and a 5-minute CV link only (no name, email or mobile); a deleted CV gives `resumeUrl = null`. | T-BC13-A19, A20, A21 | US-82 AC1; US-84 AC1; G-XQ-33 (MoL/PEF to confirm) |
 | AC-BC13-15 | Purged applications keep status, times, job and employer for statistics but are hidden from employers (excluded from lists; open/status change → 404). | T-BC13-U16, U17, A17, I11 | G-XQ-17 (MoL/PEF to confirm) |
+| AC-BC13-16 | After `JobSeekerDeactivated` (#9) the seeker's applications disappear from every employer list and employer open/status change returns 404; after `JobSeekerReactivated` (#48) they are visible and changeable again. The applications themselves, system closures and the seeker's own view are unaffected. | T-BC13-A23, A24, A25, I12 | US-16 AC2, Q-SAGA-04 |
+| AC-BC13-17 | After a seeker's purge, `ApplyToJob` by that seeker returns 404 and stores nothing; late #9/#48 change nothing; a repeated #8 is still acknowledged. | T-BC13-A26, A27 | US-16 AC3, NFR-37, Saga Catalog §2.5 |
 
 ---
 
@@ -481,7 +507,8 @@ No BLOCKING question remains. Still awaiting legal confirmation (non-blocking): 
 | US-84 AC1 | AC-BC13-08, AC-BC13-14 | |
 | US-84 AC2 | AC-BC13-09 | |
 | US-84 AC3 | AC-BC13-10 | |
-| TD §14 / §16.1 (no story) | AC-BC13-11, AC-BC13-12, AC-BC13-13, AC-BC13-15 | purge policy G-XQ-17 |
+| TD §14 / §16.1 (no story) | AC-BC13-11, AC-BC13-12, AC-BC13-13, AC-BC13-15, AC-BC13-17 | purge policy G-XQ-17; purge guard (Saga §2.5) |
+| US-16 AC2 (BC-04 story: "hidden from all employer views") | AC-BC13-16 | Q-SAGA-04 |
 
 ---
 
@@ -490,4 +517,6 @@ No BLOCKING question remains. Still awaiting legal confirmation (non-blocking): 
 | ID | Note | Owner to act |
 |---|---|---|
 | C-1 | BC-04 now exposes an employer-facing candidate profile over REST (`/candidate-profiles/{id}`, PUBLIC + ACTIVE, `fieldVisibility` may include `NAME`, `EMAIL`, `MOBILE`). If the front-end joins it into the employer's application view using `jobSeekerId`, employers would see more than G-XQ-33 allows for applications ("confirmed profile + CV link only"). BC-13 does not expose name/contact; the front-end must not combine the two, or MoL/PEF must widen G-XQ-33 for applicants. | Orchestrator / front-end workstream / MoL-PEF (with the G-XQ-33 confirmation) |
-| C-2 | Closing a purged application publishes #41 with `jobSeekerId = null` (INV-BC13-15). BC-10 and BC-15 must accept a null `jobSeekerId` on #41 (BC-15: skip the seeker notification; BC-10: no seeker activity). | BC-10, BC-15 (this revision handles BC-15) |
+| C-2 | Closing a purged application publishes #41 with `jobSeekerId = null` (INV-BC13-15). BC-10 and BC-15 must accept a null `jobSeekerId` on #41 (BC-15: skip the seeker notification; BC-10: no seeker activity). | BC-10, BC-15 (this revision handles BC-15). **Closed for BC-10 by CX-09 (G2).** |
+| C-3 | (G2) Event Map #9 and #48 subscriber lists must add APP (Q-SAGA-04) at the post-G2 EM sync; Foundations §2.3 BC-13 row updated in this errata. | Orchestrator (EM) |
+| C-4 | (G2) The Saga Catalog §8.2/§11 suggested `application.applicant_hidden boolean`; this package uses one `applicant_visibility` row per seeker instead, so #9/#48 write one row and need no multi-aggregate exception. Behaviour and tests (DC-08) are unchanged. | FYI architect / planner |

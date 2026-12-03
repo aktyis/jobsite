@@ -10,8 +10,17 @@
 | Wave | 3 (with BC-08) |
 | Tactical Design § | §8 (plus §2, §3, §16.3, §19 D6, §20 Q3/Q5/Q8) |
 | Stories | US-35 (AC1 only, shared), US-36, US-37, US-39, US-40, US-41, US-42, US-51 (AC3; AC1–2 shared with BC-08), US-57 (JP side) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+
+- `#21d` pause per the Saga Catalog §8 (slice SAGA-DC-1): the #21d handler only schedules one `employer_pause_task` per `ACTIVE` posting (`SchedulePostingPauses`, one transaction); `EmployerPostingPauseWorker` then sends `PauseForEmployerDeactivation(jobPostingId)` as a top-level command, **one posting per transaction** (#25 each). The old "one transaction per posting inside the handler" cannot run on the kernel (one transaction per handler, no own-module send, Saga KF-1/KF-5) and no multi-aggregate exception is needed (§8.2, §9.1, §10, §11, INV-BC07-10, AC-BC07-27, new AC-BC07-35; tests T-BC07-A12 revised, new A27, A28, I13).
+- CX-04: BC-02 now provides `ReferenceListKey.LANGUAGE_LEVEL` (`BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`, order = rank). `TaxonomyCodeChecker` validates every `languageRequirements[].levelCode` against it; an unknown code → `JOB_POSTING_INVALID_REFERENCE_CODE` (§5, §9.2, new AC-BC07-36, test T-BC07-A29).
+- CX-06: `JobPostingView` and `JobPostingAdminSummary` use kernel `JobPostingId`, `EmployerId`, `PartnerId` (nullable ones stay nullable); `JobPostingStatusChangeView.actorId` stays `UUID` (polymorphic actor) (§9.3).
+- CX-05: `JobPostingAdminReader.list` requires `page ≥ 0`, `1 ≤ size ≤ 100`, else `IllegalArgumentException` (§9.3).
+- CX-07: `PostingSourceType` (#22 payload) is a closed set; a new constant needs `JobPublishedV2` (§8.1, Foundations §6.5 item 7).
+
 
 **Revision log (2026-11-30)**
 
@@ -133,7 +142,7 @@ No "vector" wording is used anywhere in this module.
 | `workFormat` | VO | `WorkFormat(WorkArrangement arrangement, Location location)` | `location` required if `PHYSICAL` or `HYBRID`; null if `ONLINE` |
 | `genderRequirement` | VO | `GenderRequirement(GenderRequirementType type, String legalJustification)` | default `ANY`; `MALE`/`FEMALE` require non-blank justification (Q-DOM-08) |
 | `headcount` | VO | `Headcount(int value)` | ≥ 1 (partner default 1 when `totalJobOpenings` is absent) |
-| `languageRequirements` | VO | `Set<LanguageProficiency>`; `LanguageProficiency(Language language, String levelCode)` | one entry per language; level from reference data |
+| `languageRequirements` | VO | `Set<LanguageProficiency>`; `LanguageProficiency(Language language, String levelCode)` | one entry per language; `levelCode` must be an active item of BC-02 `LANGUAGE_LEVEL` (`BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`, CX-04) |
 | `salaryRange` | VO | `SalaryRange` (shared kernel), nullable | `min ≤ max`, ≥ 0 |
 | `deadline` | VO | `ApplicationDeadline(LocalDate date, boolean autoClose)` | see INV-BC07-04/05; partner postings: `validThrough`, `autoClose = true` |
 | `visibility` | VO | `PostingVisibility(VisibilityType type, String audience)` | `audience` non-blank only for `TARGETED`; partner postings are `PUBLIC` |
@@ -213,7 +222,7 @@ For `PartnerSource`, every action listed as EMPLOYER is performed only by `PARTN
 | INV-BC07-07 | Every status change appends exactly one `StatusHistoryEntry` (from, to, at, actor, actorId, reason). History is never modified or removed. | `JobPosting` | US-42 AC1–2, TD §8.1 INV 6 |
 | INV-BC07-08 | At publish/renew/import, the occupation and every required skill, **if present**, are **active** taxonomy codes. A code retired later is recorded in `flaggedCodes`, never removed from the posting. | `JobPosting` + `TaxonomyCodeChecker` port | US-37 AC1, US-56 AC2, TD §8.1 INV 7, G-XQ-39 |
 | INV-BC07-09 | Partner postings follow the same lifecycle and always carry `SourceAttribution` with a backlink and an `ExternalJobRef` (G-XQ-38: URL and IDENTIFIER are required for partners). | `JobPosting` / `JobPostingFactory` | US-51 AC1–3, FR-30, TD §8.1 INV 8 |
-| INV-BC07-10 | On `EmployerDeactivated` (#21d), every `ACTIVE` posting of that employer moves to `PAUSED` with actor `SYSTEM`. Reinstatement of the employer (#51) resumes nothing; the employer resumes postings (→ #22) (G-EV-04). | application subscriber → `JobPosting.pauseBySystem` | TD §8.1 INV 9 |
+| INV-BC07-10 | On `EmployerDeactivated` (#21d), every `ACTIVE` posting of that employer moves to `PAUSED` with actor `SYSTEM`, one posting per transaction through `employer_pause_task` (Saga §8, SAGA-DC-1). Reinstatement of the employer (#51) resumes nothing; the employer resumes postings (→ #22) (G-EV-04). | #21d subscriber → `SchedulePostingPauses`; `EmployerPostingPauseWorker` → `JobPosting.pauseBySystem` | TD §8.1 INV 9 |
 | INV-BC07-11 | A specific gender requirement (`MALE`/`FEMALE`) needs a non-blank `legalJustification`. | `GenderRequirement` VO | Q-DOM-08, TD §8.1 |
 | INV-BC07-12 | `workFormat.location` is required for `PHYSICAL`/`HYBRID` and must be empty for `ONLINE`. `headcount ≥ 1`. Salary and experience ranges are valid (`min ≤ max`, ≥ 0). | VOs | US-36 AC1–2 |
 | INV-BC07-13 | Required form fields (§7 "Required fields") are validated on every save, including Draft. | `JobPosting.create` / `edit` | US-36 AC2 |
@@ -272,10 +281,10 @@ Envelope: TD §2.1 (`eventId, eventType, version, occurredAt, aggregateType="Job
 
 | Event | # | Trigger command(s) | Payload record (Java types) | Partition key (`aggregateId`) |
 |---|---|---|---|---|
-| `JobPublished` | 22 | `PublishJobPosting`, `ResumeJobPosting`, `RenewJobPosting`, `ReinstateJobPosting`, `ImportFromPartner` (new, or EXPIRED renewed by import) | `JobPublished(JobPostingId jobPostingId, EmployerId employerId /*nullable*/, PostingSourceType postingSource, Instant publishedAt, LocalDate deadline)`; `enum PostingSourceType { EMPLOYER, PARTNER }` (in `contracts.events`) | `jobPostingId` |
+| `JobPublished` | 22 | `PublishJobPosting`, `ResumeJobPosting`, `RenewJobPosting`, `ReinstateJobPosting`, `ImportFromPartner` (new, or EXPIRED renewed by import) | `JobPublished(JobPostingId jobPostingId, EmployerId employerId /*nullable*/, PostingSourceType postingSource, Instant publishedAt, LocalDate deadline)`; `enum PostingSourceType { EMPLOYER, PARTNER }` (in `contracts.events`; closed set: a new constant needs `JobPublishedV2`, CX-07) | `jobPostingId` |
 | `JobUpdated` | 23 | `EditJobPosting` (if ACTIVE), `ChangeVisibility` (if ACTIVE), `ImportFromPartner` (known ref, ACTIVE, fields changed) | `JobUpdated(JobPostingId jobPostingId, List<String> changedFields)` | `jobPostingId` |
 | `JobDeadlineExtended` | 24 | `ExtendDeadline` (ACTIVE or PAUSED) | `JobDeadlineExtended(JobPostingId jobPostingId, LocalDate newDeadline)` | `jobPostingId` |
-| `JobPaused` | 25 | `PauseJobPosting`, `PauseForEmployerDeactivation` | `JobPaused(JobPostingId jobPostingId)` | `jobPostingId` |
+| `JobPaused` | 25 | `PauseJobPosting`, `PauseForEmployerDeactivation` (one per posting, from `EmployerPostingPauseWorker`) | `JobPaused(JobPostingId jobPostingId)` | `jobPostingId` |
 | `JobExpired` | 26 | `ExpireJobPosting` (scheduler) | `JobExpired(JobPostingId jobPostingId, Instant expiredAt)` | `jobPostingId` |
 | `JobArchived` | 27 | `ArchiveJobPosting`, `RemoveJobPosting` | `JobArchived(JobPostingId jobPostingId)` | `jobPostingId` |
 | `JobSuspended` | 28 | `SuspendJobPosting` | `JobSuspended(JobPostingId jobPostingId, String reason, AdminId moderatorId)` | `jobPostingId` |
@@ -293,7 +302,7 @@ Notes:
 | Event | # | Publisher | Reaction / command | Idempotency key |
 |---|---|---|---|---|
 | `JobImportedFromPartner` | 35 | BC-08 | `ImportFromPartner(partnerId, externalJobRef, canonicalJob, sourceUrl, sourceName)` (`canonicalJob` is the kernel `CanonicalJobPosting`; `sourceName` is a v1 field, G-XQ-08): unknown `(partnerId, externalJobRef)` → factory creates ACTIVE posting → `JobPublished`; known → `PartnerReimportPolicy` (G-XQ-40). A failure (non-compliant, inactive code, ARCHIVED) marks the inbox row `REJECTED` with the error code; no feedback event (G-XQ-41). | `eventId` (inbox) + unique `(partner_id, external_job_ref)` |
-| `EmployerDeactivated` | 21d | BC-05 | `PauseForEmployerDeactivation(employerId)`: for each ACTIVE posting of the employer, one transaction → `pauseBySystem` → `JobPaused` | `eventId` (inbox); per posting the transition is a no-op if not ACTIVE |
+| `EmployerDeactivated` | 21d | BC-05 | `SchedulePostingPauses(employerId)`: in the inbox transaction, insert one `employer_pause_task (employer_id, job_posting_id)` per ACTIVE posting of the employer (no posting is changed here). `EmployerPostingPauseWorker` then sends `PauseForEmployerDeactivation(jobPostingId)` per task, one posting per top-level transaction → `pauseBySystem` → `JobPaused` (#25) (Saga §8.2 C2) | `eventId` (inbox); task PK `(employer_id, job_posting_id)` (a redelivered #21d creates no new task); `pauseBySystem` on a non-ACTIVE posting is a no-op |
 | `TaxonomyUpdated` | 36 | BC-02 | `FlagRetiredTaxonomyCodes(taxonomyVersion, changes)`: payload `TaxonomyUpdated(TaxonomyVersion taxonomyVersion, List<TaxonomyChange> changes)`; for every change with `changeType = RETIRED` and `itemType ∈ {SKILL, OCCUPATION}`, find postings using it (any status except ARCHIVED) → `flagRetiredCodes` (no event). Other item types (`TRAINING_PROGRAM`, `REFERENCE_ITEM`) and change types are ignored. | `eventId` (inbox); flag set is idempotent |
 
 Not consumed (deliberately): #51 `EmployerReactivated` (no auto-resume, G-EV-04); #49, #50 (verification does not gate publishing, Q-DOM-05).
@@ -307,7 +316,8 @@ Not consumed (deliberately): #51 `EmployerReactivated` (no auto-resume, G-EV-04)
 | Event | Handler class (`org.jobsite.jobposting.application.subscriber`) | Command handler called |
 |---|---|---|
 | `JobImportedFromPartner` (#35) | `JobImportedFromPartnerSubscriber` | `ImportFromPartnerHandler` |
-| `EmployerDeactivated` (#21d) | `EmployerDeactivatedSubscriber` | `PauseForEmployerDeactivationHandler` |
+| `EmployerDeactivated` (#21d) | `EmployerDeactivatedSubscriber` | `SchedulePostingPausesHandler` (SAGA-DC-1) |
+| (scheduled, `fixedDelay` 1 s) | `org.jobsite.jobposting.infrastructure.scheduling.EmployerPostingPauseScheduler` → `application.process.EmployerPostingPauseWorker` | `PauseForEmployerDeactivationHandler`, one task per top-level transaction; tasks claimed with `FOR UPDATE SKIP LOCKED`; a task that fails increments `attempts` and is retried on the next run; WARN when a task reaches 3 failed attempts |
 | `TaxonomyUpdated` (#36) | `TaxonomyUpdatedSubscriber` | `FlagRetiredTaxonomyCodesHandler` |
 
 All subscribers write to `job_posting.inbox` first (dedupe by `eventId`) in the same transaction as the state change (00-Shared-Foundations §6). When the command returns a `Failure`, the state change rolls back (K-41) and the subscriber records the inbox row with `status = REJECTED`, `reject_code`, `reject_message` in a separate short transaction, increments the metric `jobposting_partner_import_rejected_total{code}`, and logs at WARN with `eventId`, `partnerId`, `externalJobRef` (G-XQ-41). The event is not retried.
@@ -318,7 +328,7 @@ All subscribers write to `job_posting.inbox` first (dedupe by `eventId`) in the 
 |---|---|---|---|
 | `EmployerMembershipPort` | BC-05 `org.jobsite.employer.contracts.api.EmployerMembershipReader` | port: `Optional<EmployerMembership> findByUserAccountId(UserAccountId id)`; `record EmployerMembership(EmployerId employerId, String role /*OWNER, RECRUITER*/)`. Adapter maps from provider `Optional<EmployerMembershipView> findByUserAccountId(UserAccountId)` (XR-19). | Owner check (Event Map §6). OWNER and RECRUITER have full posting rights (G-XQ-34). |
 | `EmployerNamePort` | BC-05 `EmployerPublicProfileReader.findPublicProfile` | `Optional<String> findCompanyName(EmployerId id)` | `hiringOrganization.name` in JSON-LD only |
-| `TaxonomyCodeChecker` | BC-02 `org.jobsite.taxonomy.contracts.api.TaxonomyReader` | adapter maps to `findSkills`, `findOccupation`, `referenceList(ReferenceListKey.EDUCATION_LEVEL / GOVERNORATE / LOCALITY / LANGUAGE_LEVEL)` (XR-47) | INV-BC07-08; validate `EducationLevel`, `Location`, language level codes; REGION grouping for `countPublished` (governorate item attribute `region`, G-XQ-24) |
+| `TaxonomyCodeChecker` | BC-02 `org.jobsite.taxonomy.contracts.api.TaxonomyReader` | adapter maps to `findSkills`, `findOccupation`, `referenceList(ReferenceListKey.EDUCATION_LEVEL / GOVERNORATE / LOCALITY / LANGUAGE_LEVEL)` (XR-47; `LANGUAGE_LEVEL` provided by BC-02 since CX-04, values `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`) | INV-BC07-08; validate `EducationLevel`, `Location`, language level codes (`languageRequirements[].levelCode` must be an active `LANGUAGE_LEVEL` code, else `JOB_POSTING_INVALID_REFERENCE_CODE`); REGION grouping for `countPublished` (governorate item attribute `region`, G-XQ-24) |
 
 Caller identity: kernel `CurrentUser.actor()` → `Actor` in the controller (Foundations §8.2). No BC-01 port.
 
@@ -341,7 +351,8 @@ public interface JobPostingModerationApi {                // used by BC-14 only
 }
 
 public interface JobPostingAdminReader {                  // used by BC-14 only (XR-17, G-XQ-10); BC-14 enforces roles
-    Page<JobPostingAdminSummary> list(Set<String> statuses /*empty = all*/, int page, int size);   // size 1..100
+    /** page ≥ 0, 1 ≤ size ≤ 100; otherwise IllegalArgumentException (precondition, CX-05). */
+    Page<JobPostingAdminSummary> list(Set<String> statuses /*empty = all*/, int page, int size);
     List<JobPostingStatusChangeView> statusHistory(JobPostingId id);                               // empty if unknown id
     Result<List<GroupCountView>> countPublished(String grouping, Instant from, Instant to);        // JOB_POSTING_UNSUPPORTED_GROUPING, JOB_POSTING_VALIDATION_FAILED (from >= to)
 }
@@ -354,8 +365,8 @@ public interface JobPostingSchemaCompliance {             // used by BC-08 only 
 
 ```java
 public record JobPostingView(
-    UUID jobPostingId, String status, String sourceType /*EMPLOYER, PARTNER*/,
-    UUID employerId, UUID partnerId, String externalJobRef, String sourceName, URI backlinkUrl,
+    JobPostingId jobPostingId, String status, String sourceType /*EMPLOYER, PARTNER*/,
+    EmployerId employerId /*nullable*/, PartnerId partnerId /*nullable*/, String externalJobRef, String sourceName, URI backlinkUrl,   // typed IDs, CX-06
     String title, String titleLanguage, String summary, String summaryLanguage,
     String occupationCode, List<RequiredSkillView> requiredSkills,
     String contractType, String educationLevel, Integer experienceMin, Integer experienceMax,
@@ -367,11 +378,11 @@ public record JobPostingView(
 public record RequiredSkillView(String skillCode, String importance) {}
 public record LanguageRequirementView(String language, String levelCode) {}
 
-public record JobPostingAdminSummary(UUID jobPostingId, String title, String status, String sourceType,
-    UUID employerId /*nullable*/, UUID partnerId /*nullable*/, String sourceName /*nullable*/,
+public record JobPostingAdminSummary(JobPostingId jobPostingId, String title, String status, String sourceType,   // typed IDs, CX-06
+    EmployerId employerId /*nullable*/, PartnerId partnerId /*nullable*/, String sourceName /*nullable*/,
     LocalDate deadline, Instant publishedAt, boolean hasFlaggedCodes) {}
 public record JobPostingStatusChangeView(int sequence, String fromStatus /*nullable*/, String toStatus,
-    Instant at, String actorType /*EMPLOYER, SYSTEM, ADMIN, PARTNER_IMPORT*/, UUID actorId /*nullable*/, String reason) {}
+    Instant at, String actorType /*EMPLOYER, SYSTEM, ADMIN, PARTNER_IMPORT*/, UUID actorId /*nullable; polymorphic, stays UUID (CX-06)*/, String reason) {}
 public record GroupCountView(String groupKey, long count) {}
 // grouping values: "GOVERNORATE", "REGION" (WEST_BANK/GAZA, from the governorate reference item), "OCCUPATION",
 // "CONTRACT_TYPE", "POSTING_SOURCE". Counts postings with publishedAt in [from, to). "SECTOR" is not supported (Appendix C).
@@ -428,7 +439,8 @@ Roles: `EMP` = `EMPLOYER_OWNER` or `EMPLOYER_RECRUITER` who is a member of the o
 | `ReinstateJobPosting` | `ReinstateJobPostingCommand(AdminId adminId, JobPostingId id)` | `Result<Void>` | `…NOT_FOUND`, `…INVALID_TRANSITION` | `JobPublished` | ADMIN via BC-14 |
 | `RemoveJobPosting` | `RemoveJobPostingCommand(AdminId adminId, JobPostingId id, String reason)` | `Result<Void>` | `…NOT_FOUND`, `…REASON_REQUIRED`, `…INVALID_TRANSITION` (only from SUSPENDED; BC-14 suspends first, G-XQ-42) | `JobArchived` | ADMIN via BC-14 |
 | `ImportFromPartner` | `ImportFromPartnerCommand(PartnerId partnerId, ExternalJobRef ref, CanonicalJobPosting job, SourceAttribution attribution)` | `Result<ImportOutcome>`; `record ImportOutcome(JobPostingId id, ReimportDecision decision /*null when created*/)` | `…SCHEMA_ORG_NONCOMPLIANT`, `…INACTIVE_TAXONOMY_CODE`, `…INVALID_REFERENCE_CODE`, `JOB_POSTING_PARTNER_POSTING_ARCHIVED` (re-import of ARCHIVED, G-XQ-40) | `JobPublished` / `JobUpdated` / none (silent update) | system (subscriber) |
-| `PauseForEmployerDeactivation` | `PauseForEmployerDeactivationCommand(EmployerId employerId, String reason)` | `Result<Integer>` (count paused) | – | `JobPaused` × n | system (subscriber) |
+| `SchedulePostingPauses` | `SchedulePostingPausesCommand(EmployerId employerId)` | `Result<Integer>` (tasks created) | – | – (inserts `employer_pause_task` rows only) | system (#21d subscriber, SAGA-DC-1) |
+| `PauseForEmployerDeactivation` | `PauseForEmployerDeactivationCommand(JobPostingId jobPostingId)` | `Result<Void>` | – (`JOB_POSTING_NOT_FOUND` marks the task DONE) | `JobPaused` if the posting was ACTIVE (reason code `EMPLOYER_DEACTIVATED`, actor `SYSTEM`); none otherwise; task → DONE in the same transaction | system (`EmployerPostingPauseWorker`, one posting per transaction) |
 | `FlagRetiredTaxonomyCodes` | `FlagRetiredTaxonomyCodesCommand(TaxonomyVersion version, Set<RetiredCodeFlag> retired)` | `Result<Integer>` | – | – | system (subscriber) |
 | Query `GetJobPosting` | `GetJobPostingQuery(Actor actor, JobPostingId id)` | `Result<JobPostingDetailsView>` | `…NOT_FOUND`, `…NOT_OWNER` | – | EMP (own), ADMIN |
 | Query `ListJobPostings` | `ListJobPostingsQuery(Actor actor, Set<JobPostingStatus> statuses, PostingSourceType source, int page, int size)` | `Result<Page<JobPostingSummaryView>>` | `…NOT_EMPLOYER_MEMBER` | – | EMP (own employer only, US-35 AC1), ADMIN (all, US-57 AC1) |
@@ -453,8 +465,10 @@ Schema `job_posting`. No foreign keys to other schemas (employer, partner, taxon
 | `job_posting_flagged_code` | `job_posting_id uuid not null` (FK), `code_type varchar(16) not null`, `code varchar(64) not null`, `retired_in_version bigint not null` (kernel `TaxonomyVersion` is `long`, XR-24), `flagged_at timestamptz not null` | `(job_posting_id, code_type, code)` | – |
 | `outbox` | per 00-Shared-Foundations §6: `id uuid`, `aggregate_type varchar(64)`, `aggregate_id varchar(64)`, `event_type varchar(128)`, `event_version int`, `payload jsonb`, `occurred_at timestamptz`, `correlation_id uuid`, `causation_id uuid null`, `partition_key varchar(128)`, `published_at timestamptz null` | `id` | `ix_outbox_unpublished (published_at) where published_at is null` |
 | `inbox` | `event_id uuid`, `event_type varchar(128)`, `received_at timestamptz`, `processed_at timestamptz null`, `status varchar(16) not null default 'PROCESSED'` (`PROCESSED`, `REJECTED`), `reject_code varchar(64) null`, `reject_message text null` (G-XQ-41; error code + message only, no payload copy) | `event_id` | `ix_inbox_rejected (status) where status='REJECTED'` (ops dashboard) |
+| `employer_pause_task` (SAGA-DC-1) | `employer_id uuid not null`, `job_posting_id uuid not null`, `status varchar(8) not null` (`PENDING`, `DONE`), `attempts int not null default 0`, `created_at timestamptz not null`, `done_at timestamptz null` | `(employer_id, job_posting_id)` | `ix_pause_task_pending (created_at) where status = 'PENDING'` |
 
-**Flyway** `V1__job_posting_init.sql`: create schema → `job_posting` → child tables with FKs → history → flagged codes → outbox → inbox → indexes/checks. Further changes are additive `V2__…`.
+
+**Flyway** `V1__job_posting_init.sql`: create schema → `job_posting` → child tables with FKs → history → flagged codes → outbox → inbox → indexes/checks. `V2__employer_pause_task.sql` (SAGA-DC-1). Further changes are additive `V3__…`. Application property `jobsite.jobposting.employer-pause.delay=PT1S`.
 
 **Repository:** `JobPostingRepository` (domain): `Optional<JobPosting> findById(JobPostingId)`, `Optional<JobPosting> findByPartnerRef(PartnerId, ExternalJobRef)`, `List<JobPostingId> findActiveIdsByEmployer(EmployerId)`, `List<JobPostingId> findExpiryDue(LocalDate today, int limit)`, `List<JobPostingId> findUsingCodes(CodeType, Set<String> codes)`, `void save(JobPosting)` (writes aggregate + pulled events to `outbox` in the same transaction). Read side (`infrastructure.persistence.JobPostingAdminQueries`, JDBC): `page(statuses, page, size)`, `countPublishedBy(grouping, from, to)`.
 
@@ -539,7 +553,7 @@ Base: `/api/v1/job-postings`. JSON camelCase. Errors: RFC 7807 `application/prob
 | T-BC07-A09 | `ImportFromPartnerHandler`, unknown ref | new ACTIVE posting, `JobPublished` |
 | T-BC07-A10 | `ImportFromPartnerHandler`, known ref, ACTIVE, title changed | same `jobPostingId`, fields updated, `JobUpdated(["title"])`; identical content → no event |
 | T-BC07-A11 | `JobImportedFromPartnerSubscriber`, non-compliant canonical job | `…SCHEMA_ORG_NONCOMPLIANT`, nothing saved, inbox row `REJECTED` with `reject_code`, metric incremented (G-XQ-41) |
-| T-BC07-A12 | `PauseForEmployerDeactivationHandler`, employer with 2 ACTIVE, 1 DRAFT, 1 SUSPENDED | 2 `JobPaused`, others unchanged |
+| T-BC07-A12 | #21d for an employer with 3 ACTIVE, 1 DRAFT, 1 SUSPENDED; then the worker; then #21d redelivered (new `eventId`) | 3 tasks, no posting changed by the handler; each worker run pauses exactly one posting per transaction (repository spy) with actor `SYSTEM`; 3 `JobPaused` in total, others unchanged; redelivery creates no task and no event (T-SAGA-AccountDeactivationCascade-05) |
 | T-BC07-A13 | `FlagRetiredTaxonomyCodesHandler` with changes `{SKILL S RETIRED, SKILL T RENAMED, REFERENCE_ITEM X RETIRED}` | postings using S flagged; T and X ignored; no events |
 | T-BC07-A14 | `JobPostingModerationApi.suspend` → `reinstate` | `JobSuspended` then `JobPublished`; history entries ADMIN |
 | T-BC07-A15 | `GetStatusHistory` as other employer's member | `JOB_POSTING_NOT_OWNER`; as ADMIN → list |
@@ -554,6 +568,10 @@ Base: `/api/v1/job-postings`. JSON camelCase. Errors: RFC 7807 `application/prob
 | T-BC07-A24 | `JobPostingAdminReader.statusHistory(id)` / unknown id | ordered entries / empty list |
 | T-BC07-A25 | `countPublished("GOVERNORATE", from, to)` with 4 postings in range (2 Ramallah, 2 Gaza) and 1 outside; `"REGION"` (taxonomy stub: Ramallah→WEST_BANK, Gaza→GAZA); `"SECTOR"`; `from >= to` | `[Ramallah 2, Gaza 2]`; `[WEST_BANK 2, GAZA 2]`; `JOB_POSTING_UNSUPPORTED_GROUPING`; `JOB_POSTING_VALIDATION_FAILED` |
 | T-BC07-A26 | `CreateJobPostingHandler` with kernel `Actor` (role EMPLOYER_RECRUITER) | membership looked up by `actor.userAccountId()`; posting created (G-XQ-34) |
+| T-BC07-A27 | 3 pause tasks; the worker fails after the first (repository double throws once) | worker restarted | remaining 2 postings paused; 3 `JobPaused` in total; the failing task has `attempts = 1` (T-SAGA-AccountDeactivationCascade-06) |
+| T-BC07-A28 | a pause task whose posting is already PAUSED by the employer | worker run | task DONE; no `JobPaused`; a task failing 3 times logs one WARN |
+| T-BC07-A29 | `TaxonomyCodeChecker` stub with the BC-02 `LANGUAGE_LEVEL` seed | `CreateJobPosting` with `languageRequirements=[{AR, NATIVE}, {EN, FLUENT}]`; with `{EN, C1}` | created; `JOB_POSTING_INVALID_REFERENCE_CODE` naming `languageRequirements[0].levelCode` (CX-04) |
+| T-BC07-A30 | `JobPostingAdminReader.list(Set.of(), -1, 20)`, `(…, 0, 0)`, `(…, 0, 101)`; `findById` result | call | `IllegalArgumentException` ×3 (CX-05); `JobPostingView.jobPostingId()` is a `JobPostingId`, `employerId()` an `EmployerId`, `partnerId()` null for an employer posting (CX-06) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL + Flyway)
 
@@ -571,6 +589,7 @@ Base: `/api/v1/job-postings`. JSON camelCase. Errors: RFC 7807 `application/prob
 | T-BC07-I10 | `JobPostingAdminQueries.countPublishedBy` on 1 000 rows | correct counts; plan uses `ix_job_posting_status_published` |
 | T-BC07-I11 | ArchUnit | `org.jobsite.jobposting.contracts..` depends only on `buildingblocks.contracts`, `buildingblocks.sharedkernel..` and `buildingblocks.domain.{Result, Error, ErrorKind}`; no `contracts.schema` package exists; event records are in `contracts.events` and use typed IDs |
 | T-BC07-I12 | outbox payload JSON of `JobPublished` | IDs serialized as plain UUID strings (typed IDs on the wire, Foundations §3.8) |
+| T-BC07-I13 | #21d inbox transaction with a forced failure after the task insert; then a successful run; two worker instances concurrently | no task rows after the rollback; after success 3 tasks; with two instances each posting paused exactly once (`SKIP LOCKED`) and one outbox `JobPaused` per posting |
 
 ---
 
@@ -629,6 +648,8 @@ Tests: T-BC07-U02–U05, A03–A04, I03, I08.
 | AC-BC07-31 | `JobPostingAdminReader.countPublished` returns counts of postings published in `[from, to)` grouped by GOVERNORATE, REGION, OCCUPATION, CONTRACT_TYPE or POSTING_SOURCE; any other grouping fails with `JOB_POSTING_UNSUPPORTED_GROUPING`. | XR-17, G-XQ-10 (BC-14 reports) |
 | AC-BC07-32 | Re-import of a known partner ref follows G-XQ-40: ACTIVE → update (+#23 if changed); EXPIRED with future `validThrough` → renew (#22); PAUSED/SUSPENDED → silent update; ARCHIVED → rejected. | G-XQ-40, US-51 AC3 |
 | AC-BC07-33 | A #35 that JP cannot apply leaves no posting change and is recorded as an inbox row with `status=REJECTED` and an error code, visible to operations; no event is sent back to BC-08. | G-XQ-41 |
+| AC-BC07-35 | The #21d handler only records one pause task per ACTIVE posting; each posting is paused in its own transaction by `EmployerPostingPauseWorker`. A crash leaves the remaining tasks for the next run, and a redelivered #21d adds no task. | Saga §8 (SAGA-DC-1), TD §8.1 INV 9 |
+| AC-BC07-36 | Every language requirement's `levelCode` must be an active BC-02 `LANGUAGE_LEVEL` code (`BASIC`, `INTERMEDIATE`, `ADVANCED`, `FLUENT`, `NATIVE`); otherwise create/edit/publish/import fails with `JOB_POSTING_INVALID_REFERENCE_CODE`. | US-37 AC1, CX-04 |
 | AC-BC07-34 | Partner postings may omit occupation, skills, contract type and education; codes that are present must be active. `ContractType` maps to Schema.org `employmentType` as FULL_TIME→FULL_TIME, PART_TIME→PART_TIME, TRAINING→INTERN, PROJECT_BASED→CONTRACTOR. | G-XQ-38, G-XQ-39 |
 
 ---
@@ -688,7 +709,7 @@ Global: Q-PROC-01 answered (additive-only); all §8.1 payloads are version 1.
 | US-36 AC1 | AC-BC07-01 (file-upload of skills: deferred, BC07-Q14) |
 | US-36 AC2 | AC-BC07-02 |
 | US-36 AC3 | AC-BC07-03 (appearing in search: BC-12) |
-| US-37 AC1 | AC-BC07-04 (bilingual search: BC-02) |
+| US-37 AC1 | AC-BC07-04, AC-BC07-36 (bilingual search: BC-02; language levels from BC-02 `LANGUAGE_LEVEL`, CX-04) |
 | US-37 AC2 | AC-BC07-05, AC-BC07-34 |
 | US-37 AC3 | AC-BC07-06 (HTML rendering: BC-12) |
 | US-39 AC1 | AC-BC07-07 |
@@ -713,6 +734,7 @@ Global: Q-PROC-01 answered (additive-only); all §8.1 payloads are version 1.
 | US-57 AC3 | AC-BC07-24, AC-BC07-17 (employer notification: BC-15; hiding: BC-12/BC-11; application closure on #28: BC-13) |
 | US-57 AC4 | AC-BC07-25 (audit log `AdminAuditEntry`: BC-14) |
 | BC-14 reports (FR-46 / XR-17) | AC-BC07-22, AC-BC07-31 |
+| US-52 AC2 (BC-14 story; Saga Catalog §8, employer ban/deactivation) | AC-BC07-27, AC-BC07-35 |
 
 ---
 
@@ -723,4 +745,5 @@ Global: Q-PROC-01 answered (additive-only); all §8.1 payloads are version 1.
 | C-1 | `countPublished` cannot group by **sector** (employer industry), because JP holds only `employerId`. BC-07 supports GOVERNORATE, REGION, OCCUPATION, CONTRACT_TYPE, POSTING_SOURCE. If BC-14 needs "published per sector" (BC14-Q07), BC-14 must compose it from BC-07 lists and BC-05 industry, or the report returns `BACK_OFFICE_REPORT_NOT_AVAILABLE` (G-XQ-10). | BC-14 |
 | C-2 | The `CanonicalJobPosting` / `CanonicalLocation` shape in §9.3 must match the Foundations §5.2 `schemaorg` records exactly (Foundations is being revised in parallel). If Foundations differs, Foundations wins and §9.3 here is updated. | FND, BC-08 |
 | C-3 | G-XQ-41 needs an inbox row with `status = REJECTED` plus a reason. The Foundations §6 inbox shape has only `event_id, event_type, received_at, processed_at`. BC-07 adds `status`, `reject_code`, `reject_message` locally. Foundations may want to standardise these columns for every module. | FND |
+| C-5 | (G2) `JobPostingView` / `JobPostingAdminSummary` now return typed IDs (CX-06). Consumer adapters that mapped `UUID → EmployerId` (BC-13 §9.2, BC-14, BC-12, BC-09, BC-15) map 1:1. | FYI 09, 12, 13, 14, 15 |
 | C-4 | The Event Map #22 row lists ACT as a subscriber, but the cross-read §1.1 matrix shows only 09, 10, 11, 12 consumers. No conflict for BC-07; noted for completeness. | – |

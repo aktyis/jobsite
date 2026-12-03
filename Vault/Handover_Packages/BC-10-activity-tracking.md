@@ -9,8 +9,16 @@
 | Wave | 4 |
 | Tactical Design § | §12 (plus §2, §3, §16.1, §17, §18, §20 Q9) |
 | Stories | US-80, US-81; US-61 **deferred** (G-EV-07) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+- CX-11: the module-local actor enum is renamed **`ActivityActorType`** (`SEEKER, EMPLOYER, GUEST, SYSTEM`), because `ActorType` is a simple name reserved by R25 for the kernel type (§2, §5.1, Appendix C-5).
+- CX-09: on #41 `ApplicationStatusChanged` with `jobSeekerId == null` (application purged, BC-13 INV-BC13-15) BC-10 records **no seeker activity and no signal**; the employer activity is recorded without a subject seeker (§5.4, §8.2, new AC-BC10-16, test T-BC10-A16).
+- CX-08: #29 `JobSearched.criteria` is now BC-12's flat `SearchCriteriaPayload` (codes as strings, `locations[]{governorate, locality}`, `salaryMin/Max/Currency`, `experienceMin/MaxYears`); BC-10 stores only the normalised keywords and the filter codes, as before (§5.4, §8.2).
+- CX-01: #45 `accountType` is read with `AccountType` from `org.jobsite.identityaccess.contracts.events` (§8.2).
+- Saga Catalog (G2): no new slice; T-SAGA-AccountDeletion-16 is carried by T-BC10-A07 (§13.2). The `purged_seeker` tombstone pattern here (INV-BC10-03, BC10-Q08) is the model for the CVA/MR/JD/APP purge guard (Saga §2.5).
+
 
 **Revision log (2026-11-30)**
 - The events package is renamed `contracts.event` → `contracts.events` (XR-22). #37 uses kernel typed IDs (XR-23, G-XQ-44).
@@ -52,7 +60,7 @@ Sources: `Vault/Design/Tactical-Design-Phase1.md` §12, §16.1; `Vault/Stories/E
 | Term | Meaning in this module |
 |---|---|
 | **Activity Record** | Immutable entry: who (actor), did what (activity type), to what (target), about which seeker (subject), when, from which source event. |
-| **Actor** | Module-local `ActorType` (in `activitytracking.domain.model`; not the kernel `ActorType`): `SEEKER` (jobSeekerId), `EMPLOYER` (employerId), `GUEST` (guestSessionId), `SYSTEM` (platform, partner import or admin-triggered facts; no actor ID) (G-XQ-32). |
+| **Actor** | Module-local `ActivityActorType` (in `activitytracking.domain.model`; renamed from `ActorType` because R25 reserves the kernel name, CX-11): `SEEKER` (jobSeekerId), `EMPLOYER` (employerId), `GUEST` (guestSessionId), `SYSTEM` (platform, partner import or admin-triggered facts; no actor ID) (G-XQ-32). |
 | **Guest Session** | A random UUID that the front-end sends as `X-Guest-Session-Id`; JD copies it into #29/#30 as `guestSessionId` (G-XQ-32). Not personal data. |
 | **Subject Seeker** | The job seeker a record is **about** when the actor is someone else (e.g. an employer's talent pool action). Used for purge. |
 | **Activity Type** | One value per consumed event (e.g. `JOB_VIEWED`). |
@@ -103,7 +111,7 @@ TD §12 models activity as an append-only entity store, not a rich aggregate. "A
 | Element | Java type | Notes |
 |---|---|---|
 | `id` | `ActivityId(UUID value)` | |
-| `actorType` | `ActorType` enum `SEEKER, EMPLOYER, GUEST, SYSTEM` (module-local) | `SYSTEM` added (G-XQ-32) |
+| `actorType` | `ActivityActorType` enum `SEEKER, EMPLOYER, GUEST, SYSTEM` (module-local; CX-11) | `SYSTEM` added (G-XQ-32) |
 | `actorId` | `UUID` nullable | jobSeekerId / employerId / userAccountId (for #43, #45); null for `GUEST`/`SYSTEM`, for an unknown employer, or after anonymisation |
 | `guestSessionId` | `String` nullable | only for `GUEST` (from `X-Guest-Session-Id` via JD) |
 | `subjectSeekerId` | `UUID` nullable | the job seeker the record is about when the actor is not the seeker (#14, #17, #41, #42, admin-triggered #48) |
@@ -139,7 +147,7 @@ The former `ApplicationRef` projection is removed: #41 now carries `jobSeekerId`
 | `JobSeekerReactivated` (#48) | `SEEKER_REACTIVATED` | SEEKER `jobSeekerId` if `byAdmin=false`; SYSTEM if `byAdmin=true` | — | `jobSeekerId` if `byAdmin=true` | — |
 | `EmployerRegistered` (#19) | `EMPLOYER_REGISTERED` | EMPLOYER `employerId` | — | — | — |
 | `JobPublished` (#22) | `JOB_PUBLISHED` (business) | EMPLOYER `employerId`, or SYSTEM if partner (`employerId` null) | `JOB_POSTING` `jobPostingId` | — | — |
-| `JobSearched` (#29) | `JOB_SEARCHED` | SEEKER `searcherId` (G-XQ-32), else GUEST `guestSessionId` | — | — | `SEARCHED`, `searcherId`, null (seekers only) |
+| `JobSearched` (#29) | `JOB_SEARCHED` | SEEKER `searcherId` (G-XQ-32), else GUEST `guestSessionId` | — | — | `SEARCHED`, `searcherId`, null (seekers only). From the flat `SearchCriteriaPayload` (CX-08) only `keywords` (normalised) and the filter codes are kept in `details` |
 | `JobViewed` (#30) | `JOB_VIEWED` | SEEKER `viewerId` (G-XQ-32), else GUEST | `JOB_POSTING` | — | `VIEWED`, `viewerId`, `jobPostingId` (seekers only) |
 | `JobSaved` (#31) | `JOB_SAVED` | SEEKER `jobSeekerId` | `JOB_POSTING` | — | `SAVED`, `jobSeekerId`, `jobPostingId` |
 | `SearchSaved` (#32) | `SEARCH_SAVED` | SEEKER `jobSeekerId` | `SAVED_SEARCH` `savedSearchId` | — | — |
@@ -149,7 +157,7 @@ The former `ApplicationRef` projection is removed: #41 now carries `jobSeekerId`
 | `CandidateSearchPerformed` (#52) | `CANDIDATE_SEARCHED` | EMPLOYER `employerId` | `JOB_POSTING` `jobPostingId` if present, else — | — | — (no signal; no seeker data, outside the purge scope, G-EV-05) |
 | `PartnerOnboarded` (#34) | `PARTNER_ONBOARDED` | SYSTEM | `PARTNER` `partnerId` | — | — (`organizationName` is not stored, XR-25) |
 | `JobApplied` (#40) | `JOB_APPLIED` (business) | SEEKER `jobSeekerId` | `JOB_POSTING` `jobPostingId` | — | `APPLIED`, `jobSeekerId`, `jobPostingId` |
-| `ApplicationStatusChanged` (#41) | `APPLICATION_STATUS_CHANGED` | EMPLOYER `employerId` | `APPLICATION` `applicationId` | `jobSeekerId` | `SHORTLISTED`, `jobSeekerId`, `jobPostingId`, only if `newStatus = SHORTLISTED` |
+| `ApplicationStatusChanged` (#41) | `APPLICATION_STATUS_CHANGED` | EMPLOYER `employerId` | `APPLICATION` `applicationId` | `jobSeekerId`; **null** when the payload's `jobSeekerId` is null (purged application, CX-09) | `SHORTLISTED`, `jobSeekerId`, `jobPostingId`, only if `newStatus = SHORTLISTED` **and** `jobSeekerId != null` |
 | `CandidateHired` (#42) | `CANDIDATE_HIRED` (business) | EMPLOYER (not in payload; `actorId` null) | `JOB_POSTING` `jobPostingId` | `jobSeekerId` | `HIRED`, `jobSeekerId`, `jobPostingId` |
 | `AccountLocked` (#43) | `ACCOUNT_LOCKED` | `actorId = userAccountId`; `actorType` from the local `USER_ACCOUNT_ACTIVATED` record's `accountType`, else SEEKER | `USER_ACCOUNT` `userAccountId` | — | — |
 | `UserAccountActivated` (#45) | `USER_ACCOUNT_ACTIVATED` | SEEKER or EMPLOYER from `accountType`, `actorId = userAccountId` | `USER_ACCOUNT` `userAccountId` | — | — |
@@ -215,7 +223,7 @@ Envelope TD §2.1, `version = 1`; evolution is additive-only (Q-PROC-01). Own re
 | #48 `JobSeekerReactivated` | BC-04 | `TrackActivity` (`SEEKER_REACTIVATED`, `details.byAdmin`) | same |
 | #19 `EmployerRegistered` | BC-05 | `TrackActivity` | same |
 | #22 `JobPublished` | BC-07 | `TrackActivity` (republish/renew → a new record per event, Q-GAP-04) | same |
-| #29 `JobSearched` | BC-12 | `TrackActivity` (+ `SEARCHED` signal for seekers) | same |
+| #29 `JobSearched` | BC-12 | `TrackActivity` (+ `SEARCHED` signal for seekers). `criteria` is BC-12's flat `SearchCriteriaPayload` (CX-08); BC-10 reads only `keywords` and the code fields | same |
 | #30 `JobViewed` | BC-12 | `TrackActivity` (+ `VIEWED` for seekers) | same |
 | #31 `JobSaved` | BC-12 | `TrackActivity` (+ `SAVED`) | same |
 | #32 `SearchSaved` | BC-12 | `TrackActivity` | same |
@@ -225,10 +233,10 @@ Envelope TD §2.1, `version = 1`; evolution is additive-only (Q-PROC-01). Own re
 | #52 `CandidateSearchPerformed` | BC-11 | `TrackActivity` (`CANDIDATE_SEARCHED`; payload `EmployerId employerId, UserAccountId searchedBy, JobPostingId jobPostingId /*nullable*/, List<String> skillCodes, int resultCount`; `searchedBy` is not stored, data minimisation) | same |
 | #34 `PartnerOnboarded` | BC-08 | `TrackActivity` (payload `PartnerId partnerId, String organizationName`; name not stored) | same |
 | #40 `JobApplied` | BC-13 | `TrackActivity` (+ `APPLIED`) | same |
-| #41 `ApplicationStatusChanged` | BC-13 | `TrackActivity` (+ `SHORTLISTED` if `newStatus = SHORTLISTED`; seeker and job taken from the payload) | same |
+| #41 `ApplicationStatusChanged` | BC-13 | `TrackActivity` (+ `SHORTLISTED` if `newStatus = SHORTLISTED`; seeker and job taken from the payload). **`jobSeekerId == null`** (only after a purge, BC-13 INV-BC13-15): record the employer activity without `subjectSeekerId`, create **no** seeker activity and **no** signal (CX-09) | same |
 | #42 `CandidateHired` | BC-13 | `TrackActivity` (+ `HIRED`) | same |
 | #43 `AccountLocked` | BC-01 | `TrackActivity` (payload field `userAccountId`, XR-49) | same |
-| #45 `UserAccountActivated` | BC-01 | `TrackActivity` | same |
+| #45 `UserAccountActivated` | BC-01 | `TrackActivity`; `accountType` is the BC-01 `AccountType` from `identityaccess.contracts.events` (CX-01) | same |
 | #8 `AccountDeletionRequested` | BC-04 | `PurgeSeekerActivity` → #46. Always re-acks, also on a JSP STALLED re-publish with a new `eventId` | `eventId` (inbox); the purge itself is idempotent per `jobSeekerId` |
 | #47 `BehaviorConsentChanged` | BC-04 | `RecordConsent` | `eventId` + `changedAt` ordering (INV-09) |
 
@@ -374,6 +382,9 @@ Base `/api/v1`. Admin only. There is no endpoint for US-61 (deferred, G-EV-07).
 | T-BC10-A13 | consent true for S | `MatchGenerated(S,J)` | record stored; no #37 (logged only) |
 | T-BC10-A14 | `JobSeekerReactivated(S, true)`, consent true | subscriber | `SEEKER_REACTIVATED` record; no #37 |
 | T-BC10-A15 | `AccountLocked(userAccountId=U)` after `UserAccountActivated(U, EMPLOYER)` | subscribers | `ACCOUNT_LOCKED` record with actor EMPLOYER, `actorId=U` |
+| T-BC10-A16 | `ApplicationStatusChanged(A, SUBMITTED→SHORTLISTED, jobSeekerId=null, J, E)` | subscriber | one `APPLICATION_STATUS_CHANGED` record with actor EMPLOYER E and `subjectSeekerId = null`; no #37; no exception (CX-09) |
+
+Saga Catalog tag (G2): T-BC10-A07 carries `T-SAGA-AccountDeletion-16` (#8 for an already purged or unknown seeker → `Success`, exactly one #46(ACT)).
 
 ### §13.3 Integration (Testcontainers PostgreSQL)
 
@@ -421,6 +432,7 @@ Tests: T-BC10-U01, U08, U10, U21, A01–A03, I04; AC-BC10-04, 05, 13.
 | AC-BC10-12 | `JobSeekerReactivated` (#48) creates one `SEEKER_REACTIVATED` record (actor SEEKER if self, SYSTEM with subject seeker if by admin). | FR-39, G-EV-01 |
 | AC-BC10-13 | `BehaviorSignalRecorded` (#37) is in `contracts.events`, uses `JobSeekerId`/`JobPostingId`, `weight` as `double`, includes `occurredAt`, and has `aggregateId()` = jobSeekerId. | XR-22, XR-23, XR-40, G-XQ-08 |
 | AC-BC10-14 | BC-10 defines no `SeekerDataPurged` or `PurgeContext` of its own (ArchUnit). | R16, G-XQ-01 |
+| AC-BC10-16 | A #41 without `jobSeekerId` (purged application) creates no seeker activity and no `SHORTLISTED` signal; only the employer's activity is recorded. | CX-09, BC-13 INV-BC13-15 |
 | AC-BC10-15 | Partner and platform facts (#14, #22 without employer, #34, admin-triggered #48) are recorded with actor `SYSTEM`; guest searches and views are recorded with actor `GUEST` and the `guestSessionId`. | G-XQ-32 |
 
 ---
@@ -461,7 +473,8 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 | (US-47 AC4, BC-11 story) | AC-BC10-11 | employer candidate searches logged |
 | (Event Map §7.2) | AC-BC10-10 | |
 | (XR-22/23/40, G-XQ-08) | AC-BC10-13 | #37 contract |
-| (G-XQ-32) | AC-BC10-15 | actor types |
+| (G-XQ-32) | AC-BC10-15 | actor types (`ActivityActorType`, CX-11) |
+| (CX-09, BC-13 purge) | AC-BC10-16 | null-safe #41 |
 
 ---
 
@@ -471,4 +484,5 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 2. **#37 aggregateType** is now `BehaviorSignal` (it was `ActivityRecord`) because `aggregateId` = jobSeekerId (XR-40). BC-11 reads only the payload, so nothing changes there; the rename is noted for the Phase 2 contract lock.
 3. **#52 `searchedBy` is not stored** (data minimisation; FR-117 needs employer activity, not the recruiter's identity). If MoL wants per-recruiter audit, add it to `details` (additive, no contract change).
 4. **#42 still has no employer ID**, so `CANDIDATE_HIRED` has an unknown employer actor. That is acceptable for Phase 1; BC-13 may add `employerId` to #42 as an additive field later.
-5. **Module-local `ActorType`** in `activitytracking.domain.model` has the same simple name as the kernel `org.jobsite.buildingblocks.sharedkernel` `ActorType` (`USER, GUEST, SYSTEM`). Builders must import the module one explicitly. Renaming it to `ActivityActorType` is an option if the kernel name clashes in practice.
+5. **Module-local `ActorType`** in `activitytracking.domain.model` has the same simple name as the kernel `org.jobsite.buildingblocks.sharedkernel` `ActorType` (`USER, GUEST, SYSTEM`). Builders must import the module one explicitly. Renaming it to `ActivityActorType` is an option if the kernel name clashes in practice. **Done (CX-11, G2):** renamed to `ActivityActorType`.
+6. **(G2) EM #41 nullability.** The EM #41 payload column should note that `jobSeekerId` is nullable after a purge (CX-09), at the post-G2 EM sync.

@@ -9,8 +9,19 @@
 | Wave | 2 |
 | Tactical Design § | §6 (plus §2, §3, §16.1, §16.4, §17, §18, §19, §20) |
 | Stories | US-05, US-07, US-08, US-09, US-11, US-12, US-13, US-14, US-15, US-16, US-17, US-18 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+- AccountDeletion per the Saga Catalog §2 (G2): the process manager is driven by **two handler classes**, `AccountDeletionStartHandler` (own #8) and `AccountDeletionAckHandler` (#46), because one `IntegrationEventHandler` handles one event type (Saga F-3, slice SAGA-AD-1; §5.2, §9.1).
+- A late ack (process row not yet created) returns `JOB_SEEKER_PROFILE_DELETION_NOT_FOUND` with error **kind `UNAVAILABLE`**, so the inbox retries it instead of rejecting it (Saga F-1, KF-2; §10, AC-BC04-52).
+- BC-04 **reacts to its own #53**: new handler `OnAccountDeletionCompletedMarkDeleted` sends `MarkJobSeekerDeleted` in its own inbox transaction. This replaces "the application sends `MarkJobSeekerDeleted` afterwards", which K-47 forbids inside the #46 handler. `MarkJobSeekerDeleted` on a `DELETED` seeker = `Success` no-op (Saga F-2, SAGA-AD-2; §5.2, §8.2, §9.1, AC-BC04-53).
+- Escalation **7 days** after `requestedAt` (`jobsite.jobseeker.deletion.escalate-after = P7D`): `escalated_at` set once, ERROR log, counter `jobseeker.account_deletion.escalated`. Legal completion deadline **30 days** (`jobsite.jobseeker.deletion.legal-deadline = P30D`, MoL/PEF to confirm; shown to admins, handled by runbook). The 72 h STALLED timeout and 24 h re-publish stay. The STALLED WARN lists the missing contexts (Q-SAGA-01, SAGA-AD-3; §5.2, §11, AC-BC04-54).
+- New admin query `ListAccountDeletions` + `GET /api/v1/admin/account-deletions` (ADMIN, MFA) with missing contexts, retries and escalation (SAGA-AD-4; §10, §12, AC-BC04-55). Path under `/api/v1/admin/` per Foundations §3.6 (the Saga Catalog wrote `/api/v1/account-deletions`).
+- Purge guard (Saga §2.5 item 4): `SeekerProfileReader.findConfirmedProfile`, `findParseDecisions` and `currentResumeDocumentId` return empty for `DELETION_REQUESTED` and `DELETED` seekers (§9.3, AC-BC04-56).
+- Saga tests: T-SAGA-AccountDeletion-01…12 mapped onto §13 (T-BC04-A12…A15 revised, new A28…A34, I12).
+- CX-01: `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (adapter and #45 handler) (§8.2, §9.2). CX-03: the #10 quote uses `TaxonomyVersion taxonomyVersion` (§8.2). CX-05: `JobSeekerAdminReader.search` requires `page ≥ 0`, `1 ≤ size ≤ 100`, else `IllegalArgumentException` (§9.3). CX-07: `PurgeContext` is a closed payload enum; a new constant needs `SeekerDataPurgedV2` (§8.1).
+
 
 **Revision log (2026-11-30)**
 - `SeekerDataPurged` (#46) and `enum PurgeContext` are now defined **once**, here, in `org.jobsite.jobseekerprofile.contracts.events`. The 7 purging modules publish this record and keep no copies (XR-01, G-XQ-01).
@@ -198,6 +209,11 @@ This is not a domain aggregate of the seeker. It has its own persisted state, ke
 | `retryCount` | `int` | Incremented on each STALLED re-publish |
 | `lastRetryAt` | `Instant` nullable | Last STALLED re-publish of #8 (24 h spacing, G-XQ-18) |
 | `completedAt` | `Instant` nullable | |
+| `escalatedAt` | `Instant` nullable | Set once when the process is still not `COMPLETED` at `requestedAt + escalateAfter` (7 days, Q-SAGA-01) |
+
+Computed (not stored): `missingContexts` = the 7 values minus `acknowledgments.keySet()`; `legalDeadlineAt` = `requestedAt + legalDeadline` (30 days, Q-SAGA-01, MoL/PEF to confirm).
+
+**Handlers (Saga F-3).** The process manager `AccountDeletionProcessManager` (`application.process`) holds the logic. It is driven by two inbox handler beans, one per event type: `AccountDeletionStartHandler` (name `job-seeker-profile.AccountDeletionStartHandler`, own #8 → `StartAccountDeletion`) and `AccountDeletionAckHandler` (name `job-seeker-profile.AccountDeletionAckHandler`, #46 → `RecordPurgeAcknowledgment`). A third handler, `OnAccountDeletionCompletedMarkDeleted` (own #53), finishes the seeker side (see Completion).
 
 ```mermaid
 stateDiagram-v2
@@ -213,14 +229,19 @@ stateDiagram-v2
     COMPLETED --> [*]
 ```
 
-**Completion.** The 7th distinct acknowledgment moves the process to `COMPLETED`. In the **same transaction** it appends `AccountDeletionCompleted` (#53, `requestedAt`, `completedAt`) to the outbox. The process state and the outbox are in the same schema, so no other aggregate is written. Afterwards the application sends `MarkJobSeekerDeleted` to the `JobSeeker` aggregate in a separate transaction (one aggregate per transaction). If that step fails, `AccountDeletionReconciler` retries it until the seeker is `DELETED`. #53 is published before personal data is cleared, so NTF can send the final confirmation to the contact snapshot it captured on #8 (G-EV-06).
+**Completion.** The 7th distinct acknowledgment moves the process to `COMPLETED`. In the **same transaction** it appends `AccountDeletionCompleted` (#53, `requestedAt`, `completedAt`) to the outbox. The process state and the outbox are in the same schema, so no other aggregate is written. BC-04 then **reacts to its own #53** (Saga F-2): `OnAccountDeletionCompletedMarkDeleted` sends `MarkJobSeekerDeleted` to the `JobSeeker` aggregate in its own inbox transaction (one aggregate per transaction). A send from the #46 handler to its own module is impossible (K-47 throws, Saga KF-5). `MarkJobSeekerDeleted` on a seeker that is already `DELETED` returns `Success` (no-op), so a redelivered #53 is `PROCESSED`, not `REJECTED`. If the step keeps failing, the inbox retries it and `AccountDeletionReconciler` re-sends it every 15 min until the seeker is `DELETED`; #53 is never repeated.
+
+**Late ack (Saga F-1).** A #46 can arrive before BC-04 has processed its own #8 (different source modules, no ordering). `RecordPurgeAcknowledgment` then returns `JOB_SEEKER_PROFILE_DELETION_NOT_FOUND` with error **kind `UNAVAILABLE`**, so the inbox marks the row `FAILED` and retries it (1 s, 5 s, …). Any other kind would make the row `REJECTED` and lose the ack (Foundations §6.3 item 6). Duplicate acks and acks after `COMPLETED` return `Success` without change. #53 is published before personal data is cleared, so NTF can send the final confirmation to the contact snapshot it captured on #8 (G-EV-06).
 
 **Timing.** IAM disables login when it receives #8, but it erases contact data and acks #46 only after `identity-access.deletion-contact-grace-minutes` (default 60). A normal deletion therefore completes no earlier than about 60 min after the request.
 
-**Reconciler** (`AccountDeletionReconciler`, every 15 min, G-XQ-18):
-1. Open processes with `now > deadlineAt` move to `STALLED`. The reconciler logs an operations alert (`WARN` + metric `jobseeker.account_deletion.stalled`).
+**Reconciler** (`AccountDeletionReconciler`, every 15 min, G-XQ-18; triggered by an `infrastructure` scheduler, one process per top-level transaction, `FOR UPDATE SKIP LOCKED`):
+1. Open processes with `now > deadlineAt` move to `STALLED`. The reconciler logs an operations alert (`WARN account deletion stalled jobSeekerId=… missing=[APP, IAM]`, IDs and enum names only) and updates the gauge `jobseeker.account_deletion.stalled`.
 2. For `STALLED` processes where `lastRetryAt` is null or `now − lastRetryAt ≥ 24 h`, it re-publishes `AccountDeletionRequested` (#8) for the same `jobSeekerId` and the original `requestedAt`. The re-published event has a new `eventId` and `causationId` = the original #8 event id. It also sets `lastRetryAt` and does `retryCount + 1`. Subscribers purge and ack idempotently. NTF dedupes its confirmation per seeker (XR-36).
-3. For `COMPLETED` processes whose seeker is not yet `DELETED`, it re-sends `MarkJobSeekerDeleted`.
+3. For `COMPLETED` processes whose seeker is not yet `DELETED`, it re-sends `MarkJobSeekerDeleted` (backstop for step 5 of the saga).
+4. **Escalation (Q-SAGA-01).** For processes not `COMPLETED` with `escalatedAt = null` and `now ≥ requestedAt + escalateAfter` (`jobsite.jobseeker.deletion.escalate-after`, default `P7D`): set `escalatedAt = now` **once**, log **ERROR** (`account deletion escalated jobSeekerId=… missing=[…] legalDeadlineAt=…`) and increment the counter `jobseeker.account_deletion.escalated`. The process stays visible in `ListAccountDeletions` with `escalatedAt`.
+
+**Legal deadline (Q-SAGA-01).** Completion is due within **30 days** of the request (`jobsite.jobseeker.deletion.legal-deadline`, default `P30D`; MoL/PEF to confirm). Between escalation and the legal deadline, operations follow the runbook: find the DEAD inbox row of the missing context, fix the cause and replay it (dead-letter tool enabled in all profiles, Q-SAGA-02), or apply a manual fix recorded in the ops ticket. A re-published #8 does not pass a DEAD row of the same subscriber (Foundations §6.3 item 5, K-63; Saga F-4).
 
 ---
 
@@ -264,7 +285,7 @@ stateDiagram-v2
 | `MatchingEligibility` | Specification | `boolean isSatisfiedBy(JobSeeker s)` | `s.onboardingLevel ≥ LEVEL_2 && s.accountStatus == ACTIVE` |
 | `ProfileSuggestionMapper` | Mapper (application) | `List<ProfileSuggestion> map(ResumeId resumeId, UUID parsedResumeId, List<ExtractedField> fields)` | Maps the port records (from BC-09 `ExtractedFieldView`) to `ProfileSuggestion`. An unknown `section` string is skipped with a `WARN` log (XR-42). |
 | `PurgeCompletionPolicy` | Policy | `boolean isComplete(Set<PurgeContext> acked)` | `acked.containsAll(EnumSet.allOf(PurgeContext.class))` |
-| `AccountDeletionTimeoutPolicy` | Policy (VO) | `Instant deadline(Instant requestedAt)`; `boolean isOverdue(Instant now, Instant deadline)`; `boolean retryDue(Instant now, Instant lastRetryAt)` | Timeout from config `jobsite.jobseeker.deletion.ack-timeout` (default `PT72H`); re-publish interval `jobsite.jobseeker.deletion.retry-interval` (default `PT24H`) (G-XQ-18). These are application properties, not system settings. |
+| `AccountDeletionTimeoutPolicy` | Policy (VO) | `Instant deadline(Instant requestedAt)`; `boolean isOverdue(Instant now, Instant deadline)`; `boolean retryDue(Instant now, Instant lastRetryAt)`; `boolean escalationDue(Instant now, Instant requestedAt, Instant escalatedAt)`; `Instant legalDeadline(Instant requestedAt)` | Timeout from config `jobsite.jobseeker.deletion.ack-timeout` (default `PT72H`); re-publish interval `jobsite.jobseeker.deletion.retry-interval` (default `PT24H`) (G-XQ-18); escalation `jobsite.jobseeker.deletion.escalate-after` (default `P7D`) and legal deadline `jobsite.jobseeker.deletion.legal-deadline` (default `P30D`) (Q-SAGA-01). These are application properties, not system settings. `escalationDue` is false once `escalatedAt` is set. |
 
 ---
 
@@ -303,6 +324,8 @@ public record SeekerDataPurged(JobSeekerId jobSeekerId, PurgeContext context, In
 public enum PurgeContext { CVA, MR, JD, ACT, APP, IAM, DLS }
 ```
 
+`PurgeContext` is a closed set (CX-07, Foundations §6.5 item 7): adding a constant is a **breaking** change and needs `SeekerDataPurgedV2`, because an older consumer cannot deserialise or count an unknown context. The same rule covers every enum in a §8.1 payload (e.g. `Language`).
+
 BC-04 itself **never publishes** #46. BC-09 (CVA), BC-11 (MR), BC-12 (JD), BC-10 (ACT), BC-13 (APP), BC-01 (IAM) and BC-03 (DLS) publish it, each with its own `PurgeContext` value, from their `application.subscriber` / `application.process` or `infrastructure` packages (R10). None of them defines a copy (R16). NTF purges without an ack, so the list stays at 7 (G-EV-06).
 
 Not published: activation (a logged state change) and public link enable/disable (local).
@@ -311,12 +334,13 @@ Not published: activation (a logged state change) and public link enable/disable
 
 | Event (#) | Publisher | Reaction / command | Idempotency key |
 |---|---|---|---|
-| `UserAccountActivated` (#45) | BC-01 IAM | If `accountType == SEEKER`: `ActivateJobSeeker(new JobSeekerId(userAccountId.value()))`. `EMPLOYER` is ignored. If the seeker is unknown, the handler retries 3× with backoff (IAM may activate before the JSP commit is visible), then logs and acks. | `eventId` (inbox, handler `UserAccountActivatedHandler`) |
-| `ResumeParsed` (#10) | BC-09 CVA | Payload `ResumeParsed(JobSeekerId jobSeekerId, UUID resumeId, UUID parsedResumeId, Language detectedLanguage, long taxonomyVersion, int fieldCount, int needsReviewCount)`, IDs and counts only (G-XQ-05). Ignored if `resumeId` ≠ current resume (stale). Otherwise the handler calls `ParsedResumeSource.findExtractedFields(parsedResumeId)` **before** it opens the write transaction, then sends `ReceiveParseSuggestions(jobSeekerId, resumeId, parsedResumeId, fields)`. If the source is unavailable, the handler throws and the inbox redelivers. | `eventId` |
+| `UserAccountActivated` (#45) | BC-01 IAM | `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (CX-01, R10). If `accountType == SEEKER`: `ActivateJobSeeker(new JobSeekerId(userAccountId.value()))`. `EMPLOYER` is ignored. If the seeker is unknown, the handler retries 3× with backoff (IAM may activate before the JSP commit is visible), then logs and acks. | `eventId` (inbox, handler `UserAccountActivatedHandler`) |
+| `ResumeParsed` (#10) | BC-09 CVA | Payload `ResumeParsed(JobSeekerId jobSeekerId, UUID resumeId, UUID parsedResumeId, Language detectedLanguage, TaxonomyVersion taxonomyVersion, int fieldCount, int needsReviewCount)` (kernel `TaxonomyVersion`, JSON number, CX-02/CX-03), IDs and counts only (G-XQ-05). Ignored if `resumeId` ≠ current resume (stale). Otherwise the handler calls `ParsedResumeSource.findExtractedFields(parsedResumeId)` **before** it opens the write transaction, then sends `ReceiveParseSuggestions(jobSeekerId, resumeId, parsedResumeId, fields)`. If the source is unavailable, the handler throws and the inbox redelivers. | `eventId` |
 | `ResumeParsingFailed` (#11) | BC-09 CVA | `RecordParseFailure(jobSeekerId, resumeId)` → `parseFailed = true` | `eventId` |
 | `TaxonomyUpdated` (#36) | BC-02 TAX | Payload `TaxonomyUpdated(TaxonomyVersion, List<TaxonomyChange>)` (XR-24). For changes with `itemType = SKILL` and `changeType = RETIRED`: `FlagRetiredSkills(retiredCodes)` on every seeker who holds a retired `SkillCode` (batched, one seeker per transaction). Other change types are ignored. | `eventId` |
-| `SeekerDataPurged` (#46) | CVA, MR, JD, ACT, APP, IAM, DLS | `RecordPurgeAcknowledgment(jobSeekerId, context, purgedAt)` on `AccountDeletion`; can complete the process and publish #53 | `eventId` (inbox) **and** natural key `(jobSeekerId, context)` (duplicate ack ignored) |
+| `SeekerDataPurged` (#46) | CVA, MR, JD, ACT, APP, IAM, DLS | `RecordPurgeAcknowledgment(jobSeekerId, context, purgedAt)` on `AccountDeletion`; can complete the process and publish #53. No process row yet → `_DELETION_NOT_FOUND` kind `UNAVAILABLE` (retried, Saga F-1). | `eventId` (inbox) **and** natural key `(jobSeekerId, context)` (duplicate ack ignored) |
 | `AccountDeletionRequested` (#8) | BC-04 itself | `StartAccountDeletion(jobSeekerId, requestedAt)` creates the process (STARTED). Re-publishes of #8 do not reset it. | `eventId` + PK `jobSeekerId` |
+| `AccountDeletionCompleted` (#53) | BC-04 itself (self-subscription, Saga F-2) | `MarkJobSeekerDeleted(jobSeekerId)` → seeker `DELETED`, personal data cleared. Already `DELETED` → `Success` no-op. | `eventId` (inbox, handler `OnAccountDeletionCompletedMarkDeleted`); state-based |
 
 ---
 
@@ -330,15 +354,16 @@ Not published: activation (a logged state change) and public link enable/disable
 | #10 `ResumeParsed` | `application.subscriber.ResumeParsedHandler` (calls `ParsedResumeSource`, then `ReceiveParseSuggestions`) |
 | #11 `ResumeParsingFailed` | `application.subscriber.ResumeParsingFailedHandler` |
 | #36 `TaxonomyUpdated` | `application.subscriber.TaxonomyUpdatedHandler` |
-| #8 `AccountDeletionRequested` (own) | `application.process.AccountDeletionProcessManager#onDeletionRequested` |
-| #46 `SeekerDataPurged` | `application.process.AccountDeletionProcessManager#onSeekerDataPurged` |
-| (scheduled, every 15 min) | `application.process.AccountDeletionReconciler` (STALLED detection, 24 h re-publish, `MarkJobSeekerDeleted` completion) |
+| #8 `AccountDeletionRequested` (own) | `application.process.AccountDeletionStartHandler` (name `job-seeker-profile.AccountDeletionStartHandler`) → `AccountDeletionProcessManager` (Saga F-3) |
+| #46 `SeekerDataPurged` | `application.process.AccountDeletionAckHandler` (name `job-seeker-profile.AccountDeletionAckHandler`) → `AccountDeletionProcessManager` (Saga F-3) |
+| #53 `AccountDeletionCompleted` (own) | `application.process.OnAccountDeletionCompletedMarkDeleted` (name `job-seeker-profile.OnAccountDeletionCompletedMarkDeleted`) → `MarkJobSeekerDeleted` (Saga F-2) |
+| (scheduled, every 15 min) | `infrastructure.scheduling.AccountDeletionReconcilerScheduler` → `application.process.AccountDeletionReconciler` (STALLED detection with missing contexts, 24 h re-publish, `MarkJobSeekerDeleted` backstop, 7-day escalation) |
 
 ### §9.2 APIs called (ports in `domain/port`)
 
 | Port (this module) | Provider | Methods |
 |---|---|---|
-| `IdentityProvisioning` | BC-01 identity-access `IdentityProvider` | `Result<UserAccountId> createSeekerAccount(String email, String mobileE164, char[] password, Language preferredLanguage)`. The adapter maps it to `createUserAccount(new CreateUserAccountRequest(AccountType.SEEKER, Role.JOB_SEEKER, email, mobile, password, lang))`. `Result<Void> deleteUnactivatedAccount(UserAccountId id)` is the compensation when the JSP save fails (XR-13). Error mapping: `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` → `_PASSWORD_POLICY`; `IDENTITY_ACCESS_EMAIL_TAKEN` → `_EMAIL_TAKEN`; `IDENTITY_ACCESS_MOBILE_TAKEN` → `_MOBILE_TAKEN`; `IDENTITY_ACCESS_INVALID_MOBILE` → `_INVALID_MOBILE`; `IDENTITY_ACCESS_INVALID_EMAIL` → `_INVALID_EMAIL`; `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` → `_IDENTITY_UNAVAILABLE`. |
+| `IdentityProvisioning` | BC-01 identity-access `IdentityProvider` | `Result<UserAccountId> createSeekerAccount(String email, String mobileE164, char[] password, Language preferredLanguage)`. The adapter maps it to `createUserAccount(new CreateUserAccountRequest(AccountType.SEEKER, Role.JOB_SEEKER, email, mobile, password, lang))`; `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (CX-01). `Result<Void> deleteUnactivatedAccount(UserAccountId id)` is the compensation when the JSP save fails (XR-13). Error mapping: `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` → `_PASSWORD_POLICY`; `IDENTITY_ACCESS_EMAIL_TAKEN` → `_EMAIL_TAKEN`; `IDENTITY_ACCESS_MOBILE_TAKEN` → `_MOBILE_TAKEN`; `IDENTITY_ACCESS_INVALID_MOBILE` → `_INVALID_MOBILE`; `IDENTITY_ACCESS_INVALID_EMAIL` → `_INVALID_EMAIL`; `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` → `_IDENTITY_UNAVAILABLE`. |
 | `TaxonomyReader` | BC-02 taxonomy `TaxonomyReader` | `Optional<SkillStatus> skillStatus(SkillCode code)` (`SkillStatus {ACTIVE, RETIRED}`); `boolean occupationExists(OccupationCode code)`; `boolean trainingProgramExists(TrainingProgramCode code)`; `boolean referenceValueExists(ReferenceList list, String code)` with local enum `ReferenceList {INDUSTRY, EDUCATION_LEVEL}`. The adapter maps these to `findSkill` / `findOccupation` / `findTrainingProgram` / `referenceList(ReferenceListKey.INDUSTRY | EDUCATION_LEVEL)` (XR-47). |
 | `DocumentStore` | BC-03 document-language `DocumentStore` | `Result<DocumentId> store(JobSeekerId owner, SeekerDocumentPurpose purpose, String fileName, String contentType, InputStream content, long sizeBytes)`; `Result<SignedUrl> signedUrl(DocumentId id, Duration ttl)`; `Result<Void> delete(DocumentId id)`; `UploadRules uploadRules(SeekerDocumentPurpose purpose)`. Local `SeekerDocumentPurpose {CV, SUPPLEMENTARY}` maps to BC-03 `DocumentPurpose.CV` / `SUPPLEMENTARY_DOCUMENT`, with `OwnerType.JOB_SEEKER` (XR-38). Error mapping: `DOCUMENT_LANGUAGE_UNSUPPORTED_FORMAT` → `_UNSUPPORTED_FILE_TYPE`; `DOCUMENT_LANGUAGE_FILE_TOO_LARGE` → `_FILE_TOO_LARGE`; `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE` → `_DOCUMENT_STORE_UNAVAILABLE`. |
 | `ParsedResumeSource` | BC-09 cv-job-analysis `ParsedResumeReader` (G-XQ-05) | `Result<List<ExtractedField>> findExtractedFields(UUID parsedResumeId)`; `ExtractedField(UUID fieldId, String section, String rawValue, String normalizedValue, int confidence, boolean needsReview)`, mapped 1:1 from `ExtractedFieldView`. BC-09 is wave 4, so wave 2 uses a host stub (Foundations §2.2 rule 4), retested in Phase 4 (XR-46). Runs outside the write transaction (K-47 allows a nested read-only ask, but none is needed). |
@@ -351,7 +376,8 @@ package org.jobsite.jobseekerprofile.contracts.api;
 import org.jobsite.buildingblocks.contracts.Page;            // XR-30
 import org.jobsite.buildingblocks.domain.Result;             // R3 amended, G-XQ-02
 
-/** For BC-09 CVA and BC-13 APP. Confirmed data only; never suggestions, gender, name or contact. */
+/** For BC-09 CVA and BC-13 APP. Confirmed data only; never suggestions, gender, name or contact.
+ *  Purge guard (Saga §2.5): every method returns empty for a seeker in DELETION_REQUESTED or DELETED. */
 public interface SeekerProfileReader {
     Optional<ConfirmedSeekerProfile> findConfirmedProfile(JobSeekerId jobSeekerId);
     /** Parse decisions for the given resume. Empty if unknown seeker, or resumeId is not the current resume. (XR-15) */
@@ -381,13 +407,14 @@ public interface JobSeekerAdminCommands {
 }
 public interface JobSeekerAdminReader {
     Optional<JobSeekerAccountSummary> findAccount(JobSeekerId jobSeekerId);
+    /** page ≥ 0, 1 ≤ size ≤ 100; otherwise IllegalArgumentException (precondition, CX-05, Foundations §3.6). */
     Page<JobSeekerAccountSummary> search(String accountStatus, int page, int size);
 }
 public record JobSeekerAccountSummary(JobSeekerId jobSeekerId, String firstName, String lastName,
     String accountStatus, int onboardingLevel, Instant registeredAt) {}
 ```
 
-`profileRevision` = aggregate `version`; CVA uses it to detect stale reads. Languages are not part of the JSP model and stay empty (G-XQ-28). The employer-facing profile is exposed only through REST (§12), because no module calls it in Java; the UI joins it with BC-11 candidate cards (G-XQ-33). The IAM login disable/enable that goes with admin deactivation/reactivation is BC-14's call to BC-01 (G-XQ-11), not part of this API.
+`profileRevision` = aggregate `version`; CVA uses it to detect stale reads. For a seeker in `DELETION_REQUESTED` or `DELETED`, `findConfirmedProfile` returns `Optional.empty()` and `findParseDecisions` returns an empty list, so `currentResumeDocumentId` is never exposed after a deletion request (Saga §2.5 item 4). Languages are not part of the JSP model and stay empty (G-XQ-28). The employer-facing profile is exposed only through REST (§12), because no module calls it in Java; the UI joins it with BC-11 candidate cards (G-XQ-33). The IAM login disable/enable that goes with admin deactivation/reactivation is BC-14's call to BC-01 (G-XQ-11), not part of this API.
 
 ---
 
@@ -417,8 +444,8 @@ All handlers live in `application/command` or `application/query`; input records
 | `ReactivateJobSeeker` | `ReactivateJobSeekerCommand(JobSeekerId id, boolean byAdmin)` | `Result<Void>` | `_INVALID_TRANSITION`, `_ADMIN_DEACTIVATED` (a seeker cannot self-reactivate an admin deactivation) | **#48** (`byAdmin`) | `JOB_SEEKER` (self), `ADMIN` via BO |
 | `RequestAccountDeletion` | `RequestAccountDeletionCommand(JobSeekerId id, boolean confirmed)` | `Result<Void>` | `_NOT_CONFIRMED`, `_INVALID_TRANSITION` | #8 | `JOB_SEEKER` |
 | `StartAccountDeletion` | `StartAccountDeletionCommand(JobSeekerId id, Instant requestedAt)` | `Result<Void>` | — (idempotent) | — | system (#8) |
-| `RecordPurgeAcknowledgment` | `RecordPurgeAcknowledgmentCommand(JobSeekerId id, PurgeContext context, Instant purgedAt)` | `Result<AccountDeletionState>` | `_DELETION_NOT_FOUND` (ack arrives before #8 is consumed → retried by inbox redelivery) | **#53** when this ack completes the process | system (#46) |
-| `MarkJobSeekerDeleted` | `MarkJobSeekerDeletedCommand(JobSeekerId id)` | `Result<Void>` | `_INVALID_TRANSITION` | — | system (process / reconciler) |
+| `RecordPurgeAcknowledgment` | `RecordPurgeAcknowledgmentCommand(JobSeekerId id, PurgeContext context, Instant purgedAt)` | `Result<AccountDeletionState>` | `_DELETION_NOT_FOUND` with **kind `UNAVAILABLE`** (ack arrives before #8 is consumed → inbox retries it; Saga F-1). HTTP mapping irrelevant (system-only). Duplicate ack / ack after `COMPLETED` → `Success`, unchanged. | **#53** when this ack completes the process | system (#46) |
+| `MarkJobSeekerDeleted` | `MarkJobSeekerDeletedCommand(JobSeekerId id)` | `Result<Void>` | `_INVALID_TRANSITION` (seeker not `DELETION_REQUESTED` and not `DELETED`); already `DELETED` → `Success` no-op | — | system (own #53 handler / reconciler) |
 | `FlagRetiredSkills` | `FlagRetiredSkillsCommand(JobSeekerId id, Set<SkillCode> retired)` | `Result<Void>` | — | — | system (#36) |
 | `DismissNudges` | `DismissNudgesCommand(JobSeekerId id)` | `Result<Void>` | — | — | `JOB_SEEKER` |
 | Query `GetMyProfile` | `GetMyProfileQuery(JobSeekerId id)` | `Result<MyProfileDto>` (all own data, incl. pending suggestions and parseFailed) | `_NOT_FOUND` | — | `JOB_SEEKER` |
@@ -429,6 +456,7 @@ All handlers live in `application/command` or `application/query`; input records
 | Query `GetUploadRules` | `GetUploadRulesQuery()` | `Result<UploadRulesDto>` (per purpose, from BC-03) | `_DOCUMENT_STORE_UNAVAILABLE` | — | `JOB_SEEKER` |
 | Query `GetSupplementaryDocumentUrl` | `GetSupplementaryDocumentUrlQuery(JobSeekerId owner, DocumentId documentId, Actor requester)` | `Result<URI>` (signed, TTL 5 min) | `_DOCUMENT_NOT_FOUND`, `_NOT_VISIBLE` | — | `JOB_SEEKER` (own), `EMPLOYER_OWNER`, `EMPLOYER_RECRUITER` (only if PUBLIC and ACTIVE), `ADMIN` |
 | Query `GetAccountDeletionStatus` | `GetAccountDeletionStatusQuery(JobSeekerId id)` | `Result<AccountDeletionStatusDto>` (`state`, `acknowledgedContexts`, `requestedAt`, `completedAt`) | `_DELETION_NOT_FOUND` | — | `JOB_SEEKER`, `ADMIN` |
+| Query `ListAccountDeletions` | `ListAccountDeletionsQuery(AccountDeletionState state /* nullable = all not COMPLETED */, int page, int size)` | `Result<Page<AccountDeletionAdminDto>>`; `AccountDeletionAdminDto(JobSeekerId jobSeekerId, AccountDeletionState state, Instant requestedAt, Instant deadlineAt, Instant legalDeadlineAt, Set<PurgeContext> acknowledgedContexts, Set<PurgeContext> missingContexts, int retryCount, Instant lastRetryAt, Instant escalatedAt)`; IDs, enums and timestamps only | `COMMON_FORBIDDEN` (not ADMIN), `COMMON_MFA_REQUIRED` | — | `ADMIN` (SAGA-AD-4) |
 
 All error codes carry the prefix `JOB_SEEKER_PROFILE_` (e.g. `JOB_SEEKER_PROFILE_LEVEL2_INCOMPLETE`). Unauthenticated calls get the kernel code `COMMON_UNAUTHENTICATED`.
 
@@ -450,7 +478,7 @@ Schema `job_seeker_profile`. No cross-schema FKs. All timestamps are `timestampt
 | `profile_suggestion` | `job_seeker_id uuid not null` FK, `field_id uuid not null`, `resume_id uuid not null`, `parsed_resume_id uuid not null`, `section varchar(16) not null`, `raw_value text not null`, `normalized_value varchar(256) null`, `confidence smallint not null CHECK (confidence BETWEEN 0 AND 100)`, `needs_review boolean not null` | `(job_seeker_id, field_id)` | — |
 | `parse_decision` | `job_seeker_id uuid not null` FK, `resume_id uuid not null`, `field_id uuid not null`, `decision varchar(12) not null`, `corrected_value text null`, `decided_at timestamptz not null` | `(job_seeker_id, field_id)` | `ix_parse_decision_resume (job_seeker_id, resume_id)` |
 | `supplementary_document` | `document_id uuid`, `job_seeker_id uuid not null` FK, `display_name varchar(200) not null`, `uploaded_at timestamptz not null` | `document_id` | `ix_supp_doc_seeker` |
-| `account_deletion` | `job_seeker_id uuid`, `state varchar(16) not null`, `requested_at timestamptz not null`, `deadline_at timestamptz not null`, `retry_count int not null default 0`, `last_retry_at timestamptz null`, `completed_at timestamptz null`, `version bigint not null` | `job_seeker_id` | `ix_account_deletion_open (state, deadline_at) WHERE state <> 'COMPLETED'` |
+| `account_deletion` | `job_seeker_id uuid`, `state varchar(16) not null`, `requested_at timestamptz not null`, `deadline_at timestamptz not null`, `retry_count int not null default 0`, `last_retry_at timestamptz null`, `completed_at timestamptz null`, `escalated_at timestamptz null` (Q-SAGA-01), `version bigint not null` | `job_seeker_id` | `ix_account_deletion_open (state, deadline_at) WHERE state <> 'COMPLETED'`; `ix_account_deletion_requested (requested_at) WHERE state <> 'COMPLETED' AND escalated_at IS NULL` |
 | `account_deletion_ack` | `job_seeker_id uuid not null` (FK → `account_deletion`), `context varchar(8) not null`, `purged_at timestamptz not null`, `source_event_id uuid not null`, `recorded_at timestamptz not null` | `(job_seeker_id, context)` | — |
 | `outbox` | `id uuid`, `event_type varchar(100) not null`, `event_version int not null`, `aggregate_type varchar(50) not null`, `aggregate_id varchar(64) not null`, `partition_key varchar(64) not null`, `correlation_id uuid not null`, `causation_id uuid null`, `occurred_at timestamptz not null`, `payload jsonb not null`, `published_at timestamptz null` | `id` | `ix_outbox_unpublished (occurred_at) WHERE published_at IS NULL` |
 | `inbox` | `event_id uuid not null`, `handler varchar(100) not null`, `event_type varchar(100) not null`, `processed_at timestamptz not null` | `(event_id, handler)` | — |
@@ -459,7 +487,9 @@ Schema `job_seeker_profile`. No cross-schema FKs. All timestamps are `timestampt
 
 **Flyway outline**
 - `V1__job_seeker_profile_baseline.sql`: create the schema; `job_seeker`, entry tables, `social_link`, `resume`, `profile_suggestion`, `parse_decision`, `supplementary_document`, indexes.
-- `V2__account_deletion.sql`: `account_deletion` (incl. `last_retry_at`), `account_deletion_ack`.
+- `V2__account_deletion.sql`: `account_deletion` (incl. `last_retry_at`, `escalated_at`), `account_deletion_ack`.
+
+Application properties (not system settings): `jobsite.jobseeker.deletion.ack-timeout=PT72H`, `…retry-interval=PT24H`, `…escalate-after=P7D`, `…legal-deadline=P30D`, `…reconcile-interval=PT15M`.
 - `V3__outbox_inbox.sql`: `outbox`, `inbox` (can be folded into V1 if Shared Foundations provides a template).
 
 ---
@@ -492,6 +522,7 @@ Base `/api/v1`. JSON camelCase. Errors: RFC 7807 `application/problem+json` with
 | POST | `/job-seekers/me/reactivation` | `JOB_SEEKER` | — | — | 204 | 409 `_INVALID_TRANSITION`, `_ADMIN_DEACTIVATED` |
 | POST | `/job-seekers/me/deletion-request` | `JOB_SEEKER` | `DeletionRequest{confirmed}` | `AccountDeletionStatusResponse` | 202 | 400 `_NOT_CONFIRMED`; 409 `_INVALID_TRANSITION` |
 | GET | `/job-seekers/me/deletion-request` | `JOB_SEEKER` | — | `AccountDeletionStatusResponse{state,acknowledgedContexts[],requestedAt,completedAt}` | 200 | 404 `_DELETION_NOT_FOUND` |
+| GET | `/admin/account-deletions?state=STALLED&page=0&size=20` | `ADMIN` (MFA, Foundations §8.4) | — | page of `AccountDeletionAdminResponse{jobSeekerId,state,requestedAt,deadlineAt,legalDeadlineAt,acknowledgedContexts[],missingContexts[],retryCount,lastRetryAt,escalatedAt}` | 200 | 400 `COMMON_VALIDATION_FAILED` (size > 100); 403 `COMMON_FORBIDDEN`, `COMMON_MFA_REQUIRED` (SAGA-AD-4) |
 | GET | `/job-seekers/me/data-export` | `JOB_SEEKER` | — | `application/json` attachment `SeekerDataExport` | 200 | 409 `_INVALID_TRANSITION` |
 | GET | `/job-seekers/me/completeness` | `JOB_SEEKER` | — | `ProfileCompletenessResponse{percent,nextMissingSection,nudgesDismissed}` | 200 | — |
 | POST | `/job-seekers/me/nudges/dismissal` | `JOB_SEEKER` | — | — | 204 | — |
@@ -557,10 +588,10 @@ Base `/api/v1`. JSON camelCase. Errors: RFC 7807 `application/problem+json` with
 | T-BC04-A09 | `DocumentStore` unavailable | upload | `_DOCUMENT_STORE_UNAVAILABLE`; no state change |
 | T-BC04-A10 | current resume R2; #10 for stale R1 | `ResumeParsedHandler` | ignored; `ParsedResumeSource` not called; pending suggestions unchanged |
 | T-BC04-A11 | `ACTIVE` seeker | `RequestAccountDeletionHandler(confirmed=true)` | status `DELETION_REQUESTED`; outbox #8 |
-| T-BC04-A12 | own #8 consumed | `AccountDeletionProcessManager.onDeletionRequested` | `account_deletion` row STARTED with `deadlineAt = requestedAt + 72h` |
-| T-BC04-A13 | process with 6 acks | `onSeekerDataPurged(context=DLS)` | COMPLETED; outbox #53 in the same transaction; then `MarkJobSeekerDeleted` dispatched; seeker `DELETED` |
-| T-BC04-A14 | process overdue (fixed `Clock`) | `AccountDeletionReconciler.run()` | STALLED; outbox has a new #8 with `causationId` = original and the original `requestedAt`; `lastRetryAt` set; alert metric incremented |
-| T-BC04-A15 | process COMPLETED but seeker still `DELETION_REQUESTED` (previous failure) | reconciler run | seeker marked `DELETED`; no second #53 |
+| T-BC04-A12 | own #8 consumed; then a second #8 delivery with a new `eventId` | `AccountDeletionStartHandler` | `account_deletion` row STARTED with `deadlineAt = requestedAt + 72h`; the second delivery changes neither `requestedAt` nor `deadlineAt` (T-SAGA-AccountDeletion-01) |
+| T-BC04-A13 | process with 6 acks | `AccountDeletionAckHandler` with #46(DLS) | COMPLETED; outbox #53 in the same transaction; **no** `MarkJobSeekerDeleted` sent from this handler; seeker still `DELETION_REQUESTED` (T-SAGA-AccountDeletion-10) |
+| T-BC04-A14 | `IN_PROGRESS`, 5 acks (APP, IAM missing), `now = deadlineAt + 1 min` (fixed `Clock`) | `AccountDeletionReconciler.run()` | STALLED; WARN contains `missing=[APP, IAM]` and no personal data; stalled gauge 1; outbox has a new #8 with the original `requestedAt`, a new `eventId`, `causationId` = original #8 id, original `correlationId`; `retryCount = 1`, `lastRetryAt = now` (T-SAGA-AccountDeletion-07) |
+| T-BC04-A15 | process COMPLETED but seeker still `DELETION_REQUESTED` (previous failure) | reconciler run | `MarkJobSeekerDeleted` sent; seeker `DELETED`; no second #53 (T-SAGA-AccountDeletion-11) |
 | T-BC04-A16 | seeker `PRIVATE` | `GetSupplementaryDocumentUrl` as `EMPLOYER_RECRUITER` | `_NOT_VISIBLE`; as owner → signed URL |
 | T-BC04-A17 | seeker `ACTIVE` | `ChangeProfileVisibility(PUBLIC→PRIVATE)` | outbox #7; public link cleared |
 | T-BC04-A18 | `JobSeekerAdminCommands.deactivate(id, reason="spam", adminId)` | handler | #9 `byAdmin=true`, `reason="spam"` |
@@ -570,9 +601,16 @@ Base `/api/v1`. JSON camelCase. Errors: RFC 7807 `application/problem+json` with
 | T-BC04-A22 | `ParsedResumeSource` unavailable | `ResumeParsedHandler` | handler fails; no inbox row written (redelivery retries); seeker unchanged |
 | T-BC04-A23 | decisions recorded for resume R | `SeekerProfileReader.findParseDecisions(id, R)` / `(id, otherResume)` | 3 `ParseDecisionDto` with decision and corrected value / empty list |
 | T-BC04-A24 | `JobSeekerAdminCommands.reactivate(id, adminId)` on an admin-deactivated seeker | handler | `ACTIVE`; outbox #48 `byAdmin=true` |
-| T-BC04-A25 | process STALLED, `lastRetryAt = now − 2h` | reconciler run | no new #8 (24 h spacing) |
+| T-BC04-A25 | process STALLED, `lastRetryAt = now − 2h`; then `lastRetryAt = now − 24h` | reconciler run each time | first: no new #8 (24 h spacing); second: one #8, `retryCount + 1` (T-SAGA-AccountDeletion-08) |
 | T-BC04-A26 | `GetCandidateProfile` as `EMPLOYER_RECRUITER` for a PUBLIC+ACTIVE seeker / a PRIVATE seeker / an unknown id | query | DTO with `fieldVisibility` fields only / `_PROFILE_NOT_VISIBLE` / `_PROFILE_NOT_VISIBLE` |
 | T-BC04-A27 | `DocumentStore.uploadRules(CV)` fake returns PDF/DOCX/TXT 5 MB | `GetUploadRules` | response equals the BC-03 values; no local constants |
+| T-BC04-A28 | process `STARTED` | `AccountDeletionAckHandler` with #46 for CVA, MR, JD, ACT, APP, DLS | `IN_PROGRESS`; 6 ack rows; no #53; `GetAccountDeletionStatus` lists the 6 contexts (T-SAGA-AccountDeletion-02) |
+| T-BC04-A29 | `IN_PROGRESS` with CVA acked | #46(CVA) again with a different `eventId` | `Success`; one ack row for CVA; state unchanged; no #53 (T-SAGA-AccountDeletion-05) |
+| T-BC04-A30 | no `account_deletion(S)` row yet | `AccountDeletionAckHandler` with #46(MR) for S; then the start handler runs; then the ack is retried | first: `Failure` code `JOB_SEEKER_PROFILE_DELETION_NOT_FOUND`, kind `UNAVAILABLE` (inbox → FAILED, not REJECTED); after the start: the retried ack is recorded (T-SAGA-AccountDeletion-06) |
+| T-BC04-A31 | process `COMPLETED`, S `DELETION_REQUESTED` | own #53 → `OnAccountDeletionCompletedMarkDeleted`; then the same #53 again (new delivery) | S `DELETED`, personal data cleared (INV-15); second delivery → `Success`, no change (T-SAGA-AccountDeletion-04) |
+| T-BC04-A32 | `STALLED`, `requestedAt = now − 7d − 1 min`, `escalatedAt = null` | reconciler run twice | `escalatedAt` set once; exactly one ERROR log (IDs, missing contexts, `legalDeadlineAt`); counter `jobseeker.account_deletion.escalated` +1 only once; process still `STALLED` (T-SAGA-AccountDeletion-09) |
+| T-BC04-A33 | 2 `STALLED` processes (one escalated), 1 `IN_PROGRESS` | `ListAccountDeletions(state=STALLED)` as ADMIN; as `JOB_SEEKER` | ADMIN: 2 rows with `missingContexts`, `retryCount`, `escalatedAt`, `legalDeadlineAt = requestedAt + 30d`; JOB_SEEKER: `COMMON_FORBIDDEN` (T-SAGA-AccountDeletion-12) |
+| T-BC04-A34 | seeker S with confirmed data and a current resume; S requests deletion | `SeekerProfileReader.findConfirmedProfile(S)`, `findParseDecisions(S, R)` before and after; then after `DELETED` | before: profile and decisions; after the request and after `DELETED`: empty / empty list (Saga §2.5 item 4) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL + Flyway)
 
@@ -588,6 +626,7 @@ Base `/api/v1`. JSON camelCase. Errors: RFC 7807 `application/problem+json` with
 | T-BC04-I08 | optimistic lock: two concurrent edits of the same seeker | one succeeds; the other gets a concurrency error and the handler retries |
 | T-BC04-I09 | `SeekerProfileReader` against the DB | returns confirmed data, `profileRevision` = version, `currentResumeDocumentId` from `resume WHERE is_current` |
 | T-BC04-I10 | 7th ack committed | `account_deletion.state = COMPLETED` and the #53 outbox row in one transaction; forced rollback leaves neither |
+| T-BC04-I12 | 6 acks recorded; 7th ack committed; variant with a forced rollback after the outbox insert | `account_deletion.state = COMPLETED`, `completed_at` set, exactly one #53 outbox row with `requestedAt` and `completedAt`; with rollback neither the state change nor the #53 row exists; `escalated_at` column present and nullable (T-SAGA-AccountDeletion-03) |
 | T-BC04-I11 | serialise each §8.1 record and `SeekerDataPurged` | JSON uses UUID strings for typed IDs; `SeekerDataPurged.aggregateId()` = jobSeekerId; `@IntegrationEventType(aggregateType="JobSeeker")` |
 
 ---
@@ -660,6 +699,11 @@ Tests covering the slice: T-BC04-U04–U06, T-BC04-I04, AC-BC04-07.
 | AC-BC04-49 | `ConfirmedSeekerProfile.currentResumeDocumentId` is the `DocumentId` of the current resume, or null if none. | US-82 AC1 (BC-13 story), XR-15 |
 | AC-BC04-50 | `GET /candidate-profiles/{jobSeekerId}` (employer roles) returns only the `fieldVisibility` fields of a PUBLIC + ACTIVE seeker, never gender; for any other seeker it returns 404 `_PROFILE_NOT_VISIBLE`. | US-45/US-47 (BC-11 stories), G-XQ-33 (MoL/PEF to confirm) |
 | AC-BC04-51 | All §8.1 payloads use kernel typed IDs and live in `contracts.events`; no payload contains a name, email, mobile or CV text. | NFR-39, XR-22, XR-23 |
+| AC-BC04-52 | An ack (#46) that arrives before the process exists is retried by the inbox (error kind `UNAVAILABLE`) and recorded once the process starts; it is never lost as `REJECTED`. Duplicate acks and acks after `COMPLETED` succeed without change. | US-16 AC3, NFR-37, Saga F-1 |
+| AC-BC04-53 | The seeker becomes `DELETED` through BC-04's own handler of #53, in a separate transaction from the one that completed the process; a repeated #53 is a successful no-op, and the reconciler re-sends `MarkJobSeekerDeleted` until the seeker is `DELETED`. #53 is published exactly once. | US-16 AC3, Saga F-2 |
+| AC-BC04-54 | A process that is not `COMPLETED` 7 days after the request is escalated once (`escalatedAt`, ERROR log, counter `jobseeker.account_deletion.escalated`). The legal completion deadline is 30 days after the request (MoL/PEF to confirm); it is shown to admins as `legalDeadlineAt`. The STALLED WARN names the missing contexts. | US-16 AC3, NFR-33, Q-SAGA-01 |
+| AC-BC04-55 | `GET /api/v1/admin/account-deletions` (ADMIN with MFA) lists deletions by state with acknowledged and missing contexts, `retryCount`, `lastRetryAt`, `escalatedAt` and `legalDeadlineAt`, and no personal data. | NFR-33, NFR-147, Saga §2.2 step 8 |
+| AC-BC04-56 | `SeekerProfileReader` returns nothing for a seeker in `DELETION_REQUESTED` or `DELETED`, so no other module can re-read the seeker's data after the request. | NFR-37, Saga §2.5 |
 
 ---
 
@@ -745,6 +789,8 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 | (US-45 / US-47, BC-11 stories) | AC-BC04-50 | employer-facing profile (G-XQ-33) |
 | (G-XQ-01, R16) | AC-BC04-47 | shared #46 contract |
 | (NFR-39, XR-22/23) | AC-BC04-51 | |
+| US-16 AC3 (completion, Saga Catalog §2) | AC-BC04-52, AC-BC04-53, AC-BC04-54, AC-BC04-55 | late ack, self-subscription to #53, escalation and legal deadline (Q-SAGA-01), admin list |
+| (NFR-37, Saga §2.5) | AC-BC04-56 | purge guard on BC-04 readers |
 
 ---
 
@@ -755,3 +801,4 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 3. **Publishers of #46 and R10.** The 6 other publishers (and BC-03) must construct `SeekerDataPurged` in `application.subscriber` / `application.process` or `infrastructure`, because R10 does not allow another module's `contracts.events` in `application.command`. Packages that build the event inside a command handler should move that line into the subscriber.
 4. **Employer-facing read has no Java consumer.** It is REST-only (`/candidate-profiles/{id}`). If BC-11 or BC-13 later needs it server-side, add a `CandidateProfileReader` to `contracts.api` (additive).
 5. **BC-14 admin reactivation** must call IAM `enableUserAccount` when it had disabled the account on ban (G-XQ-11). BC-04 publishes #48 either way.
+6. **(G2) Event Map / Foundations.** BC-04 now subscribes to its own #53 (Saga F-2). The Event Map #53 subscriber column should list `JSP (self)` next to NTF at the post-G2 EM sync. Foundations §6.3 item 8 still says the dead-letter replay is enabled in `local`/`docker` only; Q-SAGA-02 enables it in all profiles (ADMIN + MFA, management port, replay logged with the admin ID). The AccountDeletion runbook (§5.2) depends on it.

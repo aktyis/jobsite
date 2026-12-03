@@ -125,7 +125,7 @@
     {
       "id": "P2",
       "name": "Contracts for all modules",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "gate": "G2",
       "steps": [
         {
@@ -144,11 +144,12 @@
         {
           "id": "2.3",
           "agent": "builder + architect",
-          "status": "IN_PROGRESS",
+          "status": "DONE",
           "what": "G2 errata: contract code + kernel (CX-02, replay prod) and package texts"
         }
       ],
-      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)"
+      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)",
+      "contractsFrozen": "2026-12-03"
     },
     {
       "id": "P2b",
@@ -160,7 +161,7 @@
     {
       "id": "P3",
       "name": "Modules, wave by wave",
-      "status": "TODO"
+      "status": "IN_PROGRESS"
     },
     {
       "id": "P4",

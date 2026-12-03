@@ -11,9 +11,18 @@
 | Tactical Design § | §4 (plus §2, §3, §16.3, §16.4, §17, §19 D3/D4/D7, §20 Q7/Q10) |
 | Stories | US-10, US-11 (shared with BC-04), US-21 (shared with BC-12), US-38 |
 | SRS | FR-05, FR-61, FR-73–74, FR-79–84 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 | Author | `planner` (Phase 0b step 2; revision Phase 0b batch 4) |
+
+### Revision log (2026-12-03, G2 errata)
+
+- **CX-03:** `taxonomyVersion` is the kernel `TaxonomyVersion` (not `long`) in #10 `ResumeParsed`, `ExpandedQueryView`, `SeekerMatchingProfileView` and `JobRequirementProfileView`; the wire format stays a JSON number after the kernel fix CX-02 (§8.1, §9.3; tests T-BC09-U49, I12 unchanged in key names).
+- **CX-10:** BC-09 subscribes to #48 `JobSeekerReactivated` (decided at G0, questions.md §I, BC-09 C-2 option b): new handler `OnJobSeekerReactivated` → `RebuildSeekerProfile(jobSeekerId, REACTIVATED)`, so edits made while deactivated reach matching (§8.2, §9.1, §10; new AC-BC09-27, test T-BC09-A38). Appendix C-2 closed.
+- **CX-14:** the #5 quote now matches the publisher: `ParsedInformationCorrected(JobSeekerId, UUID resumeId, List<UUID> correctedFields)` (§8.2).
+- **CX-04:** language `levelCode`s are BC-02 `LANGUAGE_LEVEL` codes (`BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`, rank = item `order`); job languages arrive already validated by BC-07; seeker languages stay empty (G-XQ-28) (§5, §9.3).
+- **Purge guard (Saga Catalog §2.5, slice SAGA-AD-5):** the purge transaction writes `purged_seeker(job_seeker_id)`; every seeker-keyed handler (#3, #4, #5, #48) and the SEEKER re-normalization task check it first and return `Success` without effect for a tombstoned seeker (new INV-BC09-27, §11, AC-BC09-28, tests T-BC09-A39, A40, I14; T-SAGA-AccountDeletion-13, -20).
+- **CX-07:** payload enum `Language` (#10 `detectedLanguage`) is a closed set; a new constant needs `ResumeParsedV2` (Foundations §6.5 item 7).
 
 ### Revision log (2026-11-30, G0 decisions)
 
@@ -258,7 +267,7 @@ Note: preference values in the profile reflect the last BC-04 `profileRevision` 
 | `SkillMention` | `record SkillMention(String rawText, Language language, int position)` | `rawText` non-blank ≤ 200; `position` ≥ 0 (character offset in source) |
 | `NormalizationResult` | `record NormalizationResult(SkillCode code, ConfidenceScore confidence, MatchKind kind)`; `enum MatchKind { EXACT_LABEL, SYNONYM, CROSS_LANGUAGE, FUZZY }` | produced only by `SkillNormalizer` |
 | `WeightedSkill` | `record WeightedSkill(SkillCode skillCode, SkillImportance importance, SkillType skillType)`; `enum SkillImportance { PRIMARY, SECONDARY, REQUIRED, PREFERRED }` with `boolean isSeekerSide()`; `enum SkillType { HARD, SOFT }` | all non-null; equality by all components; profiles hold at most one `WeightedSkill` per `SkillCode` |
-| `LanguageProficiency` | `record LanguageProficiency(Language language, String levelCode)` | `levelCode` non-blank (reference data) |
+| `LanguageProficiency` | `record LanguageProficiency(Language language, String levelCode)` | `levelCode` non-blank; a BC-02 `LANGUAGE_LEVEL` code (`BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`; rank = reference item `order`, CX-04). Job values come validated from BC-07; BC-09 does not re-validate them |
 | `ExperienceSummary` | `record ExperienceSummary(int totalYears, Map<OccupationCode, Integer> yearsByOccupation)` | exists only if ≥ 1 valid period (else the profile component is null = unknown); `totalYears ≥ 0`; each value ≥ 0 and ≤ `totalYears`; map copied unmodifiable; years = floor(months / 12) |
 | `ExcludedProfileItem` | `record ExcludedProfileItem(ProfileItemType type, String value, ExclusionReason reason)`; `enum ProfileItemType { SKILL, OCCUPATION, TRAINING, EDUCATION_LEVEL, EXPERIENCE_PERIOD }`; `enum ExclusionReason { UNKNOWN_CODE, NOT_NORMALIZABLE, INVALID_PERIOD }` | `value` = code or (for free text) the text; stored in this module only, never in events or contract views |
 | `ConfidencePolicy` | see §7 | |
@@ -295,6 +304,7 @@ Note: preference values in the profile reflect the last BC-04 `profileRevision` 
 | INV-BC09-22 | `SkillNormalizer` returns only codes that are **active** in the current taxonomy version, and is deterministic: same mention + same taxonomy version → same result (ties broken by `SkillCode` ascending). | `SkillNormalizer`, `TextSimilarity` | FR-82, TD §4.3 |
 | INV-BC09-23 | `SeekerAnalysis` is created/rebuilt and #12 is published **only** when BC-04 reports `eligibleForMatching = true` (Level 2 done and `ACTIVE`). For an ineligible seeker the command succeeds with no build and no event; an existing profile is kept unchanged. | `RebuildSeekerProfileHandler` | G-XQ-27, BC09-Q04 |
 | INV-BC09-24 | Description analysis may fill a structured job field only if (a) the field is **empty** in the posting, (b) the field is `occupation` or `experienceRange`, and (c) the description states the value explicitly; every such fill is recorded in `inferredFields`. A structured value is never overwritten. | `ProfileBuilder.buildJobProfile`, `JobPostingAnalyzer` | G-XQ-39, US-38 AC1, TD §2 rule 10 |
+| INV-BC09-27 | **Purge guard.** The #8 purge transaction inserts `purged_seeker(job_seeker_id, purged_at)` (ID only). Afterwards every seeker-keyed handler (#3, #4, #5, #48) and every `SEEKER` re-normalization task for that seeker returns `Success` without creating `ParsedResume`, `SeekerAnalysis` or any event (DEBUG log with IDs). A repeated #8 still deletes nothing and re-acks (INV-18). | `PurgedSeekerGuard` in each subscriber, `ProcessReNormalizationTaskHandler` | NFR-37, US-16 AC3, Saga Catalog §2.5 |
 | INV-BC09-25 | `ParsedResumeReader` is read-only and returns nothing (empty list) for an unknown or purged `parsedResumeId` and for a `FAILED` parse. | `GetExtractedFieldsHandler` | G-XQ-05, NFR-37 |
 | INV-BC09-26 | BC-04 keeps parse decisions only for the seeker's **current** CV. An empty `findParseDecisions` result for a `resumeId` is treated as **stale** (the CV was replaced): `RecordParseDecisions` succeeds with 0, changes nothing and logs at INFO with IDs only; it is never an error and never retried. No re-parse is triggered (the new CV has its own #3). | `RecordParseDecisionsHandler` | XR-15, orchestrator note (BC-04 revision) |
 
@@ -329,7 +339,7 @@ Envelope: Tactical §2.1 / Foundations §6.1. All records are in `org.jobsite.cv
 
 | Event (#) | `aggregateType` | Trigger | Payload record (Java types) | `aggregateId()` / partition key |
 |---|---|---|---|---|
-| `ResumeParsed` (#10) | `ParsedResume` | `ParseResume` → `PARSED` | `ResumeParsed(JobSeekerId jobSeekerId, UUID resumeId, UUID parsedResumeId, Language detectedLanguage, long taxonomyVersion, int fieldCount, int needsReviewCount)` — **IDs and counts only** (G-XQ-05, XR-05) | `jobSeekerId` (ordering per seeker with #11 and #46) |
+| `ResumeParsed` (#10) | `ParsedResume` | `ParseResume` → `PARSED` | `ResumeParsed(JobSeekerId jobSeekerId, UUID resumeId, UUID parsedResumeId, Language detectedLanguage, TaxonomyVersion taxonomyVersion, int fieldCount, int needsReviewCount)` — **IDs and counts only** (G-XQ-05, XR-05); `taxonomyVersion` is the kernel `TaxonomyVersion`, a JSON number on the wire (CX-02, CX-03); `Language` is a closed payload enum (CX-07) | `jobSeekerId` (ordering per seeker with #11 and #46) |
 | `ResumeParsingFailed` (#11) | `ParsedResume` | `ParseResume` → `FAILED` | `ResumeParsingFailed(JobSeekerId jobSeekerId, UUID resumeId, UUID parsedResumeId, String reason /* ParseFailureReason name */)` | `jobSeekerId` |
 | `SeekerMatchingProfileUpdated` (#12) | `SeekerAnalysis` | `RebuildSeekerProfile` (after #4, #5, #36) **when the seeker is eligible and the inputs changed** (INV-BC09-13, INV-BC09-23) | `SeekerMatchingProfileUpdated(JobSeekerId jobSeekerId, int profileVersion)` | `jobSeekerId` |
 | `JobRequirementProfileUpdated` (#13) | `JobAnalysis` | `AnalyzeJobPosting` (after #22, #23, #36) | `JobRequirementProfileUpdated(JobPostingId jobPostingId, int profileVersion)` | `jobPostingId` |
@@ -344,18 +354,19 @@ Notes:
 
 | Event (#) | Publisher | Reaction / command | Idempotency key |
 |---|---|---|---|
-| `ResumeUploaded` (#3) | BC-04 | `ParseResume(resumeId, jobSeekerId, documentId, fileType)` | inbox `eventId` + unique `parsed_resume.resume_id` (existing `PARSED`/`FAILED` → no-op) |
+| `ResumeUploaded` (#3) | BC-04 | `ParseResume(resumeId, jobSeekerId, documentId, fileType)`; tombstoned seeker → `Success` no-op (INV-27) | inbox `eventId` + unique `parsed_resume.resume_id` (existing `PARSED`/`FAILED` → no-op) |
 | `ProfileUpdated` (#4) | BC-04 | `RebuildSeekerProfile(jobSeekerId, RebuildReason.PROFILE_UPDATED)` (all `changedSections`; filtering not needed because the rebuild is skipped when `profileRevision` is unchanged). The first #4 after Level 2 (`["ONBOARDING_LEVEL"]`) triggers the first build (G-XQ-27) | inbox `eventId` + (`profileRevision`, taxonomy version) |
 | `ParsedInformationCorrected` (#5) | BC-04 | two handlers (K-61): (a) `RecordParseDecisions(jobSeekerId, resumeId)` — reads all decisions with values via BC-04 `findParseDecisions(jobSeekerId, resumeId)` (XR-15); the event's `correctedFields` IDs are only a trigger; an **empty** result = stale (the CV was replaced) → success no-op (INV-BC09-26); (b) `RebuildSeekerProfile(jobSeekerId, PARSE_CONFIRMED)` | (a) inbox `eventId` + same decision is a no-op; (b) as #4 |
-| `AccountDeletionRequested` (#8) | BC-04 | `OnAccountDeletionRequested` sends `PurgeSeekerData(jobSeekerId)` and, on success, publishes #46 (`PurgeContext.CVA`) in the same transaction | inbox `eventId`; purge is naturally idempotent; ack re-published for each new #8 event (STALLED retry, G-XQ-18) |
+| `AccountDeletionRequested` (#8) | BC-04 | `OnAccountDeletionRequested` sends `PurgeSeekerData(jobSeekerId)` (deletes and writes the `purged_seeker` tombstone) and, on success, publishes #46 (`PurgeContext.CVA`) in the same transaction. Unknown or already purged seeker → `Success` + ack (Saga R-SAGA-2) |
+| `JobSeekerReactivated` (#48) | BC-04 | `RebuildSeekerProfile(jobSeekerId, RebuildReason.REACTIVATED)`: rebuilds from the current BC-04 profile, so edits made while deactivated are included; skipped when inputs are unchanged (INV-13); #12 only if eligible and changed (INV-23). Tombstoned seeker → no-op (CX-10, G0 §I) | inbox `eventId` + (`profileRevision`, taxonomy version) | inbox `eventId`; purge is naturally idempotent; ack re-published for each new #8 event (STALLED retry, G-XQ-18) |
 | `JobPublished` (#22) | BC-07 | `AnalyzeJobPosting(jobPostingId, AnalysisReason.PUBLISHED)` — upsert (reused for publish/resume/renew/reinstate/import, Q-GAP-04) | inbox `eventId` + `sourceFingerprint` + taxonomy version |
 | `JobUpdated` (#23) | BC-07 | `AnalyzeJobPosting(…, UPDATED)` only if `changedFields` ∩ {`title`, `summary`, `occupation`, `requiredSkills`, `educationLevel`, `experienceRange`, `workFormat`, `location`, `genderRequirement`, `languageRequirements`, `salaryRange`} ≠ ∅ (`location` added, XR-43; `workFormat` kept because it contains the location in BC-07); otherwise success no-op | inbox `eventId` + fingerprint |
 | `TaxonomyUpdated` (#36) | BC-02 | Subscriber drops `REFERENCE_ITEM` changes, maps the rest to `TaxonomyChangeSet`; `ScheduleReNormalization(changeSet)` → one `renormalization_task` per affected aggregate (policy §7); worker runs `RebuildSeekerProfile(…, TAXONOMY)` / `AnalyzeJobPosting(…, TAXONOMY)` one aggregate per transaction. A change set with only `REFERENCE_ITEM` changes → success no-op | inbox `eventId` + unique task `(target_type, target_id, taxonomy_version)`; releases arrive in order (BC-02 `aggregateId() = "taxonomy"`, XR-24) |
 | `SystemSettingChanged` (#39) | BC-14 | if `settingKey == "cv-job-analysis.low-confidence-threshold"`: `UpdateConfidenceThreshold(newValue, occurredAt)`; other keys ignored (G-XQ-15) | inbox `eventId`; last-writer by `occurredAt` |
 
-Payload records consumed are the publishers' records (publisher package is the source of truth, BUILD_ORCHESTRATOR §7.3), with kernel typed IDs after XR-23: BC-04 §8.1 (`ResumeUploaded(JobSeekerId jobSeekerId, UUID resumeId, DocumentId documentId, String fileType)`, `ProfileUpdated(JobSeekerId jobSeekerId, List<String> changedSections)`, `ParsedInformationCorrected(JobSeekerId jobSeekerId, UUID resumeId, List<String> correctedFields)`, `AccountDeletionRequested(JobSeekerId jobSeekerId, Instant requestedAt)`), BC-07 §8.1 (`JobPublished(JobPostingId jobPostingId, EmployerId employerId /*nullable*/, …)`, `JobUpdated(JobPostingId jobPostingId, List<String> changedFields)`), BC-02 (`TaxonomyUpdated(TaxonomyVersion taxonomyVersion, List<TaxonomyChange> changes)`, `TaxonomyChange(TaxonomyItemType itemType, String code, ChangeType changeType)`, enums `{SKILL, OCCUPATION, TRAINING_PROGRAM, REFERENCE_ITEM}` / `{ADDED, RENAMED, RETIRED, SYNONYM_CHANGED}`, XR-24), BC-14 (`SystemSettingChanged(String settingKey, String newValue, AdminId changedBy)`). If a publisher still ships raw `UUID`s the subscriber wraps them (wire format identical).
+Payload records consumed are the publishers' records (publisher package is the source of truth, BUILD_ORCHESTRATOR §7.3), with kernel typed IDs after XR-23: BC-04 §8.1 (`ResumeUploaded(JobSeekerId jobSeekerId, UUID resumeId, DocumentId documentId, String fileType)`, `ProfileUpdated(JobSeekerId jobSeekerId, List<String> changedSections)`, `ParsedInformationCorrected(JobSeekerId jobSeekerId, UUID resumeId, List<UUID> correctedFields)` (CX-14: the publisher's type; BC-09 uses the list only as a trigger), `AccountDeletionRequested(JobSeekerId jobSeekerId, Instant requestedAt)`), BC-07 §8.1 (`JobPublished(JobPostingId jobPostingId, EmployerId employerId /*nullable*/, …)`, `JobUpdated(JobPostingId jobPostingId, List<String> changedFields)`), BC-02 (`TaxonomyUpdated(TaxonomyVersion taxonomyVersion, List<TaxonomyChange> changes)`, `TaxonomyChange(TaxonomyItemType itemType, String code, ChangeType changeType)`, enums `{SKILL, OCCUPATION, TRAINING_PROGRAM, REFERENCE_ITEM}` / `{ADDED, RENAMED, RETIRED, SYNONYM_CHANGED}`, XR-24), BC-14 (`SystemSettingChanged(String settingKey, String newValue, AdminId changedBy)`). If a publisher still ships raw `UUID`s the subscriber wraps them (wire format identical).
 
-BC-09 consumes none of the new events #48–#53 (EM re-sync 2026-11-30). See Appendix C, C-2, for #48.
+BC-09 consumes #48 `JobSeekerReactivated` (CX-10; decided at G0, questions.md §I) and none of #49–#53. Seeker-keyed handlers (#3, #4, #5, #48) apply the purge guard (INV-27).
 
 ---
 
@@ -372,6 +383,7 @@ All handlers implement `IntegrationEventHandler<E>` in `org.jobsite.cvjobanalysi
 | #5 `ParsedInformationCorrected` | `OnParsedInformationCorrectedRecordFeedback` | `RecordParseDecisions` |
 | #5 `ParsedInformationCorrected` | `OnParsedInformationCorrectedRebuild` | `RebuildSeekerProfile` |
 | #8 `AccountDeletionRequested` | `OnAccountDeletionRequested` | `PurgeSeekerData`, then `events.publish(new SeekerDataPurged(jobSeekerId, PurgeContext.CVA, clock.instant()))` on success (same transaction) |
+| #48 `JobSeekerReactivated` | `OnJobSeekerReactivated` (CX-10) | `RebuildSeekerProfile(REACTIVATED)` |
 | #22 `JobPublished` | `OnJobPublished` | `AnalyzeJobPosting` |
 | #23 `JobUpdated` | `OnJobUpdated` | `AnalyzeJobPosting` (filtered) |
 | #36 `TaxonomyUpdated` | `OnTaxonomyUpdated` | `ScheduleReNormalization` |
@@ -411,7 +423,7 @@ public interface QueryUnderstanding {
     ExpandedQueryView expand(String queryText, Language language);
 }
 public record ExpandedQueryView(String originalText, Language language, List<QueryTermView> terms,
-                                List<String> skillCodes, List<String> occupationCodes, long taxonomyVersion,
+                                List<String> skillCodes, List<String> occupationCodes, TaxonomyVersion taxonomyVersion /* CX-03 */,
                                 boolean degraded /* true if a dependency was skipped */) {}
 public record QueryTermView(String text, Language language, String origin /* EXACT | SYNONYM | TRANSLATION */,
                             double weight /* EXACT 1.0, SYNONYM 0.7, TRANSLATION 0.7 (G-XQ-31) */) {}
@@ -423,9 +435,9 @@ public interface MatchingProfileReader {
     Optional<JobRequirementProfileView> findJobRequirementProfile(JobPostingId jobPostingId);
 }
 public record WeightedSkillView(String skillCode, String importance /* PRIMARY|SECONDARY|REQUIRED|PREFERRED */, String skillType /* HARD|SOFT */) {}
-public record LanguageProficiencyView(Language language, String levelCode) {}
+public record LanguageProficiencyView(Language language, String levelCode /* BC-02 LANGUAGE_LEVEL code, CX-04 */) {}
 public record SeekerMatchingProfileView(
-    JobSeekerId jobSeekerId, int profileVersion, long taxonomyVersion,
+    JobSeekerId jobSeekerId, int profileVersion, TaxonomyVersion taxonomyVersion /* CX-03 */,
     List<WeightedSkillView> skills, EducationLevel educationLevel /* nullable = unknown */,
     List<String> trainingProgramCodes,
     Integer totalExperienceYears /* nullable = unknown, never 0 for "no data" (G-XQ-29) */,
@@ -434,7 +446,7 @@ public record SeekerMatchingProfileView(
     List<WorkArrangement> workArrangements,
     List<LanguageProficiencyView> languages /* always empty in Phase 1 (G-XQ-28) */) {}   // no gender, no name/contact (INV-BC09-12)
 public record JobRequirementProfileView(
-    JobPostingId jobPostingId, EmployerId employerId /* nullable: partner job */, int profileVersion, long taxonomyVersion,
+    JobPostingId jobPostingId, EmployerId employerId /* nullable: partner job */, int profileVersion, TaxonomyVersion taxonomyVersion /* CX-03 */,
     String occupationCode /* nullable */, List<WeightedSkillView> requiredSkills,
     EducationLevel educationLevel /* nullable */,
     List<String> trainingProgramCodes /* always empty in Phase 1 (G-XQ-28) */,
@@ -468,11 +480,11 @@ All commands below are **system** commands (actor `Actor.system()`, kernel type 
 |---|---|---|---|---|
 | `ParseResume` | `ParseResume(ResumeId resumeId, JobSeekerId jobSeekerId, DocumentId documentId, String fileType)` | `Result<ParsedResumeId>` | `CV_JOB_ANALYSIS_UPSTREAM_UNAVAILABLE` (UNAVAILABLE, retried) | #10 (counts only) or #11 (nothing if already parsed) |
 | `RecordParseDecisions` | `RecordParseDecisions(JobSeekerId jobSeekerId, ResumeId resumeId)` | `Result<Integer>` (decisions recorded; **0 when BC-04 returns no decisions = stale**, INV-26) | `CV_JOB_ANALYSIS_PARSED_RESUME_NOT_FOUND` (NOT_FOUND, only when decisions exist but no `ParsedResume`), `CV_JOB_ANALYSIS_INVALID_TRANSITION` (INVALID_STATE), `CV_JOB_ANALYSIS_UPSTREAM_UNAVAILABLE` | internal `ParserFeedbackRecorded` × n |
-| `RebuildSeekerProfile` | `RebuildSeekerProfile(JobSeekerId jobSeekerId, RebuildReason reason)`; `enum RebuildReason { PROFILE_UPDATED, PARSE_CONFIRMED, TAXONOMY }` | `Result<Optional<Integer>>` (new profileVersion; empty if skipped or not eligible) | `CV_JOB_ANALYSIS_SEEKER_NOT_FOUND` (NOT_FOUND), `CV_JOB_ANALYSIS_UPSTREAM_UNAVAILABLE` | #12 only if eligible and changed (INV-23, INV-13) |
+| `RebuildSeekerProfile` | `RebuildSeekerProfile(JobSeekerId jobSeekerId, RebuildReason reason)`; `enum RebuildReason { PROFILE_UPDATED, PARSE_CONFIRMED, TAXONOMY, REACTIVATED }` (`REACTIVATED`: CX-10) | `Result<Optional<Integer>>` (new profileVersion; empty if skipped or not eligible) | `CV_JOB_ANALYSIS_SEEKER_NOT_FOUND` (NOT_FOUND), `CV_JOB_ANALYSIS_UPSTREAM_UNAVAILABLE` | #12 only if eligible and changed (INV-23, INV-13) |
 | `AnalyzeJobPosting` | `AnalyzeJobPosting(JobPostingId jobPostingId, AnalysisReason reason)`; `enum AnalysisReason { PUBLISHED, UPDATED, TAXONOMY }` | `Result<Optional<Integer>>` | `CV_JOB_ANALYSIS_JOB_POSTING_NOT_FOUND` (NOT_FOUND), `CV_JOB_ANALYSIS_UPSTREAM_UNAVAILABLE` | #13 (unless skipped) |
 | `ScheduleReNormalization` | `ScheduleReNormalization(TaxonomyChangeSet changes)` | `Result<Integer>` (tasks created) | – | – |
 | `ProcessReNormalizationTask` | `ProcessReNormalizationTask(UUID taskId)` | `Result<Void>` | as `RebuildSeekerProfile` / `AnalyzeJobPosting` | #12 / #13 |
-| `PurgeSeekerData` | `PurgeSeekerData(JobSeekerId jobSeekerId)` | `Result<Integer>` (rows deleted) | – | none itself; the calling subscriber publishes #46 (`PurgeContext.CVA`) on success (R10) |
+| `PurgeSeekerData` | `PurgeSeekerData(JobSeekerId jobSeekerId)` | `Result<Integer>` (rows deleted; also inserts `purged_seeker` on conflict do nothing) | – (never a business `Failure`, Saga R-SAGA-2) | none itself; the calling subscriber publishes #46 (`PurgeContext.CVA`) on success (R10) |
 | `UpdateConfidenceThreshold` | `UpdateConfidenceThreshold(String rawValue, Instant changedAt)` | `Result<Void>` | `CV_JOB_ANALYSIS_INVALID_THRESHOLD` (VALIDATION → inbox `REJECTED`, old value kept, WARN log) | – |
 | Query `ExpandQuery` | `ExpandQuery(String text, Language language)` | `Result<ExpandedQuery>` | `CV_JOB_ANALYSIS_QUERY_INVALID` (VALIDATION) | – (read-only) |
 | Query `GetSeekerMatchingProfile` | `GetSeekerMatchingProfile(JobSeekerId id)` | `Result<SeekerMatchingProfileView>` | `CV_JOB_ANALYSIS_PROFILE_NOT_FOUND` (NOT_FOUND) | – |
@@ -503,6 +515,7 @@ Schema `cv_job_analysis`. No foreign keys to other schemas; `job_seeker_id`, `do
 | `job_analysis_code` | `job_posting_id uuid not null` (FK → `job_analysis` cascade), `item_type varchar(16) not null`, `code varchar(64) not null` | `(job_posting_id, item_type, code)` | `ix_job_analysis_code (item_type, code)` |
 | `renormalization_task` | `id uuid`, `target_type varchar(8) not null` (`SEEKER`/`JOB`), `target_id uuid not null`, `taxonomy_version bigint not null`, `status varchar(12) not null` (`PENDING`/`DONE`/`FAILED`), `attempts int not null default 0`, `last_error text null`, `created_at timestamptz not null`, `processed_at timestamptz null` | `id` | `uq_renorm_task (target_type, target_id, taxonomy_version)`; `ix_renorm_pending (status, created_at) where status = 'PENDING'` |
 | `analysis_setting` | `setting_key varchar(100)`, `setting_value varchar(200) not null`, `changed_at timestamptz not null` | `setting_key` | – |
+| `purged_seeker` (SAGA-AD-5) | `job_seeker_id uuid`, `purged_at timestamptz not null` | `job_seeker_id` | – (ID only; kept as the purge guard, INV-27) |
 | `outbox`, `inbox` | kernel tables, created by `db/kernel/V0_1__outbox_inbox.sql` (Foundations §6.2, §6.3) | | |
 
 `profile` jsonb holds the VO in a stable, versioned JSON shape (`{"schema":1, ...}`) written by a hand-written mapper. **Implementation note:** an adapter MAY later store an internal similarity representation (embedding) of a profile in an extra column (e.g. `profile_embedding`); it is an implementation field only, never exposed in contracts or events and never named in the domain model. Not part of V1.
@@ -515,7 +528,7 @@ Because #10 no longer carries field values, PUBLISHED `outbox` rows of this modu
 - `JobAnalysisRepository`: `Optional<JobAnalysis> findById(JobPostingId)`, `void save(JobAnalysis)`, `List<JobPostingId> findUsingAnyCode(Set<TaxonomyCodeRef> codes)`.
 - `ReNormalizationTaskStore` (application port): `int enqueue(List<ReNormalizationTask>)` (insert … on conflict do nothing), `List<ReNormalizationTask> fetchPending(int limit)` (`for update skip locked`), `void markDone(UUID, Instant)`, `void markFailed(UUID, String, Instant)`, `int deleteForSeeker(JobSeekerId)`.
 
-**Flyway** `src/modules/cv-job-analysis/infrastructure/src/main/resources/db/migration/cv_job_analysis/V1__cv_job_analysis_init.sql`: `parsed_resume` → `extracted_field` → `seeker_analysis` → `seeker_analysis_code` → `job_analysis` → `job_analysis_code` → `renormalization_task` → `analysis_setting` (seed row `cv-job-analysis.low-confidence-threshold` = `70`) → indexes/checks. Outbox/inbox come from the kernel migration. Unqualified table names only (R22, R23).
+**Flyway** `src/modules/cv-job-analysis/infrastructure/src/main/resources/db/migration/cv_job_analysis/V1__cv_job_analysis_init.sql`: `parsed_resume` → `extracted_field` → `seeker_analysis` → `seeker_analysis_code` → `job_analysis` → `job_analysis_code` → `renormalization_task` → `analysis_setting` (seed row `cv-job-analysis.low-confidence-threshold` = `70`) → indexes/checks. `V2__purged_seeker.sql` adds `purged_seeker` (SAGA-AD-5). Outbox/inbox come from the kernel migration. Unqualified table names only (R22, R23).
 
 ---
 
@@ -629,6 +642,9 @@ IDs per Foundations §3.9; each test carries `@Tag("BC-09")` and its IDs in `@Di
 | T-BC09-A34 | `findParseDecisions` fake returns an entry with decision "MAYBE" plus a valid CORRECTED entry | valid entry recorded; unknown entry skipped; result 1 |
 | T-BC09-A35 | `OnJobPublished` for partner posting with occupation and experience empty, summary "Accountant, 3-5 years experience" | profile occupation = Accountant code, experienceRange 3–5, `inferredFields = {OCCUPATION, EXPERIENCE_RANGE}`; view `inferredFields` lists both (G-XQ-39) |
 | T-BC09-A36 | PARSED resume R1 exists; BC-04 fake `findParseDecisions(seeker, R1)` returns an empty list (R1 replaced by a newer CV) | `RecordParseDecisions` → success 0; R1 fields unchanged; inbox row `PROCESSED` (not REJECTED, not retried); no `ParseResume` sent (INV-26) |
+| T-BC09-A38 | eligible seeker S with profile v3 built from revision 7; BC-04 fake now returns revision 9 (edits while deactivated); then the same #48 redelivered | `OnJobSeekerReactivated` (#48) | `RebuildSeekerProfile(REACTIVATED)`: profile v4, one #12; redelivery → no new version, no #12 (CX-10) |
+| T-BC09-A39 | tombstone for S (purged) | late #3 and #4 for S; a `SEEKER` re-normalization task for S | `Success` each; no `ParsedResume` or `SeekerAnalysis` row for S; no #10/#11/#12; task DONE (INV-27; T-SAGA-AccountDeletion-20) |
+| T-BC09-A40 | S already purged (tombstone) or never known | #8 for S with a new `eventId` | `Success`; exactly one #46(CVA); no other change (R-SAGA-2; T-SAGA-AccountDeletion-13) |
 | T-BC09-A37 | ArchUnit-style check on module classes | no class in `org.jobsite.cvjobanalysis.application.command` depends on `org.jobsite.jobseekerprofile.contracts..`; `SeekerDataPurged` is referenced only from `application.subscriber` (R10, orchestrator note) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL, `it` profile) — `T-BC09-I##`
@@ -648,6 +664,7 @@ IDs per Foundations §3.9; each test carries `@Tag("BC-09")` and its IDs in `@Di
 | T-BC09-I11 | end to end (in-process relay): publish `ResumeUploaded` envelope into BC-09 inbox | within 1 s (K-55) a `ResumeParsed` outbox row is `PUBLISHED` |
 | T-BC09-I12 | after I11: inspect the `ResumeParsed` outbox `payload` jsonb | keys exactly `jobSeekerId, resumeId, parsedResumeId, detectedLanguage, taxonomyVersion, fieldCount, needsReviewCount`; no CV text substring of the fixture CV appears (G-XQ-05) |
 | T-BC09-I13 | `ParsedResumeReaderFacade` against the DB after I11 | returns the persisted fields in ordinal order |
+| T-BC09-I14 | purge via the #8 inbox row, then a `ResumeUploaded` for the same seeker | `purged_seeker` row committed with the purge and the #46 outbox row; the later #3 inbox row is `PROCESSED` with no `parsed_resume` row; `ResumeParsed` outbox `taxonomyVersion` is a JSON number (CX-03) |
 
 ---
 
@@ -703,6 +720,8 @@ Tests: T-BC09-U04–U17, U49, A01–A08, A29, I04–I06, I11–I13. ACs: AC-BC09
 | AC-BC09-24 | Seeker `languages` and job `trainingPrograms` are always empty in Phase 1 profiles and views. | G-XQ-28 |
 | AC-BC09-25 | For a posting with an empty occupation or experience range, the description fills the field only when it states the value explicitly; the filled fields are listed in `inferredFields`; a non-empty structured field is never changed. | US-38 AC1, G-XQ-39 |
 | AC-BC09-26 | Fuzzy skill normalization uses only BC-02 candidates scored locally by `TextSimilarity`: similarity ≥ 50 gives a `FUZZY` result with confidence ≤ 79; below 50 gives no code. | FR-82, XR-48, BC09-Q05 |
+| AC-BC09-27 | On `JobSeekerReactivated` (#48) the Seeker Matching Profile is rebuilt from the current BC-04 profile; #12 is published only if the seeker is eligible and the profile changed. | US-16 AC2, CX-10, G0 §I |
+| AC-BC09-28 | After a seeker's purge, no late event or re-normalization task re-creates parsed CV data, a Seeker Matching Profile or a #10/#11/#12 for that seeker; a repeated #8 is still acknowledged. | US-16 AC3, NFR-37, Saga Catalog §2.5 |
 
 ---
 
@@ -750,7 +769,8 @@ All questions are resolved by the G0 decisions of 2026-11-30 (`build/questions.m
 | US-38 AC1 | AC-BC09-16, AC-BC09-25 | |
 | US-38 AC2 | AC-BC09-17, AC-BC09-03 | "used in matching": BC-11 consumes #13 |
 | US-38 AC3 | AC-BC09-18 | |
-| US-16 AC3 (supporting) | AC-BC09-20, AC-BC09-22 | owner of the story: BC-04 |
+| US-16 AC3 (supporting) | AC-BC09-20, AC-BC09-22, AC-BC09-28 | owner of the story: BC-04; purge guard (Saga §2.5) |
+| US-16 AC2 (supporting) | AC-BC09-27 | profile rebuilt on reactivation (CX-10) |
 | US-27 AC2 (supporting) | AC-BC09-11 | owner: BC-11 |
 
 ---
@@ -762,7 +782,8 @@ New cross-module points found during this revision. BC-09 does not fix other pac
 | # | Note | Affects |
 |---|---|---|
 | C-1 | **BC-04 #10 handler** must call `ParsedResumeReader.findExtractedFields(parsedResumeId)` (host stub until wave 4, XR-46) and map `ExtractedFieldView(UUID fieldId, String section, String rawValue, String normalizedValue, int confidence, boolean needsReview)` to its suggestions. `ParseDecisionDto.fieldId` must echo `ExtractedFieldView.fieldId` (UUID). The reader is keyed by `parsedResumeId` only; BC-04 must call it only with the `parsedResumeId` received in #10 for that seeker. BC-09 relies on BC-04 returning an **empty list** (not an error) from `findParseDecisions` for a replaced CV (INV-26). | BC-04 |
-| C-2 | **Profile edits while a seeker is DEACTIVATED** are not built (BC-04 reports `eligibleForMatching = false`, INV-23). After `JobSeekerReactivated` (#48) BC-11 recalculates with the last built profile, which may be stale until the seeker's next #4. Options: (a) accept; (b) CVA also subscribes to #48 → `RebuildSeekerProfile(REACTIVATED)` (needs an EM change); (c) BC-04 publishes #4 on reactivation. BC-09 assumes (a) until decided. | orchestrator, BC-04, EM |
+| C-2 | **Profile edits while a seeker is DEACTIVATED** are not built (BC-04 reports `eligibleForMatching = false`, INV-23). After `JobSeekerReactivated` (#48) BC-11 recalculates with the last built profile, which may be stale until the seeker's next #4. Options: (a) accept; (b) CVA also subscribes to #48 → `RebuildSeekerProfile(REACTIVATED)` (needs an EM change); (c) BC-04 publishes #4 on reactivation. BC-09 assumes (a) until decided. **Closed (G0 §I, applied by CX-10 at G2):** option (b), `OnJobSeekerReactivated` → `RebuildSeekerProfile(REACTIVATED)`. | orchestrator, BC-04, EM |
+| C-6 | (G2) EM §3: the #48 subscriber list should include CVA (CX-10); Foundations §2.3 BC-09 row updated in the same errata. | Event Map |
 | C-3 | **BC-07 `changedFields`**: BC-09 filters on both `location` (XR-43) and `workFormat` (current BC-07 vocabulary, which embeds the location). If BC-07 renames or removes `workFormat`, BC-09's filter list must follow. | BC-07 |
 | C-4 | **BC-02 adapter mapping** assumes `findSkillsByTerm` matches label **or** synonym and `referenceList(EDUCATION_LEVEL, …)` items carry the rank in `order`. If BC-02 differs, only the BC-09 adapter changes. | BC-02 (confirm) |
 | C-5 | `JobRequirementProfileView` gained `inferredFields` (additive, G-XQ-39) so BC-11 can display "inferred" data if it wants; BC-11 may ignore it. | BC-11 |

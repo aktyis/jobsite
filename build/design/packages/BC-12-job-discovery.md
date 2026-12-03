@@ -10,8 +10,17 @@
 | Wave | 6 (with BC-13) |
 | Tactical Design § | §9 (plus §2, §3, §4.3 `QueryUnderstanding`, §5.4, §16.1, §16.3) |
 | Stories | US-01, US-02, US-04, US-19, US-20, US-21, US-22, US-23, US-24, US-32 (listing badge) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+
+- **Purge guard (Saga Catalog §2.5, slice SAGA-AD-7):** `PurgeSeekerData` writes `purged_seeker(job_seeker_id)`; seeker-keyed handlers (#7, #9, #48) return `Success` without effect for a tombstoned seeker; seeker commands (`ToggleSavedJob`, `SaveSearch`, `UpdateSavedSearch`) return `JOB_DISCOVERY_NOT_FOUND`; `MatchSavedSearches` skips saved searches of tombstoned owners (percolator docs are removed only after commit). The purge never returns a business `Failure` and re-acks every new #8 (new INV-BC12-15, §8.2, §10, §11, AC-BC12-40, tests T-BC12-A31…A33, I12; T-SAGA-AccountDeletion-15, -22).
+- **CX-08:** `SearchCriteriaPayload` (#29) is flattened and stated explicitly: no kernel `Location` / `SalaryRange` / `ExperienceRange` in the payload (§8.1, AC-BC12-41, test T-BC12-A34).
+- **CX-12:** `FeaturedJobsPort.featuredJobPostingIds()` returns `List<JobPostingId>` (kernel type; R1 allows it in the domain) (§9.2, test T-BC12-A35).
+- **CX-06 / CX-03 (consumer side):** BC-07 `JobPostingView` now carries `JobPostingId` / `EmployerId` / `PartnerId`, and BC-09 `ExpandedQueryView.taxonomyVersion` is a `TaxonomyVersion`; the adapters map 1:1 (§9.2).
+- **CX-07:** no payload enum in BC-12 events (`delivery` stays a `String`).
+
 
 **Revision log (2026-11-30)**
 
@@ -218,6 +227,7 @@ No status state machines in this module (listing status mirrors BC-07). `SeekerA
 | INV-BC12-10 | `SavedSearchMatched` is emitted at most once per (savedSearchId, jobPostingId), only for alerts enabled and not suspended, and only for searchable jobs. | `SavedSearchMatcher` + `saved_search_match` table | US-24 AC3, Q-GAP-04 (JobPublished reused) |
 | INV-BC12-11 | Search never fails because BC-11 or BC-09 is slow or down: after 800 ms (BC-11) / 500 ms (BC-09) results are returned without match % / without expansion. | `JobSearchService` (timeouts, fallback) | US-19 AC1 (NFR-02), G-XQ-31 |
 | INV-BC12-12 | On `AccountDeletionRequested` the seeker's Interested List, saved searches, saved-search matches, percolator documents and alert state are deleted before `SeekerDataPurged(JobSeekerId, PurgeContext.JD, purgedAt)` is published. | `PurgeSeekerDataHandler` | TD §16.1, NFR-33, NFR-37 |
+| INV-BC12-15 | **Purge guard.** The purge transaction inserts `purged_seeker(job_seeker_id, purged_at)` (ID only). Afterwards seeker-keyed handlers (#7, #9, #48) are `Success` no-ops for that seeker, `ToggleSavedJob` / `SaveSearch` / `UpdateSavedSearch` by that seeker return `JOB_DISCOVERY_NOT_FOUND`, and `MatchSavedSearches` emits no `SavedSearchMatched` for that owner. An unknown or already purged seeker on #8 → `Success` + one ack (Saga R-SAGA-2). | `PurgedSeekerGuard` in subscribers and command handlers | NFR-37, US-16 AC3, Saga Catalog §2.5 |
 | INV-BC12-13 | Events carry IDs only; `JobSearched` carries criteria but no personal data. | event mappers | NFR-39 |
 | INV-BC12-14 | While a seeker's alerts are suspended (#9), no `SavedSearchMatched` is emitted for that seeker; after #48 alerts resume for new publications only (no back-fill of jobs published while suspended). | `SeekerAlertState`, `SavedSearchMatcher` | Event Map #9, #48, G-EV-01 |
 
@@ -254,7 +264,19 @@ Envelope TD §2.1. `aggregateType`: `InterestedList`, `SavedSearch`, or `JobSear
 | `SavedSearchMatched` | 33 | reaction to #22 via `SavedSearchMatcher` | `SavedSearchMatched(JobSeekerId jobSeekerId, UUID savedSearchId, JobPostingId jobPostingId, String delivery /*IMMEDIATE, DIGEST*/)` — `delivery` is a version 1 field (G-XQ-08) | `jobSeekerId` |
 | `SeekerDataPurged` | 46 | reaction to #8 | **BC-04 record** `org.jobsite.jobseekerprofile.contracts.events.SeekerDataPurged(JobSeekerId jobSeekerId, PurgeContext context /* = PurgeContext.JD */, Instant purgedAt)`; JD defines no copy (G-XQ-01) | `jobSeekerId` |
 
-`SearchCriteriaPayload` mirrors `SearchCriteria` with codes as `String`s. `JobSearched` / `JobViewed` are low-criticality (Event Map §5): written to the outbox in their own short transaction after the response is computed; a failure is logged, not surfaced. JD always emits them; BC-10 decides from consent whether a behavior signal is derived (G-XQ-32). Logged-in non-seekers (employers, staff) are emitted with `searcherId = null` and the guest header if sent. Removing a job from the Interested List publishes nothing (no event in the Event Map).
+`SearchCriteriaPayload` mirrors `SearchCriteria` with codes as `String`s and **no kernel value objects** (CX-08), so a consumer's deserialisation never re-runs domain validation:
+
+```java
+// org.jobsite.jobdiscovery.contracts.events (local; does not reuse BC-04's payload records)
+public record SearchCriteriaPayload(String keywords, List<CriteriaLocationPayload> locations,
+    BigDecimal salaryMin, BigDecimal salaryMax, String salaryCurrency /* null = not given; never defaulted */,
+    List<String> contractTypes, String postedWithin, LocalDate deadlineBefore, List<String> skills,
+    String educationLevel, List<String> trainings, Integer experienceMinYears, Integer experienceMaxYears,
+    List<String> sectors) {}
+public record CriteriaLocationPayload(String governorate, String locality /* nullable */) {}
+```
+
+`keywords` is user-typed free text (allowed by R18; BC-10 stores only the normalised form under its retention). `JobSearched` / `JobViewed` are low-criticality (Event Map §5): written to the outbox in their own short transaction after the response is computed; a failure is logged, not surfaced. JD always emits them; BC-10 decides from consent whether a behavior signal is derived (G-XQ-32). Logged-in non-seekers (employers, staff) are emitted with `searcherId = null` and the guest header if sent. Removing a job from the Interested List publishes nothing (no event in the Event Map).
 
 ### §8.2 Consumed
 
@@ -270,13 +292,15 @@ Envelope TD §2.1. `aggregateType`: `InterestedList`, `SavedSearch`, or `JobSear
 | `EmployerVerified` | 21a | BC-05 | `setBadge(employerId, true, occurredAt)` on all listings of the employer (update-by-query) | `eventId`; `badgeEventAt` guard |
 | `EmployerVerificationRevoked` | 50 | BC-05 | `setBadge(employerId, false, occurredAt)` on all listings of the employer (US-32 AC3, G-EV-03). Payload `(EmployerId employerId, String reason, Instant revokedAt)`; `reason` is not stored. | `eventId`; `badgeEventAt` guard |
 | `EmployerProfileUpdated` | 21c | BC-05 | `refreshEmployer(employerId)` (name, logo, sector, badge via reader) | `eventId` |
-| `AccountDeletionRequested` | 8 | BC-04 | `PurgeSeekerData(jobSeekerId)` → `SeekerDataPurged(JD)` | `eventId`; purge is idempotent |
+| `AccountDeletionRequested` | 8 | BC-04 | `PurgeSeekerData(jobSeekerId)` (deletes and writes the `purged_seeker` tombstone) → `SeekerDataPurged(JD)`; unknown or already purged seeker → `Success` + ack for every new `eventId` (Saga R-SAGA-2) | `eventId`; purge is idempotent |
 | `JobSeekerDeactivated` | 9 | BC-04 | `SuspendAlertsForSeeker(jobSeekerId, occurredAt)` (Event Map: "suspend the seeker's saved-search alerts") | `eventId`; `SeekerAlertState.changedAt` guard |
 | `JobSeekerReactivated` | 48 | BC-04 | `ResumeAlertsForSeeker(jobSeekerId, occurredAt)` (G-EV-01). Payload `(JobSeekerId jobSeekerId, boolean byAdmin, Instant reactivatedAt)`. | `eventId`; `SeekerAlertState.changedAt` guard |
 | `ProfileVisibilityChanged` | 7 | BC-04 | no-op (JD holds no seeker profile, Event Map #7, G-XQ-07); handler records the inbox row only | `eventId` |
 | `TaxonomyUpdated` | 36 | BC-02 | refresh cached filter values/labels (`FilterValueCache.evict`). Payload `TaxonomyUpdated(TaxonomyVersion, List<TaxonomyChange>)`; any change evicts the cache. | `eventId` |
 
 Not consumed: #49 (no listing effect), #51 (postings return via #22 when resumed, G-EV-04), #21d (JP pauses postings → #25).
+
+**Purge guard (INV-BC12-15).** #7, #9 and #48 first check `purged_seeker`; a tombstoned seeker → `Success`, no change. `MatchSavedSearches` (on #22) skips saved searches whose owner is tombstoned.
 
 ---
 
@@ -307,10 +331,10 @@ All handlers record the `eventId` in `job_discovery.inbox`. OpenSearch writes ar
 |---|---|---|---|
 | `MatchingQueryPort` | BC-11 `org.jobsite.matching.contracts.api.RankedResultsReader` | port: `Result<Map<JobPostingId, Integer>> matchPercentages(JobSeekerId seeker, Collection<JobPostingId> jobs /* ≤ 200 */)`; `Result<List<RecommendedJob>> recommendedJobs(JobSeekerId seeker, int limit)`; `record RecommendedJob(JobPostingId jobPostingId, int matchPercentage)`. Adapter maps from provider `Map<JobPostingId,Integer> matchPercentages(...)` and `List<RecommendedJobView> recommendedJobs(...)`. | Sync (Event Map §6, FR-63). The adapter enforces 800 ms (bounded executor); timeout/exception → `Failure(JOB_DISCOVERY_MATCHING_UNAVAILABLE)` and the service degrades (no match %, empty "Recommended"). `matchPercentages` **includes below-threshold scores** (display only); `recommendedJobs` is threshold-filtered; both empty for deactivated/deleted seekers (XR-21, G-XQ-31). |
 | `QueryUnderstandingPort` | BC-09 `org.jobsite.cvjobanalysis.contracts.api.QueryUnderstanding` | port: `Result<ExpandedQuery> expand(String query, Language language)`; adapter calls `ExpandedQueryView expand(String, Language)` and maps `QueryTermView(text, language, origin, weight)` → `QueryTerm`, `skillCodes`/`occupationCodes` → codes | Sync (TD §4.3, §9.4). 500 ms; timeout/exception → `Failure(JOB_DISCOVERY_EXPANSION_UNAVAILABLE)`, fallback = EXACT term only. |
-| `JobPostingReaderPort` | BC-07 `org.jobsite.jobposting.contracts.api.JobPostingReader` | `Optional<JobPostingView> findById(JobPostingId)`; `Optional<String> findSchemaOrgJsonLd(JobPostingId)` | Called from subscribers only (Event Map §6). |
+| `JobPostingReaderPort` | BC-07 `org.jobsite.jobposting.contracts.api.JobPostingReader` | `Optional<JobPostingView> findById(JobPostingId)`; `Optional<String> findSchemaOrgJsonLd(JobPostingId)`; `JobPostingView` IDs are typed (`JobPostingId`, `EmployerId`, `PartnerId`, CX-06) | Called from subscribers only (Event Map §6). |
 | `EmployerPublicProfilePort` | BC-05 `org.jobsite.employer.contracts.api.EmployerPublicProfileReader` | port: `Optional<EmployerListingInfo> findById(EmployerId)`; `record EmployerListingInfo(EmployerId employerId, String companyName, DocumentId logoDocumentId /*nullable*/, String industryCode, boolean hasVerifiedBadge)`. Adapter calls provider `findPublicProfile(...)` and maps `name` → `companyName`, `verifiedBadge` → `hasVerifiedBadge` (XR-50). | Called from subscribers only. |
 | `TaxonomyPort` | BC-02 `org.jobsite.taxonomy.contracts.api.TaxonomyReader` | port: `boolean isActive(SkillCode)`; `boolean isValidReferenceCode(ReferenceKind kind, String code)`; `int rankOf(EducationLevel)`; `List<FilterValue> filterValues(ReferenceKind kind, Language lang)`. Adapter maps to `findSkills`, `findTrainingProgram`, `referenceList(ReferenceListKey.INDUSTRY / GOVERNORATE / EDUCATION_LEVEL …)` (XR-47). | US-20 AC3; cached, evicted on #36. |
-| `FeaturedJobsPort` | BC-06 `org.jobsite.content.contracts.api.ContentQueries` | `List<UUID> featuredJobPostingIds()` (XR-18) | Homepage; JD hydrates from the index and drops non-searchable jobs. |
+| `FeaturedJobsPort` | BC-06 `org.jobsite.content.contracts.api.ContentQueries` | `List<JobPostingId> featuredJobPostingIds()` (kernel `sharedkernel.JobPostingId`, same as the provider; no unwrapping, CX-12; XR-18) | Homepage; JD hydrates from the index and drops non-searchable jobs. |
 | `LogoUrlPort` | BC-03 `org.jobsite.documentlanguage.contracts.api.DocumentStore` | port `Optional<URI> publicUrl(DocumentId id)`; adapter calls `Result<URI> publicUrl(DocumentId)` (COMPANY_LOGO / COMPANY_IMAGE only, XR-18) | Called at index time; failure → `logoUrl = null` (listing still indexed). |
 
 Caller identity: kernel `CurrentUser.actor()` → `ViewerResolver` (§7); guests allowed. No BC-01 port (XR-03).
@@ -331,14 +355,14 @@ Role checks use the kernel `Actor`; `JobSeekerId` is derived as in `ViewerResolv
 | Query `GetJobDetail` | `GetJobDetailQuery(JobPostingId id, Viewer viewer, Language uiLanguage)` | `Result<JobDetail>`; `JobDetail(JobListingCard card, String summary, … all listing fields, SeoData seo, String schemaOrgJsonLd, Integer matchPercentage)` | `JOB_DISCOVERY_JOB_NOT_FOUND` (also for non-searchable) | `JobViewed` | GUEST, all roles |
 | Query `GetHomepageJobs` | `GetHomepageJobsQuery(Viewer viewer, int latestLimit /*default 10*/)` | `Result<HomepageJobs>`; `HomepageJobs(List<JobListingCard> latest, List<JobListingCard> featured)` | – | – | GUEST, all roles |
 | Query `GetFilterValues` | `GetFilterValuesQuery(Language lang)` | `Result<FilterValues>` (governorates, sectors, skills, education levels, contract types; `trainings` empty in Phase 1, G-XQ-28) | – | – | GUEST, all roles |
-| `ToggleSavedJob` | `ToggleSavedJobCommand(JobSeekerId seeker, JobPostingId job)` | `Result<ToggleResult>` | `JOB_DISCOVERY_JOB_NOT_AVAILABLE` (add only), `JOB_DISCOVERY_CONCURRENT_MODIFICATION` | `JobSaved` (ADDED) | JOB_SEEKER |
+| `ToggleSavedJob` | `ToggleSavedJobCommand(JobSeekerId seeker, JobPostingId job)` | `Result<ToggleResult>` | `JOB_DISCOVERY_NOT_FOUND` (seeker purged, INV-15), `JOB_DISCOVERY_JOB_NOT_AVAILABLE` (add only), `JOB_DISCOVERY_CONCURRENT_MODIFICATION` | `JobSaved` (ADDED) | JOB_SEEKER |
 | Query `GetInterestedList` | `GetInterestedListQuery(JobSeekerId seeker)` | `Result<List<InterestedJobView>>`; `InterestedJobView(UUID jobPostingId, String title, String companyName, String status, boolean available, boolean expired, LocalDate deadline, Instant savedAt)` | – | – | JOB_SEEKER |
-| `SaveSearch` | `SaveSearchCommand(JobSeekerId owner, String name, SearchCriteria criteria, boolean alertEnabled, AlertDelivery delivery)` | `Result<SavedSearchId>` | `JOB_DISCOVERY_EMPTY_CRITERIA`, `JOB_DISCOVERY_INVALID_CRITERIA`, `JOB_DISCOVERY_UNKNOWN_TAXONOMY_CODE`, `JOB_DISCOVERY_SAVED_SEARCH_NAME_TAKEN` | `SearchSaved` | JOB_SEEKER |
-| `UpdateSavedSearch` | `UpdateSavedSearchCommand(JobSeekerId owner, SavedSearchId id, String name, SearchCriteria criteria, boolean alertEnabled, AlertDelivery delivery, long expectedVersion)` | `Result<Void>` | `JOB_DISCOVERY_SAVED_SEARCH_NOT_FOUND`, `JOB_DISCOVERY_NOT_OWNER`, `…EMPTY_CRITERIA`, `…NAME_TAKEN`, `…CONCURRENT_MODIFICATION` | – | JOB_SEEKER |
+| `SaveSearch` | `SaveSearchCommand(JobSeekerId owner, String name, SearchCriteria criteria, boolean alertEnabled, AlertDelivery delivery)` | `Result<SavedSearchId>` | `JOB_DISCOVERY_NOT_FOUND` (seeker purged, INV-15), `JOB_DISCOVERY_EMPTY_CRITERIA`, `JOB_DISCOVERY_INVALID_CRITERIA`, `JOB_DISCOVERY_UNKNOWN_TAXONOMY_CODE`, `JOB_DISCOVERY_SAVED_SEARCH_NAME_TAKEN` | `SearchSaved` | JOB_SEEKER |
+| `UpdateSavedSearch` | `UpdateSavedSearchCommand(JobSeekerId owner, SavedSearchId id, String name, SearchCriteria criteria, boolean alertEnabled, AlertDelivery delivery, long expectedVersion)` | `Result<Void>` | `JOB_DISCOVERY_NOT_FOUND` (seeker purged, INV-15), `JOB_DISCOVERY_SAVED_SEARCH_NOT_FOUND`, `JOB_DISCOVERY_NOT_OWNER`, `…EMPTY_CRITERIA`, `…NAME_TAKEN`, `…CONCURRENT_MODIFICATION` | – | JOB_SEEKER |
 | `DeleteSavedSearch` | `DeleteSavedSearchCommand(JobSeekerId owner, SavedSearchId id)` | `Result<Void>` | `…SAVED_SEARCH_NOT_FOUND`, `…NOT_OWNER` | – | JOB_SEEKER |
 | Query `ListSavedSearches` | `ListSavedSearchesQuery(JobSeekerId owner)` | `Result<List<SavedSearchView>>` (incl. `alertsSuspended`) | – | – | JOB_SEEKER |
 | `MatchSavedSearches` (internal) | `MatchSavedSearchesCommand(JobPostingId job)` | `Result<Integer>` (alerts emitted) | – | `SavedSearchMatched` × n | system |
-| `PurgeSeekerData` (internal) | `PurgeSeekerDataCommand(JobSeekerId seeker)` | `Result<Void>` | – | `SeekerDataPurged(JD)` | system |
+| `PurgeSeekerData` (internal) | `PurgeSeekerDataCommand(JobSeekerId seeker)` | `Result<Void>` (also inserts `purged_seeker`, on conflict do nothing) | – (never a business `Failure`, R-SAGA-2) | `SeekerDataPurged(JD)` (published by the #8 subscriber, R10) | system |
 | `SuspendAlertsForSeeker` (internal) | `SuspendAlertsForSeekerCommand(JobSeekerId seeker, Instant eventAt)` | `Result<Integer>` (saved searches updated) | – | – | system |
 | `ResumeAlertsForSeeker` (internal) | `ResumeAlertsForSeekerCommand(JobSeekerId seeker, Instant eventAt)` | `Result<Integer>` (saved searches updated) | – | – | system |
 
@@ -357,10 +381,11 @@ Role checks use the kernel `Actor`; `JobSeekerId` is derived as in `ViewerResolv
 | `saved_search` | `id uuid`, `owner_id uuid not null`, `name varchar(100) not null`, `name_normalized varchar(100) not null`, `criteria jsonb not null`, `alert_enabled boolean not null`, `alert_delivery varchar(16) not null`, `alerts_suspended boolean not null default false`, `created_at timestamptz not null`, `updated_at timestamptz not null`, `version bigint not null` | `id` | `uq_saved_search_owner_name (owner_id, name_normalized)`; `ix_saved_search_owner (owner_id)` |
 | `saved_search_match` | `saved_search_id uuid not null` (FK → `saved_search` on delete cascade), `job_posting_id uuid not null`, `job_seeker_id uuid not null`, `matched_at timestamptz not null` | `(saved_search_id, job_posting_id)` | `ix_ssm_seeker (job_seeker_id)` |
 | `seeker_alert_state` | `job_seeker_id uuid`, `suspended boolean not null`, `changed_at timestamptz not null` | `job_seeker_id` | – |
+| `purged_seeker` (SAGA-AD-7) | `job_seeker_id uuid`, `purged_at timestamptz not null` | `job_seeker_id` | – (ID only; purge guard, INV-15) |
 | `outbox` | as 00-Shared-Foundations §6 | `id` | `ix_outbox_unpublished` |
 | `inbox` | `event_id uuid, event_type, received_at, processed_at` | `event_id` | – |
 
-**Flyway** `V1__job_discovery_init.sql`: schema → `interested_list` → `saved_job` → `saved_search` → `saved_search_match` → `seeker_alert_state` → `outbox` → `inbox` → indexes.
+**Flyway** `V1__job_discovery_init.sql`: schema → `interested_list` → `saved_job` → `saved_search` → `saved_search_match` → `seeker_alert_state` → `outbox` → `inbox` → indexes. `V2__purged_seeker.sql` (SAGA-AD-7).
 
 ### §11.2 OpenSearch
 
@@ -450,6 +475,11 @@ Guests send `X-Guest-Session-Id: <uuid>` (front-end generated random UUID, store
 | T-BC12-A28 | guest search without `X-Guest-Session-Id` | 200; `JobSearched(searcherId=null, guestSessionId=null)` with aggregateId `"anonymous"` |
 | T-BC12-A29 | search with `trainings=[T1]` (valid code) and `GetFilterValues` | results identical to the same search without `trainings`; filter values have empty `trainings` (G-XQ-28) |
 | T-BC12-A30 | search by a logged-in EMPLOYER_OWNER | no match %; `MatchingQueryPort` not called; `JobSearched.searcherId=null` |
+| T-BC12-A31 | tombstone for S (purged) | `ToggleSavedJob(S, J)`; `SaveSearch(S, …)`; then #22 for a job that matched S's former saved search (percolator doc not yet removed) | `JOB_DISCOVERY_NOT_FOUND` twice, nothing stored, no `JobSaved`/`SearchSaved`; the #22 emits no `SavedSearchMatched` for S (INV-15; T-SAGA-AccountDeletion-22) |
+| T-BC12-A32 | S already purged (tombstone) or never known | #8 for S with a **new** `eventId` (STALLED re-publish) | `Success`; exactly one `SeekerDataPurged(JD)`; no other change (R-SAGA-2; T-SAGA-AccountDeletion-15) |
+| T-BC12-A33 | tombstone for S | late #9 and #48 for S | `Success`; no `seeker_alert_state` row re-created (INV-15) |
+| T-BC12-A34 | `SearchJobs` with locations {Ramallah}, salary 1000–2000 ILS, experience 2–5 | `JobSearched.criteria` is the flat `SearchCriteriaPayload`: `locations=[{governorate:"PS-RBH", locality:null}]`, `salaryMin=1000`, `salaryMax=2000`, `salaryCurrency="ILS"`, `experienceMinYears=2`, `experienceMaxYears=5`; no kernel VO in the payload JSON shape (CX-08) |
+| T-BC12-A35 | `FeaturedJobsPort` stub returns `List<JobPostingId>` [J5] | `GetHomepageJobs` | `featured=[J5]`; the adapter does no UUID unwrapping (CX-12) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL + Flyway; Testcontainers OpenSearch)
 
@@ -466,6 +496,7 @@ Guests send `X-Guest-Session-Id: <uuid>` (front-end generated random UUID, store
 | T-BC12-I09 | REST `GET /job-listings` as guest with `X-Guest-Session-Id` | 200; `JobSearched` outbox row has guestSessionId |
 | T-BC12-I10 | ArchUnit | no class named `SeekerDataPurged` in `org.jobsite.jobdiscovery..`; events in `contracts.events` with typed IDs; no `contracts.api` package; no dependency on `org.jobsite.identityaccess..` |
 | T-BC12-I11 | `SuspendAlertsForSeeker` for a seeker with 3 saved searches | `seeker_alert_state` + 3 `saved_search` rows updated in one transaction; percolator docs updated after commit |
+| T-BC12-I12 | purge via the #8 inbox row; then `ToggleSavedJob` for the same seeker | `purged_seeker` row committed in the purge transaction with the #46 outbox row; the toggle returns `JOB_DISCOVERY_NOT_FOUND` and writes nothing (INV-15) |
 
 ---
 
@@ -525,6 +556,8 @@ Tests: T-BC12-U01–U03, A11, I02, I08.
 | AC-BC12-37 | If BC-11 does not answer within 800 ms or BC-09 within 500 ms, search still answers 200, without match % / expansion, and flags `matchDegraded` / `expansionDegraded`. | US-19 AC1, NFR-02, G-XQ-31 |
 | AC-BC12-38 | Guest #29/#30 events carry the `X-Guest-Session-Id` value (or null when absent); JD emits regardless of consent; `SavedSearchMatched` carries `delivery`. | G-XQ-32, G-XQ-08 |
 | AC-BC12-39 | `trainings[]` is accepted and validated as taxonomy codes but does not change results, and `/job-filter-values` returns no training values in Phase 1. | US-20 AC1, G-XQ-28 |
+| AC-BC12-40 | After a seeker's purge, the seeker's own commands (save job, save/update search) fail with `JOB_DISCOVERY_NOT_FOUND`, late seeker-keyed events change nothing, no saved-search alert (#33) is produced for the seeker, and a repeated #8 is still acknowledged. | US-16 AC3, NFR-37, Saga Catalog §2.5 |
+| AC-BC12-41 | `JobSearched.criteria` is a flat payload record local to `jobdiscovery.contracts.events` (codes as strings, locations as governorate/locality strings, salary and experience as plain numbers) and embeds no kernel value object. | CX-08 |
 
 ---
 
@@ -603,12 +636,13 @@ Global: Q-PROC-01 answered (additive-only). Q-DOM-04 answered: saved-search aler
 | US-23 AC3 | AC-BC12-25 |
 | US-24 AC1 | AC-BC12-26 |
 | US-24 AC2 | AC-BC12-27 |
-| US-24 AC3 | AC-BC12-28, AC-BC12-34, AC-BC12-35 (message delivery: BC-15) |
+| US-24 AC3 | AC-BC12-28, AC-BC12-34, AC-BC12-35, AC-BC12-40 (message delivery: BC-15) |
 | US-24 AC4 | AC-BC12-29 |
 | US-32 AC1 | AC-BC12-30 (company profile page badge: BC-05) |
 | US-32 AC2 | gap: front-end (tooltip text, G-XQ-36) |
 | US-32 AC3 | AC-BC12-31 (#50, G-EV-03) |
-| Event Map / privacy (no US) | AC-BC12-32, AC-BC12-38 |
+| Event Map / privacy (no US) | AC-BC12-32, AC-BC12-38, AC-BC12-41 (flat #29 criteria, CX-08) |
+| (US-16 AC3, BC-04 story; Saga Catalog §2.5) | AC-BC12-40 | purge guard |
 
 ---
 
@@ -619,4 +653,6 @@ Global: Q-PROC-01 answered (additive-only). Q-DOM-04 answered: saved-search aler
 | C-1 | Event Map #33 "key payload" still lists `jobSeekerId, savedSearchId, jobPostingId` without `delivery`, although G-XQ-08 accepted it as a version 1 field. Orchestrator to update the EM payload column. | Event Map |
 | C-2 | BC-11 `RankedResultsReader` is a plain synchronous interface (no timeout parameter, no `Result`). JD enforces the 800 ms budget in its adapter with a bounded executor. If BC-11 later adds its own timeout or `Result`, only the JD adapter changes. | BC-11 (info only) |
 | C-3 | BC-05 `EmployerPublicProfileReader.findPublicProfile` currently takes `UUID employerId` and returns `UUID logoDocumentId`; JD's adapter converts to `EmployerId` / `DocumentId`. If BC-05 switches to typed IDs in its revision, only the adapter changes. | BC-05 (info only) |
+| C-5 | (G2) `JOB_DISCOVERY_NOT_FOUND` is a new error code for commands of a purged seeker (Saga §2.5 item 3); REST maps it to 404. | FYI |
+| C-6 | (G2) EM #29 payload column should show the flat `criteria` shape (CX-08, CX-13) at the post-G2 EM sync. | Event Map |
 | C-4 | `SeekerAlertState` + `SavedSearch` updates in one transaction on #9/#48 are a named multi-aggregate exception under G-XQ-19 (§5.4). G-XQ-19 lists four exceptions (taxonomy publish, CVA purge, MR chunks, MR purge); Foundations §6.2 should also allow this one (and, by the same rule, the JD purge, which deletes several aggregates of one seeker). | FND |

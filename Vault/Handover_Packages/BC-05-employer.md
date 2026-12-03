@@ -9,8 +9,19 @@
 | Wave | 2 |
 | Tactical Design § | §7 (plus §2, §3, §16.2, §17, §18, §19 D5/D9, §20 Q5) |
 | Stories | US-28, US-29, US-30, US-31, US-32, US-33, US-34, US-35 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+- EmployerVerification per the Saga Catalog §3 (G2). The old "tx 1 / registry call / tx 2" inside the #20 handler and the module-internal outcome events cannot run on the kernel (one transaction per handler, no own-module send from a handler, no in-module event dispatcher; Saga KF-1, KF-5, KF-8). New design (§7, §8, §9.1, §10, §11, §14.1):
+  - `OnEmployerActivated` (own #20) only opens the request `AUTO_CHECK_PENDING` (SAGA-EV-1).
+  - `VerificationAutoCheckWorker` (every 5 s, batch 20, `SKIP LOCKED`) calls the registry **outside** any transaction, then sends `RecordAutoCheckResult` and `SyncEmployerVerificationStatus` as two top-level transactions (SAGA-EV-2).
+  - New command `SyncEmployerVerificationStatus` (state-based, writes only `Employer`) replaces the internal `VerificationRequestApproved/Rejected` events and the `MarkVerified` / `MarkVerificationRejected` commands as the way the employer is aligned. The `VerificationOfficerCommands` implementation sends it as a second nested send after each decision. `ApproveVerification` refuses with `EMPLOYER_NOT_ACTIVE` when the employer is not `ACTIVE` (SAGA-EV-3).
+  - `VerificationStatusReconciler` (every 5 min) re-aligns employers whose status disagrees with their latest request; WARN after 3 failed attempts (SAGA-EV-4).
+- Manual review has **no automatic decision and no timeout** (Q-SAGA-05). The SLA warning (oldest open case older than 5 working days → WARN + metric) is computed in BC-14 `VerificationQueueAgeMonitor`, where the queue lives (Saga slice SAGA-EV-5); BC-05 supplies `openedAt` in `VerificationCaseView` (§9.3).
+- New ACs AC-BC05-34…38; tests T-BC05-A06…A10 revised, new A29…A33 (T-SAGA-EmployerVerification-01…07).
+- CX-01: `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (§8.2, §9.2). CX-05: `EmployerAdminReader.search` requires `page ≥ 0`, `1 ≤ size ≤ 100`, else `IllegalArgumentException`; the phantom code `EMPLOYER_INVALID_PAGE` is deleted (§9.3, §10). CX-07: no payload enum in §8.1 (`method` stays a `String`).
+
 
 **Revision log (2026-11-30)**
 - The events package is renamed `contracts.event` → `contracts.events` (XR-22). All payloads use kernel typed IDs (XR-23, G-XQ-44). The proposed `ownerUserAccountId` on #19 is dropped (XR-14, XR-32, G-XQ-08).
@@ -117,7 +128,7 @@ Sources: `Vault/Design/Tactical-Design-Phase1.md` §7, §16.2; `Vault/Stories/Ev
 | `documents` | Entity list | `CompanyDocument(DocumentId documentId, CompanyDocumentType type, String displayName, Instant uploadedAt)` | `CompanyDocumentType {REGISTRATION_CERTIFICATE, VAT_CERTIFICATE, OTHER}` |
 | `members` | Entity list | `EmployerMembership(UserAccountId userAccountId, MembershipRole role, Instant addedAt)` | `MembershipRole {OWNER, RECRUITER}` |
 | `statusReason` | VO | `String` nullable | Reason of the last deactivate/ban/revoke |
-| `lastAppliedVerificationRequestId` | VO | `VerificationRequestId` nullable | Idempotency for internal outcome events |
+| `lastAppliedVerificationRequestId` | VO | `VerificationRequestId` nullable | The request whose outcome `SyncEmployerVerificationStatus` last applied (state-based idempotency, Saga §3) |
 | `registeredAt` | — | `Instant` | |
 | `version` | — | `long` | Optimistic locking |
 
@@ -139,8 +150,8 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> UNVERIFIED: RegisterEmployer
     UNVERIFIED --> PENDING: ActivateEmployerAccount / RequestReverification
-    PENDING --> VERIFIED: MarkVerified (from VerificationRequest Verified) / #21a
-    PENDING --> UNVERIFIED: MarkVerificationRejected (from Rejected; #49 already published by the request)
+    PENDING --> VERIFIED: SyncEmployerVerificationStatus (latest request VERIFIED) / #21a
+    PENDING --> UNVERIFIED: SyncEmployerVerificationStatus (latest request REJECTED; #49 already published by the request)
     VERIFIED --> REVOKED: RevokeVerification (BO) / #50
     REVOKED --> PENDING: RequestReverification
 ```
@@ -182,7 +193,7 @@ Open states: `AUTO_CHECK_PENDING`, `MANUAL_REVIEW`, `CONTACTED`. Terminal states
 |---|---|---|---|
 | INV-BC05-01 | `companyId` and `registrationNumber` are unique across employers. | `EmployerUniquenessChecker` + unique indexes | US-28 AC3, TD §7.1 inv 1 |
 | INV-BC05-02 | **The Verified badge is derived**: `hasBadge = verificationStatus == VERIFIED && status == ACTIVE`. Never stored. | `Employer.hasVerifiedBadge()` | US-32 AC1, AC3, TD inv 2 |
-| INV-BC05-03 | Only `ACTIVE` employers can be verified. `MarkVerified` fails otherwise, so a request for a non-active employer cannot be approved. | `Employer.markVerified` | TD inv 3 |
+| INV-BC05-03 | Only `ACTIVE` employers can be verified. `Employer.markVerified` fails otherwise, and `ApproveVerification` checks the employer first (`EMPLOYER_NOT_ACTIVE`), so a request for a non-active employer is never approved (Saga §3.2 step 6). | `Employer.markVerified`, `ApproveVerificationHandler` | TD inv 3 |
 | INV-BC05-04 | Company documents are readable only by the **OWNER** of the employer and by `ADMIN` / `VERIFICATION_OFFICER`. Never by `RECRUITER`, `JOB_SEEKER` or `GUEST`. | `CompanyDocumentAccessPolicy` | US-34 AC2, TD inv 4, G-XQ-34 |
 | INV-BC05-05 | There is at least one `OWNER` membership at all times; the registering user is the first `OWNER`. | `Employer.removeMember`, factory | TD inv 5 |
 | INV-BC05-06 | A user account belongs to at most one employer. | unique index on `employer_membership.user_account_id` + repository check before `AddMember` | TD inv 6 |
@@ -206,7 +217,8 @@ Open states: `AUTO_CHECK_PENDING`, `MANUAL_REVIEW`, `CONTACTED`. Terminal states
 |---|---|---|---|
 | `EmployerFactory` | Factory | `Result<Employer> register(EmployerId id, Step1Data data, UserAccountId ownerUserAccountId, Clock clock)` | `Step1Data(String companyName, EmailAddress email, MobileNumber mobile, CompanyId companyId, RegistrationNumber registrationNumber /*nullable*/, VatNumber vatNumber /*nullable*/)`. Sets `PENDING_ACTIVATION`, `STEP_1_DONE`, `UNVERIFIED`, first member `OWNER`. Records #19. |
 | `EmployerUniquenessChecker` | Domain service | `Result<Void> check(CompanyId companyId, RegistrationNumber regNo /*nullable*/)` | Errors `EMPLOYER_COMPANY_ID_TAKEN`, `EMPLOYER_REGISTRATION_NUMBER_TAKEN`. The DB unique index is the final guard. |
-| `AutomaticVerificationService` | Domain service | `RegistryCheckResult check(CompanyIdentity identity, MobileNumber mobile)` | Calls `GovernmentRegistry` once per check. A missing input value (e.g. no VAT) yields `UNAVAILABLE` without a call; any exception or timeout (3 s) yields `UNAVAILABLE`. Called **outside** the DB transaction; the result is applied in a new transaction. |
+| `AutomaticVerificationService` | Domain service | `RegistryCheckResult check(CompanyIdentity identity, MobileNumber mobile)` | Calls `GovernmentRegistry` once per check. A missing input value (e.g. no VAT) yields `UNAVAILABLE` without a call; any exception or timeout (3 s) yields `UNAVAILABLE`. Called by `VerificationAutoCheckWorker` **outside** any DB transaction; the result is applied by a top-level `RecordAutoCheckResult` (Saga §3.2 step 3). The check has no side effect, so a worker crash before the result is recorded simply leads to a new check on the next run. |
+| `EmployerVerificationAlignment` | Policy | `Optional<EmployerVerificationChange> align(Employer e, VerificationRequest latest)` | Open request → `PENDING`; `VERIFIED` → `markVerified(method, requestId)` (records #21a); `REJECTED` → `UNVERIFIED`. Empty when `lastAppliedVerificationRequestId` = `latest.id` and the status already matches (no event). `REVOKED` is set only by `RevokeVerification` and never changed by the alignment unless a newer request exists. Used by `SyncEmployerVerificationStatus` (Saga §3.2 step 4). |
 | `GovernmentRegistry` | Port (ACL) | see §9.2 | Phase 1 adapter `StubGovernmentRegistry` always returns `UNAVAILABLE` → manual review by default (TD §7.3, D9). |
 | `EmployerRoleMatrix` | Policy | `boolean canManageCompany(MembershipRole r)`; `boolean canReadCompany(MembershipRole r)` | OWNER: manage + read. RECRUITER: read only (G-XQ-34). |
 | `CompanyDocumentAccessPolicy` | Policy | `boolean canRead(Actor a, EmployerId e, Optional<EmployerMembership> m)`; `boolean canManage(...)` | Read: OWNER of `e`, or role `ADMIN`/`VERIFICATION_OFFICER`. Manage (upload/replace/delete): OWNER of `e` (G-XQ-34). |
@@ -226,7 +238,7 @@ Envelope: TD §2.1, `version = 1`; evolution is additive-only (Q-PROC-01). `aggr
 |---|---|---|---|---|
 | `EmployerRegistered` (#19) | `RegisterEmployer` | `EmployerRegistered(EmployerId employerId, Instant registeredAt)` (no `ownerUserAccountId`, XR-14) | `Employer` | `employerId` |
 | `EmployerActivated` (#20) | `ActivateEmployerAccount` | `EmployerActivated(EmployerId employerId, Instant activatedAt)` | `Employer` | `employerId` |
-| `EmployerVerified` (#21a) | `MarkVerified` (after `VerificationRequest` → `VERIFIED`) | `EmployerVerified(EmployerId employerId, String method /*AUTO|MANUAL*/, Instant verifiedAt)` | `Employer` | `employerId` |
+| `EmployerVerified` (#21a) | `SyncEmployerVerificationStatus` (after `VerificationRequest` → `VERIFIED`; Saga §3.2 step 4) | `EmployerVerified(EmployerId employerId, String method /*AUTO|MANUAL*/, Instant verifiedAt)` | `Employer` | `employerId` |
 | `EmployerVerificationFailed` (#21b) | `RecordAutoCheckResult` → `MANUAL_REVIEW` | `EmployerVerificationFailed(EmployerId employerId, String reason)` | `VerificationRequest` | `employerId` |
 | `EmployerProfileUpdated` (#21c) | `CompleteRegistrationStep2`, `UpdateCompanyProfile`, `SetLogo`, `AddCompanyImage`, `RemoveCompanyImage` | `EmployerProfileUpdated(EmployerId employerId, List<String> changedFields)` | `Employer` | `employerId` |
 | `EmployerDeactivated` (#21d) | `DeactivateEmployer`, `BanEmployer` | `EmployerDeactivated(EmployerId employerId, String reason)` | `Employer` | `employerId` |
@@ -234,7 +246,9 @@ Envelope: TD §2.1, `version = 1`; evolution is additive-only (Q-PROC-01). `aggr
 | **`EmployerVerificationRevoked` (#50)** | `RevokeVerification` (BC-14 `RevokeEmployerVerification`) | `EmployerVerificationRevoked(EmployerId employerId, String reason, Instant revokedAt)` | `Employer` | `employerId` |
 | **`EmployerReactivated` (#51)** | `ReinstateEmployer` (BC-14) | `EmployerReactivated(EmployerId employerId, Instant reactivatedAt)` | `Employer` | `employerId` |
 
-Module-internal domain events (not integration events, not in the Event Map): `VerificationRequestOpened`, `VerificationRequestApproved(method)`, `VerificationRequestRejected(reason)`. They drive the `Employer` aggregate in a separate transaction. Membership changes are not published; they are local and audited in `membership_change`.
+No module-internal domain events cross a transaction (the kernel has no in-module dispatcher, Saga KF-8). The `Employer` follows its `VerificationRequest` through the state-based command `SyncEmployerVerificationStatus` (§10), sent by the auto-check worker, by the `VerificationOfficerCommands` implementation and by the reconciler (Saga §3.2 steps 3, 4, 6, 10). Membership changes are not published; they are local and audited in `membership_change`.
+
+Payload enums: none (`method` is a `String`). If a payload enum is introduced later, adding a constant to it is breaking and needs a `V2` event (CX-07, Foundations §6.5 item 7).
 
 Consumers (Event Map): #49 → NTF; #50 → JD (badge off on all listings), NTF; #51 → MR (`employerActive=true`), NTF. JP does **not** auto-resume postings on #51. BO re-enables member logins synchronously through `memberUserAccountIds` (G-EV-04).
 
@@ -242,10 +256,10 @@ Consumers (Event Map): #49 → NTF; #50 → JD (badge off on all listings), NTF;
 
 | Event (#) | Publisher | Reaction / command | Idempotency key |
 |---|---|---|---|
-| `UserAccountActivated` (#45) | BC-01 IAM | If `accountType == EMPLOYER`: find the employer where `userAccountId` is `OWNER` → `ActivateEmployerAccount(employerId)`. If not found → retry (3× backoff), then log + ack. | `eventId` (inbox, `UserAccountActivatedHandler`) |
-| `EmployerActivated` (#20) | BC-05 itself | `OpenVerificationRequest(employerId)`, then `RunAutomaticVerification(requestId)` | `eventId` + INV-07 (partial unique index) |
-| internal `VerificationRequestApproved` | BC-05 | `MarkVerified(employerId, method)` | `verificationRequestId` stored on the Employer as `lastAppliedVerificationRequestId` |
-| internal `VerificationRequestRejected` | BC-05 | `MarkVerificationRejected(employerId)` → `UNVERIFIED` | same |
+| `UserAccountActivated` (#45) | BC-01 IAM | `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (CX-01, R10). If `accountType == EMPLOYER`: find the employer where `userAccountId` is `OWNER` → `ActivateEmployerAccount(employerId)`. If not found → retry (3× backoff), then log + ack. | `eventId` (inbox, `UserAccountActivatedHandler`) |
+| `EmployerActivated` (#20) | BC-05 itself | `OpenVerificationRequest(employerId)` **only** → `AUTO_CHECK_PENDING` (`_VERIFICATION_OPEN_EXISTS` = `Success`). The automatic check is done by `VerificationAutoCheckWorker` (Saga §3.2 steps 2–3). | `eventId` + INV-07 (partial unique index) |
+
+Removed (Saga §3.2 step 4): the internal `VerificationRequestApproved` / `VerificationRequestRejected` reactions. `SyncEmployerVerificationStatus` replaces them; idempotency is state-based (`lastAppliedVerificationRequestId`).
 
 ---
 
@@ -256,14 +270,17 @@ Consumers (Event Map): #49 → NTF; #50 → JD (badge off on all listings), NTF;
 | Event | Handler class |
 |---|---|
 | #45 `UserAccountActivated` | `application.subscriber.UserAccountActivatedHandler` |
-| #20 `EmployerActivated` (own) | `application.process.EmployerOnboardingProcess#onEmployerActivated` (TD §16.2) |
-| internal `VerificationRequestApproved` / `Rejected` | `application.process.EmployerOnboardingProcess#onVerificationOutcome` |
+| #20 `EmployerActivated` (own) | `application.process.OnEmployerActivated` (name `employer.OnEmployerActivated`) → `OpenVerificationRequest` (SAGA-EV-1; replaces `EmployerOnboardingProcess#onEmployerActivated`) |
+| (scheduled, `fixedDelay` 5 s) | `infrastructure.scheduling.VerificationAutoCheckScheduler` → `application.process.VerificationAutoCheckWorker`: claims up to 20 `AUTO_CHECK_PENDING` requests (`FOR UPDATE SKIP LOCKED`, claim committed before the call); per request: `AutomaticVerificationService.check` outside any transaction → top-level `RecordAutoCheckResult` → top-level `SyncEmployerVerificationStatus` (SAGA-EV-2) |
+| (scheduled, every 5 min) | `infrastructure.scheduling.VerificationStatusReconcilerScheduler` → `application.process.VerificationStatusReconciler`: employers whose `verificationStatus` disagrees with their latest request → `SyncEmployerVerificationStatus`, one employer per transaction; WARN after 3 failed attempts for the same employer (SAGA-EV-4) |
+
+`application.process.EmployerVerificationProcess` holds the alignment logic used by `SyncEmployerVerificationStatusHandler`, the worker and the reconciler (SAGA-EV-3).
 
 ### §9.2 APIs called (ports in `domain/port`)
 
 | Port | Provider | Methods |
 |---|---|---|
-| `IdentityProvisioning` | BC-01 identity-access `IdentityProvider` | `Result<UserAccountId> createEmployerOwnerAccount(String email, String mobileE164, char[] password, Language preferredLanguage)` → adapter calls `createUserAccount(new CreateUserAccountRequest(AccountType.EMPLOYER, Role.EMPLOYER_OWNER, …))`. `Result<Void> deleteUnactivatedAccount(UserAccountId id)` (compensation). `Result<Void> grantEmployerRole(UserAccountId target, MembershipRole role)` / `Result<Void> revokeEmployerRole(UserAccountId target, MembershipRole role)` → `grantEmployerRole` / `revokeEmployerRole(target, Role.EMPLOYER_OWNER | EMPLOYER_RECRUITER)`, system caller (XR-13). Error mapping: `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` → `_PASSWORD_POLICY`; `IDENTITY_ACCESS_EMAIL_TAKEN` / `_MOBILE_TAKEN` → `_EMAIL_TAKEN` / `_MOBILE_TAKEN`; `IDENTITY_ACCESS_INVALID_MOBILE` → `_INVALID_MOBILE`; `IDENTITY_ACCESS_ACCOUNT_NOT_FOUND` → `_USER_ACCOUNT_NOT_FOUND`; `IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE` → `_MEMBER_NOT_ELIGIBLE`; `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` → `_IDENTITY_UNAVAILABLE`. Nested IAM sends run in their own transaction (K-47). |
+| `IdentityProvisioning` | BC-01 identity-access `IdentityProvider` | `Result<UserAccountId> createEmployerOwnerAccount(String email, String mobileE164, char[] password, Language preferredLanguage)` → adapter calls `createUserAccount(new CreateUserAccountRequest(AccountType.EMPLOYER, Role.EMPLOYER_OWNER, …))`; `AccountType` is imported from `org.jobsite.identityaccess.contracts.events` (CX-01). `Result<Void> deleteUnactivatedAccount(UserAccountId id)` (compensation). `Result<Void> grantEmployerRole(UserAccountId target, MembershipRole role)` / `Result<Void> revokeEmployerRole(UserAccountId target, MembershipRole role)` → `grantEmployerRole` / `revokeEmployerRole(target, Role.EMPLOYER_OWNER | EMPLOYER_RECRUITER)`, system caller (XR-13). Error mapping: `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` → `_PASSWORD_POLICY`; `IDENTITY_ACCESS_EMAIL_TAKEN` / `_MOBILE_TAKEN` → `_EMAIL_TAKEN` / `_MOBILE_TAKEN`; `IDENTITY_ACCESS_INVALID_MOBILE` → `_INVALID_MOBILE`; `IDENTITY_ACCESS_ACCOUNT_NOT_FOUND` → `_USER_ACCOUNT_NOT_FOUND`; `IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE` → `_MEMBER_NOT_ELIGIBLE`; `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` → `_IDENTITY_UNAVAILABLE`. Nested IAM sends run in their own transaction (K-47). |
 | `GovernmentRegistry` | external registry via ACL adapter (`infrastructure/adapter/StubGovernmentRegistry` in Phase 1) | `CheckOutcome checkRegistrationNumber(RegistrationNumber n)`; `CheckOutcome checkVatNumber(VatNumber n)`; `CheckOutcome checkMobile(CompanyId companyId, MobileNumber m)` |
 | `DocumentStore` | BC-03 document-language `DocumentStore` | `Result<DocumentId> store(EmployerId owner, CompanyFilePurpose purpose, String fileName, String contentType, InputStream content, long sizeBytes)`; `Result<SignedUrl> signedUrl(DocumentId id, Duration ttl)`; `Result<URI> publicUrl(DocumentId id)` (logo/images only, XR-18); `Result<Void> delete(DocumentId id)`; `UploadRules uploadRules(CompanyFilePurpose purpose)`. Local `CompanyFilePurpose {LOGO, IMAGE, DOCUMENT}` maps to BC-03 `COMPANY_LOGO` / `COMPANY_IMAGE` / `COMPANY_DOCUMENT`, `OwnerType.EMPLOYER` (XR-38). Errors: `DOCUMENT_LANGUAGE_UNSUPPORTED_FORMAT` → `_UNSUPPORTED_FILE_TYPE`; `_FILE_TOO_LARGE` → `_FILE_TOO_LARGE`; `_STORAGE_UNAVAILABLE` → `_DOCUMENT_STORE_UNAVAILABLE`. |
 | `TaxonomyReader` | BC-02 taxonomy `TaxonomyReader` | `boolean referenceValueExists(ReferenceList list, String code)` with local enum `ReferenceList {INDUSTRY, COMPANY_SIZE}`; the adapter maps to `referenceList(ReferenceListKey.INDUSTRY | COMPANY_SIZE)` (XR-47). |
@@ -295,7 +312,10 @@ public record EmployerPublicProfile(EmployerId employerId, String name, String d
     String industryCode, String companySizeCode, String governorate, String locality, String website,
     DocumentId logoDocumentId, List<DocumentId> imageDocumentIds, boolean verifiedBadge, String status) {}
 
-/** For BC-14: officer decisions (US-31). officerId = acting staff UserAccountId (G-XQ-12). */
+/** For BC-14: officer decisions (US-31). officerId = acting staff UserAccountId (G-XQ-12).
+ *  Each implementation method sends two commands, each in its own REQUIRES_NEW transaction (K-47):
+ *  the request transition, then SyncEmployerVerificationStatus (Saga §3.2 step 6). approve refuses with
+ *  EMPLOYER_NOT_ACTIVE when the employer is not ACTIVE. */
 public interface VerificationOfficerCommands {
     Result<Void> approve(EmployerId employerId, UserAccountId officerId);
     Result<Void> reject(EmployerId employerId, UserAccountId officerId, String reason);        // → #49
@@ -326,14 +346,15 @@ public interface EmployerAdminCommands {
 
 /** For BC-14: employer account search (US-52 AC1). (XR-16) */
 public interface EmployerAdminReader {
-    /** status = EmployerStatus name, or null for all. Sorted by registeredAt desc. */
+    /** status = EmployerStatus name, or null for all. Sorted by registeredAt desc.
+     *  page ≥ 0, 1 ≤ size ≤ 100; otherwise IllegalArgumentException (precondition, CX-05, Foundations §3.6). */
     Page<EmployerAccountSummary> search(String status, int page, int size);
 }
 public record EmployerAccountSummary(EmployerId employerId, String companyName, String companyId,
     String status, String verificationStatus, int memberCount, Instant registeredAt) {}
 ```
 
-`search` errors: `size` outside 1–200 → `EMPLOYER_INVALID_PAGE` (as an `IllegalArgumentException` mapped by BC-14). `documentUrl` errors: `EMPLOYER_DOCUMENT_NOT_FOUND` (unknown, deleted or not this employer's document), `EMPLOYER_DOCUMENT_STORE_UNAVAILABLE`.
+`search` preconditions: `page ≥ 0` and `1 ≤ size ≤ 100`, otherwise `IllegalArgumentException` (a caller bug; BC-14 validates `size ≤ 100` at its own REST boundary). There is no error code (CX-05; `EMPLOYER_INVALID_PAGE` deleted). `documentUrl` errors: `EMPLOYER_DOCUMENT_NOT_FOUND` (unknown, deleted or not this employer's document), `EMPLOYER_DOCUMENT_STORE_UNAVAILABLE`.
 
 ---
 
@@ -347,14 +368,14 @@ Error-code prefix `EMPLOYER_`. The controller gets `Actor` from kernel `CurrentU
 | `CompleteRegistrationStep2` | `CompleteRegistrationStep2Command(EmployerId id, URI website, String industryCode, String companySizeCode, Address address, UserText description, Actor actor)` | `Result<Void>` | `_NOT_FOUND`, `_INVALID_URL`, `_UNKNOWN_INDUSTRY`, `_UNKNOWN_COMPANY_SIZE`, `_NOT_OWNER` | #21c | `EMPLOYER_OWNER` (also while `PENDING_ACTIVATION`) |
 | `ActivateEmployerAccount` | `ActivateEmployerAccountCommand(EmployerId id)` | `Result<Void>` | `_INVALID_TRANSITION` (idempotent no-op if already `ACTIVE`) | #20 | system (#45) |
 | `OpenVerificationRequest` | `OpenVerificationRequestCommand(EmployerId id)` | `Result<VerificationRequestId>` | `_VERIFICATION_OPEN_EXISTS` (treated as success by the #20 handler) | — | system (#20) |
-| `RunAutomaticVerification` / `RecordAutoCheckResult` | `RecordAutoCheckResultCommand(VerificationRequestId id, RegistryCheckResult result)` | `Result<VerificationState>` | `_VERIFICATION_INVALID_TRANSITION` | #21b if `MANUAL_REVIEW`; internal `Approved(AUTO)` if `VERIFIED` | system |
-| `ApproveVerification` | `ApproveVerificationCommand(EmployerId employerId, UserAccountId officerId)` | `Result<Void>` | `_VERIFICATION_NOT_FOUND`, `_VERIFICATION_INVALID_TRANSITION`, `_NOT_ACTIVE` | internal `Approved(MANUAL)` → #21a | `VERIFICATION_OFFICER`, `ADMIN` via BC-14 |
-| `RejectVerification` | `RejectVerificationCommand(EmployerId employerId, UserAccountId officerId, String reason)` | `Result<Void>` | `_VERIFICATION_REASON_REQUIRED`, `_VERIFICATION_INVALID_TRANSITION`, `_VERIFICATION_NOT_FOUND` | **#49** (same transaction as `REJECTED`); internal `Rejected` → Employer `UNVERIFIED` | same |
+| `RecordAutoCheckResult` | `RecordAutoCheckResultCommand(VerificationRequestId id, RegistryCheckResult result)` | `Result<VerificationState>` | `_VERIFICATION_INVALID_TRANSITION` (only from `AUTO_CHECK_PENDING`; the worker treats it as "already done") | #21b if `MANUAL_REVIEW`; none if `VERIFIED` (the employer follows via `SyncEmployerVerificationStatus`) | system (`VerificationAutoCheckWorker`) |
+| `SyncEmployerVerificationStatus` | `SyncEmployerVerificationStatusCommand(EmployerId employerId)` | `Result<Void>` | `_NOT_FOUND` | #21a when the alignment marks the employer `VERIFIED`; nothing when nothing changes | system (worker, `VerificationOfficerCommands` implementation, reconciler). Reads the latest request read-only and writes **only** `Employer` (`EmployerVerificationAlignment`, Saga §3.2 step 4) |
+| `ApproveVerification` | `ApproveVerificationCommand(EmployerId employerId, UserAccountId officerId)` | `Result<Void>` | `_VERIFICATION_NOT_FOUND`, `_VERIFICATION_INVALID_TRANSITION`, `_NOT_ACTIVE` (the handler reads `Employer` first; not `ACTIVE` → refused, request unchanged, INV-03) | none in this transaction; the following `SyncEmployerVerificationStatus` publishes #21a | `VERIFICATION_OFFICER`, `ADMIN` via BC-14 |
+| `RejectVerification` | `RejectVerificationCommand(EmployerId employerId, UserAccountId officerId, String reason)` | `Result<Void>` | `_VERIFICATION_REASON_REQUIRED`, `_VERIFICATION_INVALID_TRANSITION`, `_VERIFICATION_NOT_FOUND` | **#49** (same transaction as `REJECTED`); the following `SyncEmployerVerificationStatus` sets the Employer `UNVERIFIED` | same |
 | `MarkContacted` | `MarkContactedCommand(EmployerId employerId, UserAccountId officerId, String note)` | `Result<Void>` | `_VERIFICATION_INVALID_TRANSITION`, `_VERIFICATION_NOT_FOUND` | — | same |
 | `ReturnToManualReview` | `ReturnToManualReviewCommand(EmployerId employerId, UserAccountId officerId)` | `Result<Void>` | `_VERIFICATION_INVALID_TRANSITION`, `_VERIFICATION_NOT_FOUND` | — | same (BC-14 command, XR-28) |
-| `MarkVerified` | `MarkVerifiedCommand(EmployerId id, VerificationMethod method, VerificationRequestId sourceRequest)` | `Result<Void>` | `_NOT_ACTIVE`, `_INVALID_TRANSITION` | #21a | system |
-| `MarkVerificationRejected` | `MarkVerificationRejectedCommand(EmployerId id, VerificationRequestId sourceRequest)` | `Result<Void>` | — | — (`PENDING → UNVERIFIED`) | system |
-| `RequestReverification` | `RequestReverificationCommand(EmployerId id, Actor actor)` | `Result<VerificationRequestId>` | `_VERIFICATION_OPEN_EXISTS`, `_NOT_ACTIVE`, `_ALREADY_VERIFIED`, `_NOT_OWNER` | — (opens a request + runs the auto check) | `EMPLOYER_OWNER`, when no open request and status `UNVERIFIED`/`REVOKED` (BC05-Q05) |
+| ~~`MarkVerified`~~, ~~`MarkVerificationRejected`~~ | replaced by `SyncEmployerVerificationStatus` (Saga §3.2 step 4); `Employer.markVerified` / `markVerificationRejected` remain as aggregate methods called by the alignment | | | | |
+| `RequestReverification` | `RequestReverificationCommand(EmployerId id, Actor actor)` | `Result<VerificationRequestId>` | `_VERIFICATION_OPEN_EXISTS`, `_NOT_ACTIVE`, `_ALREADY_VERIFIED`, `_NOT_OWNER` | — (opens a request `AUTO_CHECK_PENDING` and sets the Employer `PENDING`; the worker runs the check) | `EMPLOYER_OWNER`, when no open request and status `UNVERIFIED`/`REVOKED` (BC05-Q05) |
 | `RevokeVerification` | `RevokeVerificationCommand(EmployerId id, UserAccountId actingStaff, String reason)` | `Result<Void>` | `_INVALID_TRANSITION` (not `VERIFIED`), `_REASON_REQUIRED` | **#50** | `VERIFICATION_OFFICER`, `ADMIN` via BC-14 (G-EV-03) |
 | `UpdateCompanyProfile` | `UpdateCompanyProfileCommand(EmployerId id, String name, UserText description, String industryCode, String companySizeCode, Address address, URI website, Actor actor)` | `Result<Void>` | `_INVALID_URL`, `_UNKNOWN_INDUSTRY`, `_UNKNOWN_COMPANY_SIZE`, `_NOT_OWNER`, `_FIELD_INVALID` | #21c (`changedFields`) | `EMPLOYER_OWNER` |
 | `SetLogo` | `SetLogoCommand(EmployerId id, String fileName, String contentType, long size, InputStream content, Actor actor)` | `Result<DocumentId>` | `_UNSUPPORTED_FILE_TYPE`, `_FILE_TOO_LARGE`, `_DOCUMENT_STORE_UNAVAILABLE`, `_NOT_OWNER` | #21c (`["logo"]`); old logo deleted via `DocumentStore` | `EMPLOYER_OWNER` |
@@ -371,7 +392,7 @@ Error-code prefix `EMPLOYER_`. The controller gets `Actor` from kernel `CurrentU
 | Query `GetCompanyDocumentUrl` | `GetCompanyDocumentUrlQuery(EmployerId id, DocumentId documentId, Actor actor)` | `Result<URI>` (TTL 5 min) | `_DOCUMENT_NOT_FOUND`, `_FORBIDDEN` | — | OWNER of the employer, `ADMIN`, `VERIFICATION_OFFICER` |
 | Query `GetVerificationStatus` | `GetVerificationStatusQuery(EmployerId id, Actor actor)` | `Result<VerificationStatusDto>` (`verificationStatus`, `requestState`, `nextStepMessageKey`) | `_NOT_MEMBER` | — | members |
 | Query `GetUploadRules` | `GetUploadRulesQuery()` | `Result<UploadRulesDto>` (logo, image + `maxImages=10`, document; from BC-03) | `_DOCUMENT_STORE_UNAVAILABLE` | — | any |
-| Query `SearchEmployers` (via `EmployerAdminReader`) | `SearchEmployersQuery(String status, int page, int size)` | `Page<EmployerAccountSummary>` | `_INVALID_PAGE` | — | BC-14 (Java) |
+| Query `SearchEmployers` (via `EmployerAdminReader`) | `SearchEmployersQuery(String status, int page, int size)` | `Page<EmployerAccountSummary>` | — (`IllegalArgumentException` when `page < 0` or `size ∉ 1…100`, CX-05) | — | BC-14 (Java) |
 | Query `GetVerificationDocumentUrl` (via `EmployerVerificationReader.documentUrl`) | `GetVerificationDocumentUrlQuery(EmployerId id, DocumentId documentId, UserAccountId officerId)` | `Result<URI>` | `_DOCUMENT_NOT_FOUND`, `_DOCUMENT_STORE_UNAVAILABLE` | — | BC-14 (Java; officer role checked by BC-14) |
 | Query `GetMemberUserAccountIds` (via `EmployerMembershipReader`) | `EmployerId` | `List<UserAccountId>` | — | — | BC-14, BC-15 (Java) |
 
@@ -399,6 +420,8 @@ Schema `employer`. No cross-schema FKs.
 - `V1__employer_baseline.sql`: schema, `employer`, `company_image`, `company_document`, `employer_membership`, `membership_change`.
 - `V2__verification.sql`: `verification_request`, `verification_decision`, partial unique index.
 - `V3__outbox_inbox.sql`.
+
+No new table for the saga: `verification_request` (`ix_verification_state`) is the worker queue, and the reconciler compares `employer` with the latest `verification_request` in the same schema. Application properties: `jobsite.employer.verification.auto-check-delay=PT5S`, `jobsite.employer.verification.auto-check-batch=20`, `jobsite.employer.verification.reconcile-interval=PT5M`. Manual review has no timeout property (Q-SAGA-05).
 
 ---
 
@@ -444,7 +467,7 @@ Base `/api/v1`. Officer and admin actions go through BC-14 (Java API in §9.3), 
 | T-BC05-U05 | `DEACTIVATED`, `PENDING` | `markVerified(MANUAL)` | `_NOT_ACTIVE` (INV-03) |
 | T-BC05-U06 | one OWNER | `removeMember(owner)` | `_LAST_OWNER` (INV-05); with 2 owners → success |
 | T-BC05-U07 | full `EmployerStatus` transition table | each command | allowed transitions succeed; others `_INVALID_TRANSITION` |
-| T-BC05-U08 | `VerificationRequest` `AUTO_CHECK_PENDING` | `recordAutoCheckResult(MATCH,MATCH,MATCH)` | `VERIFIED`, internal `Approved(AUTO)`, `closedAt` set (INV-08) |
+| T-BC05-U08 | `VerificationRequest` `AUTO_CHECK_PENDING` | `recordAutoCheckResult(MATCH,MATCH,MATCH)` | `VERIFIED`, `closedAt` set; no event recorded by the request (INV-08) |
 | T-BC05-U09 | `AUTO_CHECK_PENDING` | result `(MATCH, MISMATCH, MATCH)` | `MANUAL_REVIEW`, #21b reason `CHECK_MISMATCH:vatNumber` |
 | T-BC05-U10 | `AUTO_CHECK_PENDING` | result all `UNAVAILABLE` (stub) | `MANUAL_REVIEW`, #21b reason `REGISTRY_UNAVAILABLE` |
 | T-BC05-U11 | `MANUAL_REVIEW` | `reject(officer, "")` | `_VERIFICATION_REASON_REQUIRED` (INV-09) |
@@ -457,7 +480,7 @@ Base `/api/v1`. Officer and admin actions go through BC-14 (Java API in §9.3), 
 | T-BC05-U18 | `STEP_1_DONE` | `completeStep2(valid)` | `STEP_2_DONE`, #21c with changed fields |
 | T-BC05-U19 | `VERIFIED` | `revokeVerification("fraud")` | `REVOKED`, badge false; `EmployerVerificationRevoked(reason="fraud")` recorded (INV-15) |
 | T-BC05-U20 | `UploadRules` from a `COMPANY_LOGO` view (PNG/JPEG, 2 MB) | `check("image/gif", 1 MB)` / `check("image/png", 3 MB)` | `_UNSUPPORTED_FILE_TYPE` / `_FILE_TOO_LARGE` |
-| T-BC05-U21 | `MANUAL_REVIEW` | `reject(officer, "docs invalid")` | `REJECTED`; `EmployerVerificationRejected(employerId, "docs invalid", rejectedAt)` recorded; internal `Rejected` recorded (INV-09) |
+| T-BC05-U21 | `MANUAL_REVIEW` | `reject(officer, "docs invalid")` | `REJECTED`; `EmployerVerificationRejected(employerId, "docs invalid", rejectedAt)` recorded (INV-09) |
 | T-BC05-U22 | Employer `PENDING` | `markVerificationRejected` | `UNVERIFIED`; badge false; no integration event |
 | T-BC05-U23 | `UNVERIFIED` / `PENDING` / `REVOKED` | `revokeVerification("x")` | `_INVALID_TRANSITION` (INV-15) |
 | T-BC05-U24 | `BANNED` with `VERIFIED` | `reinstate` | `ACTIVE`, still `VERIFIED`, badge true; `EmployerReactivated` recorded (INV-16) |
@@ -473,11 +496,11 @@ Base `/api/v1`. Officer and admin actions go through BC-14 (Java API in §9.3), 
 | T-BC05-A03 | save fails after provisioning | register | `deleteUnactivatedAccount(U)` called |
 | T-BC05-A04 | #45 `EMPLOYER` for owner U, delivered twice | `UserAccountActivatedHandler` | employer `ACTIVE`; one #20 in the outbox |
 | T-BC05-A05 | #45 `SEEKER` | handler | ignored |
-| T-BC05-A06 | own #20; `StubGovernmentRegistry` | `EmployerOnboardingProcess.onEmployerActivated` | request opened, then `MANUAL_REVIEW`; outbox #21b `REGISTRY_UNAVAILABLE` |
-| T-BC05-A07 | #20 with a registry fake that returns all `MATCH` | process | request `VERIFIED`; employer `VERIFIED` with method `AUTO`; outbox #21a |
-| T-BC05-A08 | #20 delivered twice | process | one open request (INV-07) |
-| T-BC05-A09 | open request `MANUAL_REVIEW` | `VerificationOfficerCommands.approve` | employer `VERIFIED` MANUAL; #21a |
-| T-BC05-A10 | `MANUAL_REVIEW` | `VerificationOfficerCommands.reject(reason="docs invalid")` | request `REJECTED` with reason stored; outbox **#49** `{employerId, "docs invalid", rejectedAt}`; then employer `UNVERIFIED` |
+| T-BC05-A06 | request `AUTO_CHECK_PENDING`; `StubGovernmentRegistry` | `VerificationAutoCheckWorker.runOnce()` | `MANUAL_REVIEW`; outbox #21b reason `REGISTRY_UNAVAILABLE`; the registry fake asserts no transaction was active during the call; employer `PENDING` after the sync (T-SAGA-EmployerVerification-02) |
+| T-BC05-A07 | request `AUTO_CHECK_PENDING`; registry fake returns `MATCH` ×3 | worker run | request `VERIFIED`; employer `VERIFIED` with method `AUTO`; exactly one #21a (T-SAGA-EmployerVerification-03) |
+| T-BC05-A08 | `ACTIVE` employer E without a request | own #20 → `OnEmployerActivated`, then #20 again (new `eventId`) | exactly one request `AUTO_CHECK_PENDING`; no registry call inside the handler; second delivery `Success`, no second request (INV-07; T-SAGA-EmployerVerification-01) |
+| T-BC05-A09 | `MANUAL_REVIEW`, employer `ACTIVE`; variant with employer `BANNED` | `VerificationOfficerCommands.approve(E, officer)` | `ACTIVE`: request `VERIFIED`, decision stored, employer `VERIFIED` `MANUAL` after the second send, one #21a; `BANNED`: `_NOT_ACTIVE`, request unchanged, no event (T-SAGA-EmployerVerification-06) |
+| T-BC05-A10 | `MANUAL_REVIEW` | `VerificationOfficerCommands.reject(reason="docs invalid")`; `reject` with a blank reason | request `REJECTED` with reason stored; outbox **#49** `{employerId, "docs invalid", rejectedAt}` in the same transaction; employer `UNVERIFIED` after the sync; blank → `_VERIFICATION_REASON_REQUIRED` (T-SAGA-EmployerVerification-07) |
 | T-BC05-A11 | `EmployerAdminCommands.deactivate` | handler | `DEACTIVATED`, #21d with reason; `EmployerMembershipReader` view shows the status |
 | T-BC05-A12 | user U already member of employer E1 | `AddMember(E2, U)` | `_USER_ALREADY_MEMBER` (INV-06); IAM not called |
 | T-BC05-A13 | `DocumentStore` fake | `SetLogo` (PNG 1 MB) on an employer with an old logo | new logo stored with purpose `LOGO`, old deleted, #21c `["logo"]` |
@@ -496,6 +519,12 @@ Base `/api/v1`. Officer and admin actions go through BC-14 (Java API in §9.3), 
 | T-BC05-A26 | `DocumentStore.uploadRules` fake returns BC-03 values | `GetUploadRules` | response equals BC-03 values + `maxCount=10`; no local constants |
 | T-BC05-A27 | `CONTACTED` request | `VerificationOfficerCommands.returnToManualReview` | `MANUAL_REVIEW`; decision `RETURNED_TO_REVIEW` recorded |
 | T-BC05-A28 | RECRUITER of E | `UpdateCompanyProfile` / `GetMyEmployer` | `_NOT_OWNER` / success without document metadata (G-XQ-34) |
+| T-BC05-A29 | request `AUTO_CHECK_PENDING`; registry fake sleeps 4 s on VAT | worker run | VAT `UNAVAILABLE` (3 s timeout); `MANUAL_REVIEW`; #21b (T-SAGA-EmployerVerification-04) |
+| T-BC05-A30 | request `VERIFIED`, employer still `PENDING` (simulated crash before the sync) | `VerificationStatusReconciler.run()` twice | employer `VERIFIED`; one #21a in total (T-SAGA-EmployerVerification-05) |
+| T-BC05-A31 | `SyncEmployerVerificationStatus` fails 3 times for employer E (repository double throws) | reconciler runs 3 times | one WARN naming E after the 3rd failure; other employers still aligned |
+| T-BC05-A32 | worker claimed a request and crashed before `RecordAutoCheckResult` | next worker run | request still `AUTO_CHECK_PENDING` before the run; checked again and moved on; no duplicate #21b |
+| T-BC05-A33 | `REVOKED` employer; OWNER `RequestReverification` | handler; worker run with the stub registry | new request `AUTO_CHECK_PENDING`, employer `PENDING`; then `MANUAL_REVIEW` + #21b (Saga §3.2 step 9) |
+| T-BC05-A34 | `EmployerAdminReader.search(null, -1, 10)`, `(null, 0, 0)`, `(null, 0, 101)` | call | `IllegalArgumentException` each time; `(null, 0, 100)` succeeds (CX-05) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL)
 
@@ -521,13 +550,13 @@ Base `/api/v1`. Officer and admin actions go through BC-14 (Java API in §9.3), 
 
 1. **Trigger.** IAM publishes `UserAccountActivated` (#45, `accountType=EMPLOYER`, `userAccountId=U`). `UserAccountActivatedHandler` (inbox dedupe) looks up the employer with OWNER U and sends `ActivateEmployerAccountCommand(E)`.
 2. **Aggregate.** `Employer.activate(clock)`: `PENDING_ACTIVATION → ACTIVE`, `verificationStatus → PENDING`, records `EmployerActivated(E, activatedAt)`. `EmployerRepository.save` + outbox run in one transaction.
-3. **Process.** `EmployerOnboardingProcess.onEmployerActivated(#20)`: tx 1 `OpenVerificationRequestHandler` → `VerificationRequest` `AUTO_CHECK_PENDING` (the partial unique index guards INV-07).
-4. **Domain service** (no transaction). `AutomaticVerificationService.check(identity, mobile)` → `StubGovernmentRegistry` → all `UNAVAILABLE`.
-5. tx 2 `RecordAutoCheckResultHandler` → `VerificationRequest.recordAutoCheckResult(result)` → `MANUAL_REVIEW`; outbox `EmployerVerificationFailed(E, "REGISTRY_UNAVAILABLE")` (#21b, partition key E).
+3. **Open request.** `OnEmployerActivated` (own #20, inbox transaction) → `OpenVerificationRequestHandler` → `VerificationRequest` `AUTO_CHECK_PENDING` (the partial unique index guards INV-07). Nothing else happens in this transaction (Saga §3.2 step 2).
+4. **Worker, no transaction.** `VerificationAutoCheckWorker` (every 5 s) claims the request with `FOR UPDATE SKIP LOCKED`, then calls `AutomaticVerificationService.check(identity, mobile)` → `StubGovernmentRegistry` → all `UNAVAILABLE`.
+5. **Top-level tx A** `RecordAutoCheckResultHandler` → `VerificationRequest.recordAutoCheckResult(result)` → `MANUAL_REVIEW`; outbox `EmployerVerificationFailed(E, "REGISTRY_UNAVAILABLE")` (#21b, partition key E). **Top-level tx B** `SyncEmployerVerificationStatusHandler` → employer stays `PENDING` (no event). If tx B is lost, `VerificationStatusReconciler` repeats it within 5 min.
 6. **Downstream.** BC-14 adds E to the manual queue; BC-15 resolves recipients via `memberUserAccountIds(E)` and tells the employer what happens next (US-30 AC3). The owner sees `GET /employers/E/verification` → `{verificationStatus:"PENDING", requestState:"MANUAL_REVIEW", nextStepMessageKey:"verification.manual-review"}`.
-7. **Officer outcome** (continuation). BC-14 routes `reject(E, officer, reason)` → #49 → NTF sends `EMPLOYER_VERIFICATION_REJECTED` with the reason; the employer returns to `UNVERIFIED` and the OWNER may request re-verification.
+7. **Officer outcome** (continuation). BC-14 routes `reject(E, officer, reason)` → BC-05 `VerificationOfficerCommands.reject` sends `RejectVerification` (REQUIRES_NEW: `REJECTED` + #49) and then `SyncEmployerVerificationStatus` (REQUIRES_NEW: employer `UNVERIFIED`) → NTF sends `EMPLOYER_VERIFICATION_REJECTED` with the reason; the OWNER may request re-verification. There is no automatic decision while the case waits; BC-14 warns when the oldest open case is older than 5 working days (Q-SAGA-05).
 
-Tests: T-BC05-A04, A06, A07, A10, U08–U10, U21, I05, I06, I09; AC-BC05-05, 06, 08, 26.
+Tests: T-BC05-A04, A06, A07, A08, A10, A30, U08–U10, U21, I05, I06, I09; AC-BC05-05, 06, 08, 26, 34, 35.
 
 ### §14.2 Acceptance criteria
 
@@ -566,6 +595,11 @@ Tests: T-BC05-A04, A06, A07, A10, U08–U10, U21, I05, I06, I09; AC-BC05-05, 06,
 | AC-BC05-31 | `AddMember` grants the matching IAM role through `grantEmployerRole` before the membership is saved, and revokes it again if the save fails; `RemoveMember` revokes the IAM role and re-grants it if the save fails. | Q-GAP-09, XR-13, G-XQ-13 |
 | AC-BC05-32 | A RECRUITER can read `GET /employers/me`, the company profile and the verification status, but cannot change profile, media, documents or members (403 `_NOT_OWNER`). | G-XQ-34 |
 | AC-BC05-33 | All §8.1 payloads live in `contracts.events`, use kernel typed IDs, and contain no name, email or mobile. | NFR-39, XR-22, XR-23 |
+| AC-BC05-34 | The #20 handler only opens the request; the registry is called by `VerificationAutoCheckWorker` with no open transaction, and the result and the employer alignment are committed in two separate top-level transactions. A crash between the call and the result leaves the request `AUTO_CHECK_PENDING` for the next run. | US-29 AC3, US-30 AC1–AC3, Saga §3 (SAGA-EV-1, -2) |
+| AC-BC05-35 | `SyncEmployerVerificationStatus` writes only the `Employer`: open request → `PENDING`, `VERIFIED` → `VERIFIED` with method + #21a, `REJECTED` → `UNVERIFIED`; repeating it changes nothing and publishes nothing. Every officer decision is followed by this command in its own transaction. | US-30 AC2, US-31 AC3, Saga §3 (SAGA-EV-3) |
+| AC-BC05-36 | `approve` refuses with `EMPLOYER_NOT_ACTIVE` when the employer is `DEACTIVATED` or `BANNED`; the request stays open and no event is published. | INV-03, Saga §3.2 step 6 |
+| AC-BC05-37 | Every 5 min the reconciler aligns each employer whose `verificationStatus` disagrees with its latest request, one employer per transaction, and logs WARN after 3 failed attempts for the same employer. | Saga §3 (SAGA-EV-4) |
+| AC-BC05-38 | Manual review has no automatic decision or timeout; a case stays open until an officer decides (the age warning is BC-14's, Q-SAGA-05). | US-31, Q-SAGA-05 |
 
 ---
 
@@ -628,6 +662,8 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 | (G-XQ-09, XR-14) | AC-BC05-29 | recipients and member logins |
 | (G-XQ-34) | AC-BC05-32 | role matrix |
 | (NFR-39, XR-22/23) | AC-BC05-33 | |
+| US-29 AC3, US-30 AC1–AC3 (Saga Catalog §3) | AC-BC05-34, AC-BC05-35, AC-BC05-37 | worker, sync command, reconciler |
+| US-31 AC2–AC3 (Saga Catalog §3) | AC-BC05-35, AC-BC05-36, AC-BC05-38 | officer decision + alignment; no automatic decision (Q-SAGA-05) |
 
 ---
 
@@ -638,3 +674,4 @@ All questions are kept. Each one has a resolution line from gate G0 (`build/ques
 3. **`documentUrl` authorization.** BC-05 checks only that the document belongs to the employer; BC-14 checks the officer role before calling. The `officerId` is logged (INFO) for traceability, not authorised again.
 4. **`memberUserAccountIds` includes members of BANNED/DEACTIVATED employers** on purpose (BO must disable their logins; NTF must inform them of #21d/#51). Consumers that only want active employers must check `findByUserAccountId(...).employerStatus`.
 5. **#49 uses `aggregateType = "VerificationRequest"` with `aggregateId = employerId`** (as #21b). Ordering per employer therefore holds across both aggregates. No change needed elsewhere.
+6. **(G2) Q-SAGA-05 placement.** The orchestrator brief placed the 5-working-day WARN in BC-05; the approved Saga Catalog (slice SAGA-EV-5) places `VerificationQueueAgeMonitor` in BC-14, which owns the queue. This package follows the Saga Catalog: BC-05 only guarantees "no automatic decision" (AC-BC05-38) and exposes `openedAt`; BC-14 §7/§14 carries the monitor.

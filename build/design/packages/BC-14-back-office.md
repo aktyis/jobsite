@@ -10,9 +10,17 @@
 | Wave | 7 |
 | Tactical Design § | §13 (plus §2 rule 8, §2.1, §3, §7.2, §8 D6, §17, §19, §20 Q10) |
 | Stories | US-31, US-32 (revocation, routed part), US-52, US-53, US-54, US-55, US-57, US-58, US-59; US-61 **deferred** (G-EV-07) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 | Sources | TD §13, §2 rule 8 · EM (re-synced 2026-11-30) §2 #18, #21a, #21b, #34, #38, #39, #49–#51, §3 "Back-Office & Moderation", §4.4, §4.6, §6 · CSV row "Back-Office & Moderation" · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · 00-Shared-Foundations (revised) §5.5 K-47, §7.2, §8 · BC-01, BC-02, BC-04, BC-05, BC-07, BC-08, BC-10, BC-11 packages §9.3 |
+
+### Revision log (2026-12-03, G2 errata)
+
+- **Follow-up retry (Q-SAGA-03, Saga Catalog §7 step 4, slice SAGA-MA-1):** a failed IAM follow-up (login disable/enable after an accepted deactivate, ban, reinstate or reactivate) is stored as `admin_follow_up` PENDING and retried by `AdminFollowUpRetrier` every 5 min for 24 h; then `GAVE_UP` with an ERROR log and the admin list `GET /api/v1/admin/follow-ups?status=GAVE_UP`. Closes Appendix C-3 (new §5.4 model, INV-BC14-14, §7, §9.1, §10, §11, §12, AC-BC14-30, tests T-BC14-A39…A41, A44, I12).
+- **Verification queue age (Q-SAGA-05, Saga Catalog §3 step 11, slice SAGA-EV-5):** `VerificationQueueAgeMonitor` keeps the gauge `backoffice.verification_queue.oldest_age_seconds` and logs one WARN per case older than **5 working days** (Sunday–Thursday). No automatic decision (INV-BC14-15, §7, §9.1, AC-BC14-31, tests T-BC14-A42, A43). BC-05 keeps no timeout.
+- **CX-05 (consumer side):** all four paged readers (BC-04, BC-05, BC-07, BC-08) require `page ≥ 0`, `1 ≤ size ≤ 100` and throw `IllegalArgumentException` otherwise; BO validates `size ≤ 100` at its REST boundary (`BACK_OFFICE_INVALID_PAGE`, 400) so the precondition never fails at runtime; BC-05 `EMPLOYER_INVALID_PAGE` no longer exists (§9.2, §10).
+- **CX-06 (consumer side):** BC-07 `JobPostingAdminSummary` / `JobPostingView` and BC-08 `PartnerSummaryView` now carry typed IDs; the port adapters map 1:1 (§9.2).
+- Q-SAGA-02 (dead-letter replay in all profiles) is kernel/ops scope; BO adds no endpoint for it.
 
 ### Revision log (2026-11-30, G0 decisions)
 
@@ -191,6 +199,7 @@ Not seeded: `notification.*` (BC-15 uses application properties such as `jobsite
 | `VerificationQueueEntry` | `EmployerId employerId`, `String reason`, `QueueState state { PENDING, CONTACTED }`, `Instant enqueuedAt`, `AdminId lastOfficerId`, `Instant lastActionAt` | add on #21b; remove on #21a; remove after an ACCEPTED reject via BO (BC-05 publishes #49); `CONTACTED` after an ACCEPTED mark-contacted; back to `PENDING` after an ACCEPTED return-to-review |
 | `OnboardedPartnerEntry` | `PartnerId partnerId`, `String organizationName`, `Instant onboardedAt` | #34 (XR-25) |
 | `AdminReport` | `ReportTable(List<String> columns, List<List<String>> rows)` | query only (§7) |
+| `AdminFollowUp` (Q-SAGA-03; a BO-owned work item, not a domain aggregate) | `UUID id`, `UUID correlationId`, `AdminAction action { DISABLE_USER_ACCOUNT, ENABLE_USER_ACCOUNT }`, `UserAccountId targetUserAccountId`, `String reasonCode` (disable only), `AdminId adminId` (original admin), `FollowUpStatus status { PENDING, DONE, GAVE_UP }`, `int attempts`, `Instant nextAttemptAt`, `String lastError` (error code only), `Instant createdAt` | written by `AdminActionChain` when an IAM follow-up step is REJECTED with kind `UNAVAILABLE` or fails with an exception; updated by `AdminFollowUpRetrier` |
 
 ---
 
@@ -211,6 +220,8 @@ Not seeded: `notification.*` (BC-15 uses application properties such as `jobsite
 | INV-BC14-11 | An owner event already audited (e.g. #18 for a policy version BO changed) is not audited twice. | unique key `uq_audit_owner_event` + insert-if-absent | EM #18; US-59 AC4 |
 | INV-BC14-12 | A follow-up step runs only if the preceding owner step was ACCEPTED: IAM disable/enable after an accepted deactivate/ban/reinstate/reactivate (one step per member for employers); BC-07 `remove` after an accepted (or unnecessary) `suspend`. | `AdminActionExecutor.chain`, handlers | G-XQ-11, G-XQ-42 |
 | INV-BC14-13 | `ModerateJobPosting(REMOVE)` never calls BC-07 `remove` on a posting that is not `SUSPENDED`: it suspends first (if needed) with the same reason. | `ModerateJobPostingHandler` | G-XQ-42; BC-07 state machine |
+| INV-BC14-14 | **Follow-up retry (Q-SAGA-03).** An IAM follow-up step (disable/enable after an ACCEPTED deactivate/ban/reinstate/reactivate) that fails is stored once as `AdminFollowUp` PENDING (unique `(correlationId, action, targetUserAccountId)`) and retried every 5 min for at most 24 h; each retry is audited with the original admin and `correlationId`. Success → DONE; still failing at `createdAt + 24h` → GAVE_UP with one ERROR log. The owner change is never rolled back. | `AdminActionChain`, `AdminFollowUpRetrier` | G-XQ-11, Q-SAGA-03, Saga §7 |
+| INV-BC14-15 | **Verification queue age (Q-SAGA-05).** No case is decided automatically. When the oldest open queue entry is older than the SLA (5 working days, Sunday–Thursday, `jobsite.backoffice.verification-sla-working-days = 5`), one WARN is logged per entry (`employerId`, `enqueuedAt`), and the gauge `backoffice.verification_queue.oldest_age_seconds` always shows the oldest age. | `VerificationQueueAgeMonitor` | US-31, Q-SAGA-05, Saga §3 |
 
 ---
 
@@ -219,13 +230,15 @@ Not seeded: `notification.*` (BC-15 uses application properties such as `jobsite
 | Name | Kind | Signature | Rule |
 |---|---|---|---|
 | `AdminActionExecutor` | Application service | `<T> Result<AdminActionResult<T>> execute(AdminActionSpec spec, Supplier<Result<T>> ownerCall)`; `record AdminActionSpec(Actor actor, AdminAction action, AuditTargetType targetType, String targetId, String reason, String before, String after, UUID correlationId)`; `record AdminActionResult<T>(AdminAuditEntryId auditEntryId, ActionOutcome outcome, String ownerErrorCode, ErrorKind ownerErrorKind, T value /*null if REJECTED*/)` | 1) `AdminAccessPolicy.check(actor, action)`; 2) `ReasonPolicy` if required; 3) call owner (nested `send`, owner's own transaction, K-47); 4) `AdminAuditEntry.record(... outcome ...)`; 5) save + publish #38 in BO's transaction; 6) return **success** with the outcome (an owner rejection must not roll back the audit entry, K-41). `UNAVAILABLE` from the owner is audited as REJECTED with the owner code. A crash between step 3 and the BO commit loses the audit entry; the executor logs `AUDIT_PENDING action=… target=… correlationId=…` at INFO before step 3 and an ERROR on BO rollback (accepted risk, G-XQ-20). |
-| `AdminActionChain` | Application service (helper) | `CompositeAdminActionResult run(List<StepSpec> steps)`; `record CompositeAdminActionResult(UUID correlationId, List<AdminActionResult<?>> steps)` | Runs steps in order through `AdminActionExecutor` with one shared `correlationId`; stops after the first REJECTED step (INV-BC14-12). Idempotent follow-ups (IAM disable/enable are idempotent in BC-01) make a manual retry safe. |
+| `AdminActionChain` | Application service (helper) | `CompositeAdminActionResult run(List<StepSpec> steps)`; `record CompositeAdminActionResult(UUID correlationId, List<AdminActionResult<?>> steps)` | Runs steps in order through `AdminActionExecutor` with one shared `correlationId`; stops after the first REJECTED step (INV-BC14-12). Idempotent follow-ups (IAM disable/enable are idempotent in BC-01) make a retry safe. **A REJECTED IAM follow-up step with kind `UNAVAILABLE` (or an exception) is stored as `AdminFollowUp` PENDING** (insert-if-absent on `(correlationId, action, target)`) for automatic retry (Q-SAGA-03); a business rejection (e.g. `IDENTITY_ACCESS_ACCOUNT_NOT_FOUND`) is not retried and stays audited REJECTED. |
 | `AdminAccessPolicy` | Policy | `Result<Void> check(Actor actor, AdminAction action)` | action → allowed roles (table §10); `!actor.mfaVerified()` → `COMMON_MFA_REQUIRED` (403) |
 | `ReasonPolicy` | Specification | `Result<String> requireReason(String reason)` | trimmed, 1–1000 chars; else `BACK_OFFICE_REASON_REQUIRED` / `BACK_OFFICE_REASON_TOO_LONG` |
 | `SettingValueParser` | Domain service | `Result<String> canonicalize(SettingValueType t, String raw)` | INTEGER/DECIMAL/BOOLEAN (`true`/`false`, case-insensitive)/DURATION (ISO-8601)/STRING |
 | `VerificationQueueProjector` | Application service | `void onFailed(EmployerId, String reason, Instant at)`, `void onVerified(EmployerId)`, `void onRejected(EmployerId)`, `void onContacted(EmployerId, AdminId, Instant)`, `void onReturnedToReview(EmployerId, AdminId, Instant)` | upserts / deletes, idempotent |
 | `AdminReportService` | Application service (query) | `Result<ReportTable> generate(AdminReportType type, DateRange range)`; `AdminReportType { POSTINGS_BY_GOVERNORATE, POSTINGS_BY_REGION, POSTINGS_BY_OCCUPATION, POSTINGS_BY_CONTRACT_TYPE, POSTINGS_BY_SOURCE, POSTINGS_BY_SECTOR, POSTINGS_BY_INDUSTRY, REGISTRATIONS, TOP_SEARCHES, JOB_INTERACTIONS, SYSTEM_METRICS }`; `record DateRange(Instant from, Instant to)` | `POSTINGS_BY_*` with a BC-07 grouping (`GOVERNORATE`, `REGION`, `OCCUPATION`, `CONTRACT_TYPE`, `POSTING_SOURCE`) → `JobPostingStatisticsPort.countPublished`; `POSTINGS_BY_SECTOR`, `POSTINGS_BY_INDUSTRY`, `SYSTEM_METRICS` → `BACK_OFFICE_REPORT_NOT_AVAILABLE` (503; no source, G-XQ-10, BC-07 C-1); REGISTRATIONS: `ActivityReportPort.countByType` for seeker and employer registration types; TOP_SEARCHES: `topSearches(from, to, 50)`; JOB_INTERACTIONS: counts of view / save / apply types. `from >= to` → `BACK_OFFICE_INVALID_DATE_RANGE`. |
 | `CsvReportRenderer` | api-layer helper | `byte[] render(ReportTable t)` | RFC 4180, UTF-8 with BOM (Arabic in Excel) |
+| `AdminFollowUpRetrier` (Q-SAGA-03) | Application process (`application.process`, triggered by `infrastructure.scheduling.AdminFollowUpScheduler`, `fixedDelay` = `jobsite.backoffice.follow-up.retry-interval` = `PT5M`) | `void run()` | Claims due PENDING rows (`next_attempt_at ≤ now`, `FOR UPDATE SKIP LOCKED`); per row one top-level step through `AdminActionExecutor` with `Actor.system()` on behalf of the stored `adminId` and the stored `correlationId` (the role/MFA check of `AdminAccessPolicy` is skipped for this system path only; the original command passed it); success → DONE; failure → `attempts + 1`, `nextAttemptAt = now + 5 min`; `now ≥ createdAt + jobsite.backoffice.follow-up.give-up-after (PT24H)` → GAVE_UP + ERROR log (`correlationId`, action, target ID). IAM disable/enable are idempotent, so a retry after an unseen success is harmless. |
+| `VerificationQueueAgeMonitor` (Q-SAGA-05) | Application process (read-only, scheduled every 15 min) | `void run()` | Reads the oldest `verification_queue_entry`; sets the gauge `backoffice.verification_queue.oldest_age_seconds`; for each entry whose working-day age ≥ `jobsite.backoffice.verification-sla-working-days` (5; working days Sunday–Thursday, `WorkingDayCalendar`) and not yet warned, logs one WARN and sets `sla_warned_at`. Never changes the case. |
 | `Clock`, `IdGenerator` | injected | | |
 
 ---
@@ -264,6 +277,8 @@ Not consumed (EM §3): #49, #50, #51. BO already knows the outcome of its own co
 |---|---|---|
 | #21b | `OnEmployerVerificationFailed` | `AddToVerificationQueueHandler` |
 | #21a | `OnEmployerVerified` | `RemoveFromVerificationQueueHandler` |
+| (scheduled, every 5 min) | `infrastructure.scheduling.AdminFollowUpScheduler` → `application.process.AdminFollowUpRetrier` (Q-SAGA-03) | `AdminActionExecutor` per due follow-up |
+| (scheduled, every 15 min) | `infrastructure.scheduling.VerificationQueueAgeScheduler` → `application.process.VerificationQueueAgeMonitor` (Q-SAGA-05) | — (read-only + metric) |
 | #18 | `OnMatchingWeightsChanged` | `RecordOwnerEventAuditHandler` |
 | #34 | `OnPartnerOnboarded` | `RecordOnboardedPartnerHandler` |
 
@@ -276,7 +291,7 @@ All owner command methods return `Result<…>` (R3 amended, G-XQ-02); adapters p
 | `JobSeekerAdminPort` | BC-04 `JobSeekerAdminCommands`, `JobSeekerAdminReader` | `Result<Void> deactivate(JobSeekerId id, String reason, AdminId admin)` → `deactivate` (#9 byAdmin); `Result<Void> reactivate(JobSeekerId id, AdminId admin)` → `reactivate` (#48 byAdmin); `Optional<AccountSummary> findJobSeeker(JobSeekerId id)` → `findAccount`; `Page<AccountSummary> searchJobSeekers(String accountStatus, int page, int size)` → `search` |
 | `EmployerAdminPort` | BC-05 `EmployerAdminCommands`, `EmployerAdminReader`, `EmployerMembershipReader` | `Result<Void> deactivate(EmployerId id, AdminId admin, String reason)`; `Result<Void> ban(EmployerId id, AdminId admin, String reason)`; `Result<Void> reinstate(EmployerId id, AdminId admin)` (→ #51); `Result<Void> revokeVerification(EmployerId id, UserAccountId actingStaff, String reason)` → `revokeVerification` (→ #50; G-EV-03); `Page<AccountSummary> searchEmployers(String status, int page, int size)` → `EmployerAdminReader.search` (XR-16); `List<UserAccountId> memberAccounts(EmployerId id)` → `EmployerMembershipReader.memberUserAccountIds` (XR-14) |
 | `VerificationOfficerPort` | BC-05 `VerificationOfficerCommands`, `EmployerVerificationReader` | `Result<Void> approve(EmployerId id, UserAccountId officer)`; `Result<Void> reject(EmployerId id, UserAccountId officer, String reason)` (→ #49); `Result<Void> markContacted(EmployerId id, UserAccountId officer, String note)`; `Result<Void> returnToManualReview(EmployerId id, UserAccountId officer)` (XR-28); `Optional<VerificationCase> findOpenCase(EmployerId id)` (maps `VerificationCaseView` incl. documents); `Result<URI> documentUrl(EmployerId id, DocumentId doc, UserAccountId officer)` (XR-16; `EMPLOYER_DOCUMENT_NOT_FOUND`, `EMPLOYER_DOCUMENT_STORE_UNAVAILABLE`) |
-| `JobPostingModerationPort` | BC-07 `JobPostingModerationApi`, `JobPostingReader`, `JobPostingAdminReader` | `Result<Void> suspend(JobPostingId id, AdminId admin, String reason)`; `Result<Void> reinstate(JobPostingId id, AdminId admin)`; `Result<Void> remove(JobPostingId id, AdminId admin, String reason)` (SUSPENDED only); `Optional<PostingSummary> findPosting(JobPostingId id)` → `JobPostingReader.findById` (status, title, employer); `Page<PostingSummary> listPostings(Set<String> statuses, int page, int size)` → `JobPostingAdminReader.list` (size 1–100); `List<PostingStatusChange> statusHistory(JobPostingId id)` → `statusHistory` (XR-17) |
+| `JobPostingModerationPort` | BC-07 `JobPostingModerationApi`, `JobPostingReader`, `JobPostingAdminReader` | `Result<Void> suspend(JobPostingId id, AdminId admin, String reason)`; `Result<Void> reinstate(JobPostingId id, AdminId admin)`; `Result<Void> remove(JobPostingId id, AdminId admin, String reason)` (SUSPENDED only); `Optional<PostingSummary> findPosting(JobPostingId id)` → `JobPostingReader.findById` (status, title, employer); `Page<PostingSummary> listPostings(Set<String> statuses, int page, int size)` → `JobPostingAdminReader.list` (`page ≥ 0`, size 1–100, CX-05; typed IDs in `JobPostingAdminSummary`, CX-06); `List<PostingStatusChange> statusHistory(JobPostingId id)` → `statusHistory` (XR-17) |
 | `JobPostingStatisticsPort` | BC-07 `JobPostingAdminReader` | `Result<List<GroupCount>> countPublished(PostingGrouping by, Instant from, Instant to)`; `enum PostingGrouping { GOVERNORATE, REGION, OCCUPATION, CONTRACT_TYPE, POSTING_SOURCE }` → `countPublished(by.name(), from, to)`; `record GroupCount(String code, long count)` (XR-17) |
 | `MatchingPolicyPort` | BC-11 `org.jobsite.matching.contracts.api.MatchingPolicyAdminApi` | `Result<Integer> adjust(Map<MatchingFactor, BigDecimal> weights, int threshold, String reason, AdminId admin)` (returns the new version; adapter maps factor enum names to BC-11 criterion-name keys); `Result<Integer> rollBack(int toVersion, String reason, AdminId admin)`; `MatchingPolicySummary activePolicy()`; `List<MatchingPolicySummary> history()` (newest first); `MatchingFactor { SKILLS, EDUCATION, TRAINING, LOCATION, EXPERIENCE, SALARY }` (US-59 AC2) (XR-20). Until BC-11's revision removes `PolicyChangeOutcome`, the adapter maps it (`newVersion` / `errorCode`) to `Result` (Appendix C-2). |
 | `TaxonomyAdministrationPort` | BC-02 `TaxonomyAdministration` | `Result<TaxonomyVersion> publishRelease(AdminId admin)` → `publishRelease(AdminId)` (BC-02 C-2) |
@@ -332,7 +347,8 @@ Every routed command: input carries `Actor actor` (kernel); output `Result<Admin
 | `RecordOwnerEventAudit` | `(AdminAction action, AuditTargetType type, String targetId, AdminId changedBy, String reason, Instant at)` | `Result<Void>` | — (insert-if-absent) | #38 (only if inserted) | system (#18) |
 | `RecordOnboardedPartner` | `(PartnerId id, String organizationName, Instant at)` | `Result<Void>` | — | — | system (#34) |
 | Query `SearchJobSeekers` | `(String accountStatus, int page, int size, Actor actor)` | `Result<Page<AccountSummary>>` | `BACK_OFFICE_UPSTREAM_UNAVAILABLE` (503) | — | ADMIN |
-| Query `SearchEmployers` | `(String status, int page, int size, Actor actor)` | `Result<Page<AccountSummary>>` (company name, status, verification status, member count) | `_UPSTREAM_UNAVAILABLE` (503), `BACK_OFFICE_INVALID_PAGE` (400) | — | ADMIN |
+| Query `SearchEmployers` | `(String status, int page, int size, Actor actor)` | `Result<Page<AccountSummary>>` (company name, status, verification status, member count) | `_UPSTREAM_UNAVAILABLE` (503), `BACK_OFFICE_INVALID_PAGE` (400; BO checks `page ≥ 0`, `1 ≤ size ≤ 100` before calling the reader, CX-05) | — | ADMIN |
+| Query `ListAdminFollowUps` | `(FollowUpStatus status /*nullable*/, int page, int size, Actor actor)` | `Result<Page<AdminFollowUpView>>`; `AdminFollowUpView(UUID id, UUID correlationId, String action, UUID targetUserAccountId, UUID adminId, String status, int attempts, Instant nextAttemptAt, String lastErrorCode, Instant createdAt)` | `BACK_OFFICE_INVALID_PAGE` (400) | — | ADMIN (Q-SAGA-03) |
 | Query `GetAccessHistory` | `(UserAccountId target, int limit, Actor actor)` | `Result<List<AccessHistoryItem>>` | `_UPSTREAM_UNAVAILABLE` | — | ADMIN |
 | Query `ListVerificationQueue` | `(QueueState state /*nullable*/, int page, int size, Actor actor)` | `Result<Page<VerificationQueueItem>>` (oldest first) | — | — | VERIFICATION_OFFICER, ADMIN |
 | Query `GetVerificationCase` | `(EmployerId employerId, Actor actor)` | `Result<VerificationCase>` (details + document list) | `BACK_OFFICE_NOT_IN_QUEUE` (404), `_UPSTREAM_UNAVAILABLE` | — | VERIFICATION_OFFICER, ADMIN |
@@ -362,6 +378,7 @@ Schema `back_office`. No cross-schema FKs (all target IDs are plain columns).
 | `moderation_case` | `id uuid not null`, `job_posting_id uuid not null`, `decision varchar(16) not null`, `reason varchar(1000) not null`, `moderator_id uuid not null`, `decided_at timestamptz not null`, `outcome varchar(16) not null`, `owner_error_code varchar(100) null`, `audit_entry_id uuid not null`, `suspend_audit_entry_id uuid null`, `version bigint not null` | `id` | `ix_moderation_case_job (job_posting_id, decided_at desc)` |
 | `verification_queue_entry` | `employer_id uuid not null`, `reason varchar(500) null`, `state varchar(16) not null`, `enqueued_at timestamptz not null`, `last_officer_id uuid null`, `last_action_at timestamptz null` | `employer_id` | `ix_vq_state_enqueued (state, enqueued_at)` |
 | `onboarded_partner` | `partner_id uuid not null`, `organization_name varchar(200) not null`, `onboarded_at timestamptz not null` | `partner_id` | — |
+| `admin_follow_up` (Q-SAGA-03) | `id uuid not null`, `correlation_id uuid not null`, `action varchar(48) not null`, `target_user_account_id uuid not null`, `reason_code varchar(32) null`, `admin_id uuid not null`, `status varchar(8) not null` (`PENDING`, `DONE`, `GAVE_UP`), `attempts int not null default 0`, `next_attempt_at timestamptz not null`, `last_error varchar(100) null` (error code only), `created_at timestamptz not null`, `updated_at timestamptz not null` | `id` | `uq_follow_up (correlation_id, action, target_user_account_id)`; `ix_follow_up_due (next_attempt_at) WHERE status = 'PENDING'`; `ix_follow_up_status (status, created_at)` |
 | `outbox`, `inbox` | kernel (Foundations §6.2, §6.3) | | |
 
 **Flyway**
@@ -369,6 +386,9 @@ Schema `back_office`. No cross-schema FKs (all target IDs are plain columns).
 - `V2__system_setting.sql`: `system_setting`, `system_setting_change`, the 18 seed rows of §5.2 with AR/EN descriptions.
 - `V3__moderation_case.sql`.
 - `V4__read_models.sql`: `verification_queue_entry`, `onboarded_partner`.
+- `V5__admin_follow_up.sql` (Q-SAGA-03): `admin_follow_up`; `ALTER TABLE verification_queue_entry ADD COLUMN sla_warned_at timestamptz null` (Q-SAGA-05).
+
+Application properties: `jobsite.backoffice.follow-up.retry-interval=PT5M`, `jobsite.backoffice.follow-up.give-up-after=PT24H`, `jobsite.backoffice.verification-sla-working-days=5`, `jobsite.backoffice.verification-age-check-interval=PT15M`.
 
 ---
 
@@ -409,6 +429,7 @@ Base `/api/v1/admin` (Foundations §3.6). `AdminMfaFilter` returns 403 `COMMON_M
 | GET | `/admin/partners?status&page&size` | ADMIN | — | `Page<PartnerSummaryResponse>` | 200 | 503 |
 | POST | `/admin/partners/{partnerId}/approval` \| `/recommendation` \| `/suspension` \| `/reinstatement` | ADMIN | `{recommended}` / `ReasonRequest` as needed | `AdminActionResponse` | 200 | owner codes |
 | GET | `/admin/compliance/purge-runs?limit` | ADMIN | — | `List<PurgeRunResponse>` | 200 | 503 |
+| GET | `/admin/follow-ups?status&page&size` | ADMIN | — | `Page<AdminFollowUpResponse>` | 200 | 400 `BACK_OFFICE_INVALID_PAGE`; 403 (Q-SAGA-03) |
 | GET | `/admin/reports/{reportType}?from&to` | ADMIN | `Accept: text/csv` or `application/json` | CSV file (`Content-Disposition: attachment`) or `ReportTableResponse` | 200 | 400 `_INVALID_DATE_RANGE`; 406; 503 `BACK_OFFICE_REPORT_NOT_AVAILABLE` |
 
 ---
@@ -476,6 +497,12 @@ Fakes for every port in §9.2 (configurable to return success or a given owner `
 | T-BC14-A36 | fake EMP `documentUrl(E, D, V)` → URI; E in queue | `GetVerificationDocumentUrl(E, D)` | URI returned; officer passed as `UserAccountId`; E not in queue → `BACK_OFFICE_NOT_IN_QUEUE` |
 | T-BC14-A37 | fake BC-10 `recentRuns(10)` → 2 runs | `ListPurgeRuns(10)` | 2 rows with status and counts |
 | T-BC14-A38 | seeker S; fake JSP reactivate success | `ReactivateJobSeeker(S)` | JSP `reactivate` (→ #48 by BC-04) then IAM `enableUserAccount(UserAccountId(S))`; 2 audit entries |
+| T-BC14-A39 | employer E with members [O, R]; IAM double fails for R (`IDENTITY_ACCESS_PROVIDER_UNAVAILABLE`) | `BanEmployer(E)` | O disabled; R step audited REJECTED; exactly one `admin_follow_up` PENDING for (correlationId, DISABLE_USER_ACCOUNT, R) with `nextAttemptAt = now + 5 min`; a second failure of the same step does not add a row (T-SAGA-ModerationAction-05) |
+| T-BC14-A40 | PENDING follow-up for R; IAM double recovers; variant: still failing at `createdAt + 24h` (fixed `Clock`) | `AdminFollowUpRetrier.run()` | R disabled; follow-up DONE; one audit entry ACCEPTED (`DISABLE_USER_ACCOUNT`, original admin, original `correlationId`) and one #38; variant: `GAVE_UP`, one ERROR log, listed by `ListAdminFollowUps(GAVE_UP)` (T-SAGA-ModerationAction-06) |
+| T-BC14-A41 | PENDING follow-up with `nextAttemptAt` in the future; one DONE | retrier run | no IAM call for either; `attempts` unchanged |
+| T-BC14-A42 | #21b for E at `t0`, #21b for E2 at `t0 + 1d`; fixed clock at `t0 + 5 working days − 1 min`, then `+ 2 min`, then later again; then an accepted reject for E | `VerificationQueueAgeMonitor.run()` each time | gauge = age of E's entry; no WARN before the SLA; exactly one WARN for E after it (none repeated on later runs); after E leaves the queue the gauge = age of E2 (Q-SAGA-05; T-SAGA-EmployerVerification-08) |
+| T-BC14-A43 | entry enqueued Thursday 16:00 | monitor at the next Wednesday 15:59 / Thursday 16:01 (Friday and Saturday are not working days) | no WARN / one WARN (5 working days, Sunday–Thursday) |
+| T-BC14-A44 | `ListAdminFollowUps(GAVE_UP)` as ADMIN; as VERIFICATION_OFFICER | query | ADMIN: the given-up rows (IDs, action, attempts, `lastError` code only); officer: `COMMON_FORBIDDEN` |
 
 ### §13.3 Integration (Testcontainers PostgreSQL) — `T-BC14-I##`
 
@@ -492,6 +519,7 @@ Fakes for every port in §9.2 (configurable to return success or a given owner `
 | T-BC14-I09 | Audit search on 10 000 rows by admin + date | uses `ix_audit_admin_at` (EXPLAIN), < 500 ms |
 | T-BC14-I10 | K-47 with real `TransactionalCommandBus` and a test owner module whose handler commits a row in its own schema and then returns `Failure`, and a second variant where BO's transaction is forced to roll back after the owner call | variant 1: owner row absent (owner rolled back), BO audit row REJECTED present; variant 2: owner row present (own committed transaction), BO audit absent and an ERROR log line with the correlation ID (accepted risk, G-XQ-20) |
 | T-BC14-I11 | `GET /admin/reports/POSTINGS_BY_SECTOR` | 503 problem+json `BACK_OFFICE_REPORT_NOT_AVAILABLE`; no audit row |
+| T-BC14-I12 | two retrier instances concurrently over 3 due follow-ups | each follow-up attempted once per run (`FOR UPDATE SKIP LOCKED`); unique key `uq_follow_up` rejects a duplicate PENDING row |
 
 ---
 
@@ -543,6 +571,8 @@ Fakes for every port in §9.2 (configurable to return success or a given owner `
 | AC-BC14-27 | A verification officer or admin can revoke an employer's verification with a mandatory reason; the command passes the acting staff `UserAccountId` to BC-05, which publishes #50 (badge removal BC-12, notice BC-15); the action is audited. | A28, U10 | US-32 AC3; G-EV-03 |
 | AC-BC14-28 | Each owner call of an admin action runs in the owner's own transaction (K-47): an owner failure never rolls back BO's audit entry, and a BO failure after the owner committed loses only the audit entry (logged at ERROR). | I10, A02 | G-XQ-20 |
 | AC-BC14-29 | An admin can view recent activity-retention purge runs (compliance evidence). | A37 | US-81 AC3 (BC-10 owns the purge); XR-44 |
+| AC-BC14-30 | A failed IAM follow-up after an accepted deactivate/ban/reinstate/reactivate is retried automatically every 5 minutes for 24 hours and audited on success; after 24 hours it is marked given up, logged at ERROR and listed at `GET /api/v1/admin/follow-ups?status=GAVE_UP`. | A39, A40, A41, A44, I12 | US-52 AC2, AC4; G-XQ-11; Q-SAGA-03 |
+| AC-BC14-31 | The verification queue exposes the age of its oldest open case as a metric and logs one WARN per case that waits longer than 5 working days; no case is decided automatically. | A42, A43 | US-31; Q-SAGA-05 |
 
 ---
 
@@ -572,7 +602,7 @@ No BLOCKING question remains.
 
 | Story AC | Package AC | Notes |
 |---|---|---|
-| US-31 AC1 | AC-BC14-01 | document URLs via BC-05 `documentUrl` (XR-16) |
+| US-31 AC1 | AC-BC14-01, AC-BC14-31 | document URLs via BC-05 `documentUrl` (XR-16); queue age warning (Q-SAGA-05) |
 | US-31 AC2 | AC-BC14-02 | incl. return to manual review (XR-28) |
 | US-31 AC3 | AC-BC14-03 | state change BC-05; rejection notice via #49 → BC-15 (G-EV-02) |
 | US-31 AC4 | AC-BC14-04 | |
@@ -580,7 +610,7 @@ No BLOCKING question remains.
 | US-52 AC1 | AC-BC14-05 | |
 | US-52 AC2 | AC-BC14-06 | "approve" = US-31 approval (BC14-Q11) |
 | US-52 AC3 | gap: admin create/edit of core entities deferred (G-HQ-06) | "manage" = routed commands |
-| US-52 AC4 | AC-BC14-07 | G-XQ-11 |
+| US-52 AC4 | AC-BC14-07, AC-BC14-30 | G-XQ-11; automatic follow-up retry (Q-SAGA-03) |
 | US-53 AC1 | AC-BC14-08 | |
 | US-53 AC2 | AC-BC14-09 | |
 | US-53 AC3 | AC-BC14-10 | |
@@ -616,5 +646,5 @@ No BLOCKING question remains.
 |---|---|---|
 | C-1 | **Staff account creation is not audited in BO.** G-XQ-13 says ADMIN creates staff accounts; BC-01 implements this as its own endpoint `POST /api/v1/admin/staff-accounts` (and role assign/revoke, incl. granting `PARTNER`, BC-08 C-1), audited only in the BC-01 access log. `IdentityProvider` has no `createStaffAccount`, so BO cannot route it and no #38 / `AdminAuditEntry` is written, although US-54 AC1 asks that admin actions be in the admin audit log. Options: (a) accept the BC-01 access log as the audit for identity administration; (b) BC-01 adds `Result<UserAccountId> createStaffAccount(...)` and admin `assignRole`/`revokeRole` routing via BO, and BO adds the conditional `CreateStaffAccount` (§10) plus `ASSIGN_ROLE`/`REVOKE_ROLE` actions. BC-14 assumes (a) until decided. | Orchestrator / human; BC-01 if (b) |
 | C-2 | BC-11 is not yet revised: its `MatchingPolicyAdminApi` still returns `PolicyChangeOutcome`. BC-14's port assumes the XR-02/XR-20 shape `Result<Integer>`; until BC-11 changes, only the BC-14 adapter maps. Weight map keys: BC-14 sends the `MatchingFactor` names (`SKILLS`, …); BC-11 must accept exactly these as criterion names. | BC-11 reviser |
-| C-3 | Multi-step admin actions (ban/deactivate/reinstate + per-member IAM calls; remove = suspend + remove) are not atomic across modules (K-47). A follow-up failure leaves e.g. a banned employer whose member can still log in until the admin retries. BO reports the failed step; no automatic retry or saga exists in Phase 1. Consider listing "ModerationAction follow-ups" in `Saga_Catalog.md` (Phase 2b). | Architect (Phase 2b) |
+| C-3 | Multi-step admin actions (ban/deactivate/reinstate + per-member IAM calls; remove = suspend + remove) are not atomic across modules (K-47). A follow-up failure leaves e.g. a banned employer whose member can still log in until the admin retries. BO reports the failed step; no automatic retry or saga exists in Phase 1. Consider listing "ModerationAction follow-ups" in `Saga_Catalog.md` (Phase 2b). **Closed (G2, Q-SAGA-03):** Saga Catalog §7 step 4; automatic retry every 5 min for 24 h (`AdminFollowUpRetrier`, INV-BC14-14). | Architect (Phase 2b) |
 | C-4 | BC-05 `memberUserAccountIds` returns members "whatever the employer status is"; Foundations §8.3 says "active members". BO needs all members (to disable/enable logins); BC-15 is fine with either. Foundations wording should follow the provider. | Architect (Foundations §8.3) |

@@ -10,8 +10,16 @@
 | Wave | 3 (with BC-07) |
 | Tactical Design § | §10 (plus §2, §3, §8.2, §20 Q2) |
 | Stories | US-49, US-50, US-51 (AC1–2; AC3 is BC-07) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (revised 2026-11-30) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+
+**Revision log (2026-12-03, G2 errata)**
+
+- `ignoreUnchangedHash` (Q-SAGA-06): ADMIN may start an import run with `ignoreUnchangedHash = true`; every compliant row is then published as #35 even if its hash is unchanged, so a row that JP rejected for a platform-side reason (e.g. a taxonomy code fixed later) can be re-imported without editing the file. Partner users keep the normal behaviour; a partner user sending `true` gets 403 `COMMON_FORBIDDEN`. Local command option only; no contract change (§7, §10, §11, §12, new AC-BC08-17, tests T-BC08-A15, A16).
+- Stuck-run reclaim (Saga Catalog §6, slice SAGA-PI-1): a run `RUNNING` with `started_at` older than `jobsite.partner.import.stuck-after` (default `PT30M`) is reclaimed by `ImportRunWorker` with a WARN and processed again from row 1; rows already published are skipped by the hash (§7, §11, new AC-BC08-18, test T-BC08-A17).
+- CX-06: `PartnerSummaryView.partnerId` is the kernel `PartnerId` (§9.3). CX-05: `PartnerDirectoryReader.list` requires `page ≥ 0`, `1 ≤ size ≤ 100`, else `IllegalArgumentException` (§9.3). CX-13: Appendix C-2 is closed (the Event Map already lists `sourceName` on #35).
+- CX-07: no payload enum is defined by BC-08; enums inside the kernel `CanonicalJobPosting` follow Foundations §6.5 item 7 (a new constant = `JobImportedFromPartnerV2`).
+
 
 **Revision log (2026-11-30)**
 
@@ -193,8 +201,8 @@ Kept outside the aggregate (TD §2 rule 3, TD §10.1 "optional collection or sep
 | `PartnerJobFeed` | Inbound port (`domain.port`) | `Stream<RawPartnerJob> read(FeedSource source)`; `sealed interface FeedSource permits UploadedFile`; `record UploadedFile(String fileName, String contentType, byte[] content)` | Phase 1 adapter `CsvPartnerJobFeedAdapter` (UTF-8, header row = partner field names, RFC 4180). Push/pull adapters plug in later (Phase 2) without domain change. |
 | `OnboardingGuideLink` | Domain port (`domain.port`) | `Optional<URI> findOnboardingGuide(Language lang)` | Adapter calls BC-06 `ContentQueries.findArticleUrl("partner-onboarding-guide", lang)` (XR-18). Slug configured as `partner-integration.onboarding-guide-slug`. |
 | `PartnerJobSiteFactory` | Factory | `Result<PartnerJobSite> register(PartnerId id, OrganizationName name, WebsiteUrl site, TechnicalContact contact, UserAccountId contactUser, Instant now)` | creates REGISTERED with no mappings |
-| `ImportPartnerFileService` | Application service | `Result<ImportRunSummary> startImport(PartnerId id, UploadedFile file, Actor actor)` | Checks access, partner APPROVED + ACTIVE mapping, file size; stores the file in `import_run.file_content` and creates the run with status `QUEUED`; returns 202 data immediately (G-XQ-41). |
-| `ImportRunWorker` | Application service (scheduled, every 10 s, one run at a time per partner) | `void processNext()` | Picks the oldest `QUEUED` run → `RUNNING`; reads rows through `PartnerJobFeed`; per row sends `ImportPartnerJob` (one transaction each, K-41); records row errors; at the end sets counts, status `COMPLETED` (or `FAILED` if the file is unreadable), clears `file_content`. |
+| `ImportPartnerFileService` | Application service | `Result<ImportRunSummary> startImport(PartnerId id, UploadedFile file, boolean ignoreUnchangedHash, Actor actor)` | Checks access, partner APPROVED + ACTIVE mapping, file size; `ignoreUnchangedHash = true` only for role `ADMIN`, else `COMMON_FORBIDDEN` (Q-SAGA-06); stores the file in `import_run.file_content` and the flag in `import_run.ignore_unchanged_hash`, and creates the run with status `QUEUED`; returns 202 data immediately (G-XQ-41). |
+| `ImportRunWorker` | Application service (scheduled, every 10 s, one run at a time per partner) | `void processNext()` | **Reclaim first (SAGA-PI-1):** a run `RUNNING` with `started_at < now − stuck-after` (`jobsite.partner.import.stuck-after`, default `PT30M`) is claimed again (`FOR UPDATE SKIP LOCKED`), its row errors and counts are reset, `started_at = now`, and it is processed again from row 1; WARN `partner import run reclaimed runId=… partnerId=…`. Rows already published in the lost attempt are skipped by the hash (counted as unchanged); with `ignoreUnchangedHash` they are published again, which JP applies idempotently (G-XQ-40). Otherwise picks the oldest `QUEUED` run → `RUNNING`; reads rows through `PartnerJobFeed`; per row sends `ImportPartnerJob` (one transaction each, K-41) with the run's `ignoreUnchangedHash`; records row errors; at the end sets counts, status `COMPLETED` (or `FAILED` if the file is unreadable), clears `file_content`. |
 | `Clock` | injected | `java.time.Clock` | UTC |
 
 **Aggregate methods:** `approve(AdminId admin, Instant now)`, `setMoLRecommended(boolean value, AdminId admin)`, `suspend(AdminId admin, String reason, Instant now)`, `reinstate(AdminId admin, Instant now)`, `saveDraftMapping(Set<FieldMapping> mappings, Instant now) : Result<Integer /*version*/>`, `activateMapping(int version, StandardSchema schema, Instant now) : Result<Void>` (error lists missing fields), `importJob(RawPartnerJob raw, PartnerJobTranslator t, SourceTagger tagger, JobSchemaCompliancePort compliance, Instant now) : Result<TaggedJob>` (records `JobImportedFromPartner`), `pullEvents()`.
@@ -251,10 +259,11 @@ public interface PartnerAdministrationApi {           // used by BC-14 only (adm
 
 public interface PartnerDirectoryReader {             // used by BC-14 admin panel
     Optional<PartnerSummaryView> findById(PartnerId id);
+    /** page ≥ 0, 1 ≤ size ≤ 100; otherwise IllegalArgumentException (precondition, CX-05). */
     Page<PartnerSummaryView> list(Set<String> statuses /*empty = all*/, int page, int size);   // XR-30, XR-50
 }
 
-public record PartnerSummaryView(UUID partnerId, String organizationName, URI website,
+public record PartnerSummaryView(PartnerId partnerId /* kernel typed ID, CX-06 */, String organizationName, URI website,
                                  String status, boolean molRecommended, Integer activeMappingVersion,
                                  Instant registeredAt, Instant approvedAt) {}
 ```
@@ -276,15 +285,15 @@ Commands from users carry the kernel `Actor actor`; admin commands carry `AdminI
 | `ReinstatePartner` | `ReinstatePartnerCommand(AdminId adminId, PartnerId id)` | `Result<Void>` | `…NOT_FOUND`, `…INVALID_TRANSITION` | – | ADMIN via BC-14 |
 | `SaveDataMapping` | `SaveDataMappingCommand(Actor actor, PartnerId id, Set<FieldMapping> mappings)` | `Result<Integer>` (draft version) | `…NOT_FOUND`, `PARTNER_INTEGRATION_NOT_PARTNER_USER`, `PARTNER_INTEGRATION_DUPLICATE_STANDARD_FIELD`, `…VALIDATION_FAILED` | – | PARTNER (own), ADMIN |
 | `ActivateDataMapping` | `ActivateDataMappingCommand(Actor actor, PartnerId id, int version)` | `Result<Void>` | `…NOT_FOUND`, `…NOT_PARTNER_USER`, `PARTNER_INTEGRATION_MAPPING_NOT_FOUND`, `PARTNER_INTEGRATION_REQUIRED_FIELDS_UNMAPPED` (with `missingFields[]`), `PARTNER_INTEGRATION_INVALID_TRANSITION` | – | PARTNER (own), ADMIN |
-| `ImportPartnerFile` | `ImportPartnerFileCommand(Actor actor, PartnerId id, UploadedFile file)` | `Result<ImportRunSummary>` (status `QUEUED`) | `…NOT_FOUND`, `…NOT_PARTNER_USER`, `PARTNER_INTEGRATION_PARTNER_NOT_APPROVED`, `PARTNER_INTEGRATION_NO_ACTIVE_MAPPING`, `PARTNER_INTEGRATION_FILE_UNREADABLE` (not UTF-8 / no header), `PARTNER_INTEGRATION_FILE_TOO_LARGE` | – (rows are processed by `ImportRunWorker`) | PARTNER (own), ADMIN |
-| `ImportPartnerJob` (internal, per row) | `ImportPartnerJobCommand(PartnerId id, UUID importRunId, RawPartnerJob raw)` | `Result<ExternalJobRef>` | `PARTNER_INTEGRATION_TRANSFORM_FAILED`, `PARTNER_INTEGRATION_SCHEMA_ORG_NONCOMPLIANT` (with BC-07 violations), `PARTNER_INTEGRATION_BACKLINK_MISSING`, `PARTNER_INTEGRATION_IDENTIFIER_MISSING`, `PARTNER_INTEGRATION_PARTNER_NOT_APPROVED` (suspended during the run), `PARTNER_INTEGRATION_UNCHANGED` (skip, not an error) | `JobImportedFromPartner` | system |
+| `ImportPartnerFile` | `ImportPartnerFileCommand(Actor actor, PartnerId id, UploadedFile file, boolean ignoreUnchangedHash /* ADMIN only, Q-SAGA-06 */)` | `Result<ImportRunSummary>` (status `QUEUED`) | `COMMON_FORBIDDEN` (`ignoreUnchangedHash = true` by a non-ADMIN), `…NOT_FOUND`, `…NOT_PARTNER_USER`, `PARTNER_INTEGRATION_PARTNER_NOT_APPROVED`, `PARTNER_INTEGRATION_NO_ACTIVE_MAPPING`, `PARTNER_INTEGRATION_FILE_UNREADABLE` (not UTF-8 / no header), `PARTNER_INTEGRATION_FILE_TOO_LARGE` | – (rows are processed by `ImportRunWorker`) | PARTNER (own), ADMIN |
+| `ImportPartnerJob` (internal, per row) | `ImportPartnerJobCommand(PartnerId id, UUID importRunId, RawPartnerJob raw, boolean ignoreUnchangedHash)` (with `true` the hash comparison is skipped, the hash is still stored) | `Result<ExternalJobRef>` | `PARTNER_INTEGRATION_TRANSFORM_FAILED`, `PARTNER_INTEGRATION_SCHEMA_ORG_NONCOMPLIANT` (with BC-07 violations), `PARTNER_INTEGRATION_BACKLINK_MISSING`, `PARTNER_INTEGRATION_IDENTIFIER_MISSING`, `PARTNER_INTEGRATION_PARTNER_NOT_APPROVED` (suspended during the run), `PARTNER_INTEGRATION_UNCHANGED` (skip, not an error) | `JobImportedFromPartner` | system |
 | Query `GetStandardJobSchema` | `GetStandardJobSchemaQuery(Language lang)` | `Result<StandardJobSchemaView>` (PI DTO: fields + `onboardingGuideUrl`) | – | – | PARTNER, ADMIN |
 | Query `GetPartner` | `GetPartnerQuery(Actor actor, PartnerId id)` | `Result<PartnerDetailsView>` | `…NOT_FOUND`, `…NOT_PARTNER_USER` | – | PARTNER (own), ADMIN |
 | Query `ListPartners` | `ListPartnersQuery(Set<PartnerStatus> statuses, int page, int size)` | `Result<Page<PartnerSummaryView>>` | – | – | ADMIN |
 | Query `GetDataMappings` | `GetDataMappingsQuery(Actor actor, PartnerId id)` | `Result<List<DataMappingVersionView>>` | `…NOT_FOUND`, `…NOT_PARTNER_USER` | – | PARTNER (own), ADMIN |
 | Query `GetImportRun` | `GetImportRunQuery(Actor actor, PartnerId id, UUID importRunId)` | `Result<ImportRunView>` (status, counts, PI row errors) | `…NOT_FOUND`, `PARTNER_INTEGRATION_IMPORT_RUN_NOT_FOUND` | – | PARTNER (own), ADMIN |
 
-`ImportRunSummary(UUID importRunId, String status /*QUEUED, RUNNING, COMPLETED, FAILED*/, int totalRows, int accepted, int rejected, int unchanged)`; `ImportRunView` adds `List<RowError(int rowNumber, String code, String field, String message)>`. "Accepted" means PI published #35; whether JP applied it is not reported here (G-XQ-41).
+`ImportRunSummary(UUID importRunId, String status /*QUEUED, RUNNING, COMPLETED, FAILED*/, boolean ignoreUnchangedHash, int totalRows, int accepted, int rejected, int unchanged)`; `ImportRunView` adds `List<RowError(int rowNumber, String code, String field, String message)>`. "Accepted" means PI published #35; whether JP applied it is not reported here (G-XQ-41).
 
 ---
 
@@ -298,12 +307,12 @@ Schema `partner_integration`. No foreign keys to other schemas.
 | `data_mapping_version` | `partner_id uuid not null` (FK → `partner_job_site.id`), `version int not null`, `state varchar(16) not null`, `saved_at timestamptz not null`, `activated_at timestamptz null`, `retired_at timestamptz null` | `(partner_id, version)` | partial unique `uq_mapping_one_active (partner_id) where state='ACTIVE'`; partial unique `uq_mapping_one_draft (partner_id) where state='DRAFT'` |
 | `field_mapping` | `partner_id uuid not null`, `version int not null` (FK → `data_mapping_version`), `standard_field varchar(64) not null`, `partner_field varchar(255) not null`, `transform jsonb null` | `(partner_id, version, standard_field)` | – |
 | `external_job_reference` | `partner_id uuid not null`, `external_job_ref varchar(255) not null`, `first_imported_at timestamptz not null`, `last_imported_at timestamptz not null`, `last_payload_hash char(64) not null` | `(partner_id, external_job_ref)` | – |
-| `import_run` | `id uuid`, `partner_id uuid not null`, `started_by uuid not null`, `file_name varchar(255) not null`, `file_content bytea null` (cleared when the run ends), `status varchar(16) not null` (`QUEUED, RUNNING, COMPLETED, FAILED`), `queued_at timestamptz not null`, `started_at timestamptz null`, `finished_at timestamptz null`, `total_rows int`, `accepted int`, `rejected int`, `unchanged int` | `id` | `ix_import_run_partner (partner_id, queued_at desc)`; `ix_import_run_queue (status, queued_at) where status in ('QUEUED','RUNNING')` |
+| `import_run` | `id uuid`, `partner_id uuid not null`, `started_by uuid not null`, `file_name varchar(255) not null`, `file_content bytea null` (cleared when the run ends), `status varchar(16) not null` (`QUEUED, RUNNING, COMPLETED, FAILED`), `ignore_unchanged_hash boolean not null default false` (Q-SAGA-06), `reclaim_count int not null default 0` (SAGA-PI-1), `queued_at timestamptz not null`, `started_at timestamptz null`, `finished_at timestamptz null`, `total_rows int`, `accepted int`, `rejected int`, `unchanged int` | `id` | `ix_import_run_partner (partner_id, queued_at desc)`; `ix_import_run_queue (status, queued_at) where status in ('QUEUED','RUNNING')` |
 | `import_row_error` | `import_run_id uuid not null` (FK), `row_number int not null`, `code varchar(64) not null`, `field varchar(64) null`, `message text not null` | `(import_run_id, row_number, code)` | – |
 | `outbox` | as 00-Shared-Foundations §6 (`id, aggregate_type, aggregate_id, event_type, event_version, payload jsonb, occurred_at, correlation_id, causation_id, partition_key, published_at`) | `id` | `ix_outbox_unpublished` |
 | `inbox` | `event_id uuid, event_type, received_at, processed_at` | `event_id` | – |
 
-**Flyway** `V1__partner_integration_init.sql`: schema → `partner_job_site` → `data_mapping_version` → `field_mapping` → `external_job_reference` → `import_run` → `import_row_error` → `outbox` → `inbox` → indexes.
+**Flyway** `V1__partner_integration_init.sql`: schema → `partner_job_site` → `data_mapping_version` → `field_mapping` → `external_job_reference` → `import_run` (incl. `ignore_unchanged_hash`, `reclaim_count`) → `import_row_error` → `outbox` → `inbox` → indexes. Application property `jobsite.partner.import.stuck-after=PT30M`.
 
 **Repositories:** `PartnerJobSiteRepository` (`findById`, `findByContactUserAccountId`, `save` with outbox), `ExternalJobReferenceStore` (`findHash`, `upsert`), `ImportRunStore` (application: `create`, `claimNextQueued`, `recordRowError`, `finish`).
 
@@ -322,7 +331,7 @@ Base `/api/v1/partners`. Admin commands are routed through BC-14 (`PartnerAdmini
 | GET | `/api/v1/partners/{id}/data-mappings` | PARTNER (own), ADMIN | – | `List<DataMappingResponse>` | 200 | 403; 404 |
 | PUT | `/api/v1/partners/{id}/data-mappings/draft` | PARTNER (own), ADMIN | `SaveDataMappingRequest(mappings[{partnerField, standardField, transform{type, pattern?, table?, separator?}}])` | `DataMappingResponse` (with `unmappedRequiredFields[]` as a warning) | 200 | 400 `…VALIDATION_FAILED` / `…DUPLICATE_STANDARD_FIELD`; 403; 404 |
 | POST | `/api/v1/partners/{id}/data-mappings/{version}/activate` | PARTNER (own), ADMIN | – | `DataMappingResponse` | 200 | 403; 404 `…MAPPING_NOT_FOUND`; 409 `…INVALID_TRANSITION`; 422 `…REQUIRED_FIELDS_UNMAPPED` (`missingFields[]`) |
-| POST | `/api/v1/partners/{id}/imports` | PARTNER (own), ADMIN | `multipart/form-data` field `file` (CSV) | `ImportRunSummaryResponse` (status `QUEUED`) + `Location: …/imports/{runId}` | **202** (always asynchronous, G-XQ-41) | 400 `…FILE_UNREADABLE`; 403; 404; 409 `…PARTNER_NOT_APPROVED` / `…NO_ACTIVE_MAPPING`; 413 `…FILE_TOO_LARGE` |
+| POST | `/api/v1/partners/{id}/imports` | PARTNER (own), ADMIN | `multipart/form-data` field `file` (CSV); optional field `ignoreUnchangedHash` (boolean, default `false`; `true` only for ADMIN, Q-SAGA-06) | `ImportRunSummaryResponse` (status `QUEUED`) + `Location: …/imports/{runId}` | **202** (always asynchronous, G-XQ-41) | 400 `…FILE_UNREADABLE`; 403 (incl. `COMMON_FORBIDDEN` for `ignoreUnchangedHash=true` by a partner user); 404; 409 `…PARTNER_NOT_APPROVED` / `…NO_ACTIVE_MAPPING`; 413 `…FILE_TOO_LARGE` |
 | GET | `/api/v1/partners/{id}/imports/{runId}` | PARTNER (own), ADMIN | – | `ImportRunResponse` (status + counts + row errors) | 200 | 403; 404 `…IMPORT_RUN_NOT_FOUND` |
 
 ---
@@ -372,6 +381,9 @@ Base `/api/v1/partners`. Admin commands are routed through BC-14 (`PartnerAdmini
 | T-BC08-A12 | partner suspended while its run is `RUNNING` | remaining rows rejected with `…PARTNER_NOT_APPROVED`; rows already accepted keep their events; no change to existing postings (G-XQ-40) |
 | T-BC08-A13 | `PartnerDirectoryReader.list({APPROVED}, 0, 10)` with 3 approved of 5 | kernel `Page(items=3, page=0, size=10, totalItems=3)` |
 | T-BC08-A14 | `JobSchemaComplianceAdapter` with a BC-07 fake returning 2 `ComplianceViolationView`s | `ComplianceOutcome(false, 2 issues)` with field names unchanged; `standardSchema()` maps every BC-07 property to a `StandardField` (unknown property → startup failure) |
+| T-BC08-A15 | a file already imported once (3 rows, hashes stored) | `ImportPartnerFile(…, ignoreUnchangedHash=true)` as ADMIN; worker run | run `ignoreUnchangedHash=true`; 3 `JobImportedFromPartner` events, `unchanged=0`; hashes still stored (Q-SAGA-06) |
+| T-BC08-A16 | partner user (owner) | `ImportPartnerFile(…, ignoreUnchangedHash=true)`; then with `false` | `COMMON_FORBIDDEN`, no run created; with `false` → `QUEUED` and the normal hash skip applies |
+| T-BC08-A17 | run `RUNNING` since `now − 31 min`, 2 of 4 rows already published (hashes stored); a second run of the same partner `RUNNING` since `now − 5 min` (other partner) | `ImportRunWorker.processNext()` | stale run reclaimed, one WARN, `reclaim_count = 1`; rows 1–2 counted unchanged, rows 3–4 published; run `COMPLETED`; the 5-minute run is not touched (T-SAGA-PartnerJobIngest-06) |
 
 ### §13.3 Integration (Testcontainers PostgreSQL + Flyway)
 
@@ -429,6 +441,8 @@ Tests: T-BC08-U12–U19, A04–A06, A11, I05–I07, I12.
 | AC-BC08-13 | Re-importing an unchanged row publishes no event. | G-XQ-40 |
 | AC-BC08-14 | `POST /partners/{id}/imports` always answers 202 with a run ID; `GET …/imports/{runId}` shows status, counts and PI row errors only. | G-XQ-41 |
 | AC-BC08-15 | One IAM user can be the contact of only one partner; a second registration by the same user fails with 409 `PARTNER_INTEGRATION_USER_ALREADY_PARTNER`. | G-XQ-13 |
+| AC-BC08-17 | An ADMIN can start an import with `ignoreUnchangedHash = true`; every compliant row of that run is published as #35 even when its hash is unchanged. Partner users cannot set the option (403 `COMMON_FORBIDDEN`). | Q-SAGA-06, G-XQ-40, US-51 AC3 |
+| AC-BC08-18 | A run left `RUNNING` for longer than `stuck-after` (default 30 min) is reclaimed with a WARN and completed; rows already published are not published again (hash), so a worker crash never leaves a run stuck. | Saga §6 (SAGA-PI-1) |
 | AC-BC08-16 | No BC-08 domain or contracts class depends on BC-07 types; #35 carries the kernel `CanonicalJobPosting`; `PartnerOnboarded` passes the R18 personal-data name check. | XR-04, XR-25 (ArchUnit) |
 
 ---
@@ -483,7 +497,8 @@ Global: Q-PROC-01 answered (additive-only).
 | US-50 AC4 | AC-BC08-07, AC-BC08-14 (CSV import per Q-DOM-02; push FR-24 / pull FR-100 out of scope) |
 | US-51 AC1 | AC-BC08-08 |
 | US-51 AC2 | AC-BC08-09 (display on listing: BC-12) |
-| US-51 AC3 | AC-BC08-10, AC-BC08-11, AC-BC08-13 (lifecycle, re-import, search and matching rules: BC-07 AC-BC07-20/32, BC-12, BC-11) |
+| US-51 AC3 | AC-BC08-10, AC-BC08-11, AC-BC08-13, AC-BC08-17 (lifecycle, re-import, search and matching rules: BC-07 AC-BC07-20/32, BC-12, BC-11; admin override Q-SAGA-06) |
+| Saga Catalog §6 (PartnerJobIngest) | AC-BC08-18 |
 | Conformance (no US) | AC-BC08-16 |
 
 ---
@@ -493,5 +508,6 @@ Global: Q-PROC-01 answered (additive-only).
 | # | Note | Affects |
 |---|---|---|
 | C-1 | G-XQ-13 says "PARTNER: the role exists, but no Phase 1 endpoint requires it; the registering user holds the PARTNER role". BC-08 reads this as: `POST /partners` requires role `PARTNER`; all other partner endpoints authorise by ownership (`contactUserAccountId`) or ADMIN. Granting `PARTNER` to a user is an ADMIN action in BC-01/BC-14 (`assignRole`). Please confirm BC-01/BC-14 allow ADMIN to assign `PARTNER`; otherwise registration has no possible caller. | BC-01, BC-14 |
-| C-2 | Event Map #35 "key payload" still lists `partnerId, externalJobRef, canonicalJob (Schema.org), sourceUrl` without `sourceName`, although G-XQ-08 accepted it as a version 1 field. Orchestrator to update the EM payload column. | Event Map |
+| C-2 | Event Map #35 "key payload" still lists `partnerId, externalJobRef, canonicalJob (Schema.org), sourceUrl` without `sourceName`, although G-XQ-08 accepted it as a version 1 field. Orchestrator to update the EM payload column. **Closed (CX-13, G2):** the Vault EM already lists `sourceName` (v1, G-XQ-08). | Event Map |
+| C-4 | (G2) `ignoreUnchangedHash` is a BC-08-local option. BC-14 has no route for partner imports (ADMIN calls the BC-08 REST endpoint directly, as before); if BC-14 later wraps imports, it passes the flag through. | FYI BC-14 |
 | C-3 | The BC-07 `StandardFieldView.property` names must stay 1:1 with the kernel `CanonicalJobPosting` component names, because the PI adapter maps them to `StandardField` and fails at startup on an unknown name (T-BC08-A14). | BC-07, FND |

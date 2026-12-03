@@ -11,8 +11,13 @@
 | Wave | 1 |
 | Tactical Design § | §11 (plus §2, §2.1, §3 shared kernel, §13.1 BO routing `PublishTaxonomyRelease`, §17, §19 D7, §20 Q7) |
 | Stories | US-56; partial: US-37 |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (draft), 2026-11-30 (revision) |
+| Status | **REVISED (G2 errata, 2026-12-03)** |
+| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata) |
+
+**Revision log (2026-12-03, G2 errata)**
+- New reference list `LANGUAGE_LEVEL` (ordered, `order` = rank): `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`. Added to `ReferenceListKey`, §5.4, `V3`, and seeded in **all environments** in baseline release 1 (`V4`, §11 table). It is the provider for BC-07 `TaxonomyCodeChecker` (language requirement `levelCode`) and BC-09 `LanguageProficiencyView.levelCode` (CX-04, G2 §N). New AC-BC02-19, tests T-BC02-U20, T-BC02-I12; T-BC02-I01/I09 updated.
+- `TaxonomyVersion` serialises as a JSON **number** on the wire (#36 `taxonomyVersion`, `SkillView.lastChangedInVersion`, `TaxonomyReleaseView.version`) once the kernel `KernelJacksonModule` writes single-`long` value-object records as numbers (CX-02). New test T-BC02-I13. BC-09 aligns its `long` fields to `TaxonomyVersion` (CX-03).
+- Payload enums `TaxonomyItemType` and `ChangeType` are closed sets: adding a constant is breaking and needs `TaxonomyUpdatedV2` (CX-07, Foundations §6.5 item 7). Adding a `ReferenceListKey` constant (api enum, not in an event payload) stays an additive API change.
 
 **Revision log (2026-11-30)**
 - #36 `TaxonomyUpdated` is now `TaxonomyUpdated(TaxonomyVersion taxonomyVersion, List<TaxonomyChange> changes)` with enums `TaxonomyItemType` and `ChangeType` in `contracts.events`; `aggregateId()` = `"taxonomy"` so releases are delivered in version order (XR-24, XR-23). BC-02 owns this shape (BC09-Q09 closed, G.5).
@@ -52,7 +57,7 @@
 | **Skill Type** | `HARD` / `SOFT` classification of a skill. (Primary/secondary importance belongs to a seeker's `SkillEntry`, BC-04.) | DDD "Skill Type", TD §6.1 |
 | **Occupation** | A standardized job type in the occupations catalog (ISCO-08 hierarchy), identified by `OccupationCode`. | DDD "Occupation" |
 | **Training Program** | A standardized training or certification entry, identified by `TrainingProgramCode`. | DDD "Training Program" |
-| **Reference List** | A named list of reference values (`EDUCATION_LEVEL`, `INDUSTRY`, `COMPANY_SIZE`, `GOVERNORATE`, `LOCALITY`) with codes, labels, order and optional attributes. | TD §11.1, G-XQ-24 |
+| **Reference List** | A named list of reference values (`EDUCATION_LEVEL`, `INDUSTRY`, `COMPANY_SIZE`, `GOVERNORATE`, `LOCALITY`, `LANGUAGE_LEVEL`) with codes, labels, order and optional attributes. | TD §11.1, G-XQ-24 |
 | **Governorate** | Item of the `GOVERNORATE` list (ISO 3166-2:PS code) with attribute `region` = `WEST_BANK` or `GAZA` (NFR-162). | G-XQ-24 |
 | **Locality** | Item of the flat `LOCALITY` list; optional in a kernel `Location`, never defaulted. | G-XQ-24, Foundations K-15 |
 | **Synonym** | An alternative term (in AR or EN) that means a skill; used by CVA to normalize mentions. | TD §11.1 |
@@ -122,8 +127,8 @@ Sync calls *→ TAX `TaxonomyReader` are listed in Event Map §6 (re-synced 2026
 
 | Field | Java type | Notes |
 |---|---|---|
-| `key` | `ReferenceListKey` enum `EDUCATION_LEVEL, INDUSTRY, COMPANY_SIZE, GOVERNORATE, LOCALITY` | enum per XR-47; a new list is a code change |
-| `ordered` | `boolean` | `true` for `EDUCATION_LEVEL`, `COMPANY_SIZE` |
+| `key` | `ReferenceListKey` enum `EDUCATION_LEVEL, INDUSTRY, COMPANY_SIZE, GOVERNORATE, LOCALITY, LANGUAGE_LEVEL` | enum per XR-47; a new list is a code change (`LANGUAGE_LEVEL` added by CX-04) |
+| `ordered` | `boolean` | `true` for `EDUCATION_LEVEL`, `COMPANY_SIZE`, `LANGUAGE_LEVEL` (`order` = rank, CX-04) |
 | `allowedAttributes` | `Map<String, Set<String>>` | `GOVERNORATE`: `region ∈ {WEST_BANK, GAZA}` (required); others: none |
 | `items` | `List<ReferenceItem>` | entity `ReferenceItem(ReferenceCode code, LocalizedText label, int order, Map<String,String> attributes, TaxonomyItemStatus status)` |
 
@@ -229,7 +234,7 @@ Envelope: TD §2.1. Versioning: **additive-only** (Q-PROC-01).
 |---|---|---|---|---|
 | `TaxonomyUpdated` | 36 | `PublishTaxonomyRelease` | `record TaxonomyUpdated(TaxonomyVersion taxonomyVersion, List<TaxonomyChange> changes)`; `record TaxonomyChange(TaxonomyItemType itemType, String code, ChangeType changeType)`; `enum TaxonomyItemType { SKILL, OCCUPATION, TRAINING_PROGRAM, REFERENCE_ITEM }`; `enum ChangeType { ADDED, RENAMED, RETIRED, SYNONYM_CHANGED }` | `TaxonomyRelease` / constant `"taxonomy"` (`aggregateId()` returns `"taxonomy"`; one ordering key → releases are processed in version order, Foundations §6.3.5) |
 
-All four types live in `org.jobsite.taxonomy.contracts.events`. `taxonomyVersion` serializes as a JSON number (kernel `TaxonomyVersion(long)`). BC-02 is the source of truth for this shape (XR-24); consumers that do not care about `REFERENCE_ITEM` (BC-09) ignore those entries.
+All four types live in `org.jobsite.taxonomy.contracts.events`. `taxonomyVersion` serializes as a JSON number (kernel `TaxonomyVersion(long)`; the kernel `KernelJacksonModule` writes a single-`long` value-object record as a number and reads it through the canonical constructor, so K-12 validation runs, CX-02). `TaxonomyItemType` and `ChangeType` are closed sets: a new constant is a breaking change and needs `TaxonomyUpdatedV2` (CX-07, Foundations §6.5 item 7). BC-02 is the source of truth for this shape (XR-24); consumers that do not care about `REFERENCE_ITEM` (BC-09) ignore those entries.
 Not published (CSV lists them, Event Map does not; G-XQ-37): `SkillAdded`, `SkillRetired`.
 Subscribers (Event Map #36): CVA re-normalize; JD refresh filters; JSP / JP flag references to retired items.
 
@@ -281,7 +286,7 @@ public interface TaxonomyAdministration {                                // call
 }
 
 // DTO records and enums
-public enum ReferenceListKey { EDUCATION_LEVEL, INDUSTRY, COMPANY_SIZE, GOVERNORATE, LOCALITY }
+public enum ReferenceListKey { EDUCATION_LEVEL, INDUSTRY, COMPANY_SIZE, GOVERNORATE, LOCALITY, LANGUAGE_LEVEL }  // LANGUAGE_LEVEL: CX-04
 public enum SkillType { HARD, SOFT }
 public enum TaxonomyItemStatus { ACTIVE, RETIRED }
 public record SkillView(SkillCode code, String labelAr, String labelEn, SkillType skillType,
@@ -356,8 +361,8 @@ Schema `taxonomy`. Foreign keys only inside the schema. All version columns are 
 **Flyway outline**
 - `V1__taxonomy_init.sql` — `create extension if not exists pg_trgm`; tables, indexes.
 - `V2__taxonomy_release_immutable.sql` — trigger rejecting `UPDATE`/`DELETE` on `taxonomy_release` and `taxonomy_release_change`.
-- `V3__seed_reference_lists.sql` — lists `EDUCATION_LEVEL (ordered)`, `INDUSTRY`, `COMPANY_SIZE (ordered)`, `GOVERNORATE`, `LOCALITY` (items of the first three and `LOCALITY` are loaded by CSV, BC02-Q05).
-- `V4__seed_baseline_governorates.sql` — **all environments**: baseline release 1 (`published_by` = nil UUID, no change set, no outbox row, INV-BC02-09 exception) adding the 16 `GOVERNORATE` items below.
+- `V3__seed_reference_lists.sql` — lists `EDUCATION_LEVEL (ordered)`, `INDUSTRY`, `COMPANY_SIZE (ordered)`, `GOVERNORATE`, `LOCALITY`, `LANGUAGE_LEVEL (ordered)` (items of the first three and `LOCALITY` are loaded by CSV, BC02-Q05).
+- `V4__seed_baseline_governorates.sql` — **all environments**: baseline release 1 (`published_by` = nil UUID, no change set, no outbox row, INV-BC02-09 exception) adding the 16 `GOVERNORATE` items and the 5 `LANGUAGE_LEVEL` items below (CX-04). The contracts are not locked yet and no environment has run V4, so the language levels go into the same baseline release (no V5).
 - `R__seed_fixture_release.sql` *(dev/test profile only)* — small fixture published as release 2 (BC02-Q05), incl. a few `LOCALITY` items.
 
 Baseline `GOVERNORATE` items (codes ISO 3166-2:PS; `order` = table order):
@@ -382,6 +387,18 @@ Baseline `GOVERNORATE` items (codes ISO 3166-2:PS; `order` = table order):
 | `PS-RFH` | Rafah | رفح | GAZA |
 
 Labels to be confirmed by MoL/PEF before go-live (operational, through a normal release if changed).
+
+Baseline `LANGUAGE_LEVEL` items (CX-04, G2 §N; ordered list, `order` = rank, lowest first; no attributes):
+
+| Order | Code | label_en | label_ar |
+|---|---|---|---|
+| 1 | `BASIC` | Basic | أساسي |
+| 2 | `INTERMEDIATE` | Intermediate | متوسط |
+| 3 | `ADVANCED` | Advanced | متقدم |
+| 4 | `FLUENT` | Fluent | طليق |
+| 5 | `NATIVE` | Native | لغة أم |
+
+Codes and order are fixed by G2. The Arabic labels need native review (same rule as the kernel messages, G1); a label change is a normal release. Consumers compare levels by `order` (`referenceList(LANGUAGE_LEVEL).items[].order`), never by code text.
 
 ---
 
@@ -441,6 +458,7 @@ All under `/api/v1`. Read endpoints are public (GUEST and all roles); admin endp
 | T-BC02-U16 | draft {add S1, rename S2, retire S3, synonyms S4} | `ReleaseApplier.apply(v=7)` | changes = [S1 ADDED, S2 RENAMED, S3 RETIRED, S4 SYNONYM_CHANGED]; items carry `lastChangedInVersion=7` | INV-09 |
 | T-BC02-U17 | CSV with 3 rows, row 2 missing `label_ar` | parse | `TAXONOMY_CSV_INVALID`, rowErrors = [{row 2, LABEL_REQUIRED}], nothing returned | INV-12 |
 | T-BC02-U18 | `GOVERNORATE` list | add item without `region`; with `region=SINAI`; with `region=GAZA`; `INDUSTRY` item with `region=GAZA` | `ATTRIBUTE_INVALID`; `ATTRIBUTE_INVALID`; ok; `ATTRIBUTE_INVALID` | INV-15, AC-16 |
+| T-BC02-U20 | `ReferenceList(LANGUAGE_LEVEL, ordered=true)` with the 5 baseline items | add item `C2` with order 3; add `FLUENT` again; add item with `region=GAZA` | `ORDER_INVALID`; `CODE_ALREADY_EXISTS`; `ATTRIBUTE_INVALID` | INV-07, INV-15, AC-19 |
 | T-BC02-U19 | contract mapping | map domain `ReleaseChange(REFERENCE_ITEM, "GOVERNORATE:PS-NBS", RENAMED)` to `TaxonomyChange` | same enum names and code; `TaxonomyUpdated.aggregateId()` = `"taxonomy"` | AC-15 |
 
 ### §13.2 Application
@@ -467,7 +485,7 @@ Doubles: in-memory repositories, `RecordingOutbox`, fixed `Clock`, `Actor` fixtu
 
 | ID | Scenario | Expected | Trace |
 |---|---|---|---|
-| T-BC02-I01 | Flyway V1–V4 (with `db/kernel`) | schema `taxonomy` incl. `outbox`, `inbox`; `pg_trgm` present; no cross-schema FK; 5 reference lists | §11 |
+| T-BC02-I01 | Flyway V1–V4 (with `db/kernel`) | schema `taxonomy` incl. `outbox`, `inbox`; `pg_trgm` present; no cross-schema FK; 6 reference lists | §11 |
 | T-BC02-I02 | Publish release | item updates, `taxonomy_release`, `taxonomy_release_change`, change set status and outbox row committed in one transaction; injected failure rolls all back | AC-05, AC-07 |
 | T-BC02-I03 | Two concurrent `PublishTaxonomyRelease` | one succeeds, other `TAXONOMY_CONCURRENT_PUBLISH` (PK on version / optimistic lock); versions contiguous | AC-06 |
 | T-BC02-I04 | `UPDATE taxonomy_release` | trigger exception | AC-06 |
@@ -475,7 +493,9 @@ Doubles: in-memory repositories, `RecordingOutbox`, fixed `Clock`, `Actor` fixtu
 | T-BC02-I06 | Second OPEN change set | `ux_change_set_open` violation | INV-10 |
 | T-BC02-I07 | Search 10,000 seeded skills by 3-letter AR prefix | < 200 ms, uses trigram index | AC-02, DoD-4 |
 | T-BC02-I08 | MockMvc `POST /taxonomy-imports` with CSV (UTF-8 BOM, Arabic labels) | 201, proposals stored with correct Arabic text | AC-08 |
-| T-BC02-I09 | After V4 on an empty DB: `currentVersion()`, `referenceList(GOVERNORATE)`, outbox | version 1; 16 ACTIVE items, 11 `WEST_BANK` + 5 `GAZA`, both labels non-blank; outbox empty | AC-16, AC-18 |
+| T-BC02-I09 | After V4 on an empty DB: `currentVersion()`, `referenceList(GOVERNORATE)`, `referenceList(LANGUAGE_LEVEL)`, outbox | version 1; 16 ACTIVE governorates, 11 `WEST_BANK` + 5 `GAZA`, both labels non-blank; 5 ACTIVE language levels; outbox empty | AC-16, AC-18, AC-19 |
+| T-BC02-I12 | After V4: `referenceList(LANGUAGE_LEVEL, false)` | `ordered = true`; codes in order `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE` with `order` 1…5; `introducedInVersion = 1`; `FLUENT` present and ACTIVE, `C1` absent | AC-19, CX-04 |
+| T-BC02-I13 | Relay serialises a #36 with `TaxonomyVersion(5)`; MockMvc `GET` of a skill and of release 5 | outbox payload `"taxonomyVersion":5` (JSON number, not an object); REST `lastChangedInVersion` and `version` are numbers; deserialising `{"taxonomyVersion":0}` fails K-12 validation | AC-15, CX-02 |
 | T-BC02-I10 | Relay delivers releases 5 and 6 published back-to-back | both envelopes have `aggregateId = "taxonomy"`; consumer test double receives 5 before 6 | AC-15 |
 | T-BC02-I11 | MockMvc admin endpoint with stub header `roles=ADMIN;mfa=false` / `roles=JOB_SEEKER` | 403 `COMMON_MFA_REQUIRED` / 403 `COMMON_FORBIDDEN` | AC-10 |
 
@@ -518,6 +538,7 @@ Tests: T-BC02-U13, U16, U19, A02, A03, I02, I03, I10.
 | AC-BC02-16 | `referenceList(GOVERNORATE)` returns the governorates, each with attribute `region` = `WEST_BANK` or `GAZA`; a governorate without a valid region cannot be added or published. | G-XQ-24, NFR-162 |
 | AC-BC02-17 | `referenceList(LOCALITY)` is a flat list (no parent) loadable through CSV import and published like any other reference item. | G-XQ-24 |
 | AC-BC02-18 | A fresh installation already contains baseline release 1 with the 16 governorates (no #36 emitted for it). | G-XQ-24 |
+| AC-BC02-19 | `referenceList(LANGUAGE_LEVEL)` returns the ordered list `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE` (order = rank 1…5) in every environment from baseline release 1; it is the only source of valid language-level codes for BC-07 and BC-09. | CX-04, G2 §N |
 
 ---
 
@@ -550,7 +571,7 @@ No question remains open for BC-02.
 | US-56 AC3 | AC-BC02-05, AC-BC02-06, AC-BC02-07, AC-BC02-15 | "matching data updated" = CVA reacts to #36 (BC-09); BO audit BC02-Q02 |
 | US-56 AC4 | AC-BC02-08, AC-BC02-09 | |
 
-Additional (design) ACs: AC-BC02-10 (DoD-5), AC-BC02-11, AC-BC02-12, AC-BC02-13 (TD §11.1), AC-BC02-14 (D7), AC-BC02-15 (XR-24), AC-BC02-18 (G-XQ-24).
+Additional (design) ACs: AC-BC02-10 (DoD-5), AC-BC02-11, AC-BC02-12, AC-BC02-13 (TD §11.1), AC-BC02-14 (D7), AC-BC02-15 (XR-24, CX-02 wire format), AC-BC02-18 (G-XQ-24), AC-BC02-19 (CX-04; serves US-37 AC1 language requirements via BC-07).
 
 ---
 
@@ -562,3 +583,4 @@ Additional (design) ACs: AC-BC02-10 (DoD-5), AC-BC02-11, AC-BC02-12, AC-BC02-13 
 | C-2 | `TaxonomyAdministration.publishRelease` now takes kernel `AdminId` instead of `UUID`; the BC-14 `TaxonomyAdministrationPort` adapter maps. | BC-14 reviser (adapter only) |
 | C-3 | Baseline release 1 is created by migration without a #36. Consumers that build state only from #36 (BC-12 filter values, BC-09) must read `currentVersion()` / `referenceList(...)` on start-up or on first use, not wait for an event. | FYI 09, 12 |
 | C-4 | Governorate Arabic/English labels in §11 are a build seed; MoL/PEF should confirm the official spellings before go-live (operational change through a normal release). | Human (non-blocking) |
+| C-5 | (G2) `ReferenceListKey.LANGUAGE_LEVEL` exists from baseline release 1 (CX-04). BC-07 `TaxonomyCodeChecker` and BC-09 language profiles call `referenceList(LANGUAGE_LEVEL, …)`; the `LANGUAGE_LEVEL` Arabic labels need native review before release. | FYI 07, 09; Human (labels, non-blocking) |
