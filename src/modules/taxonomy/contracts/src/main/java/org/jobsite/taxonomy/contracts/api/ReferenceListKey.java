@@ -6,5 +6,10 @@ public enum ReferenceListKey {
   INDUSTRY,
   COMPANY_SIZE,
   GOVERNORATE,
-  LOCALITY
+  LOCALITY,
+  /**
+   * Language proficiency levels for language requirements (BC-07) and profiles (BC-09). An ordered
+   * list: {@code order} is the rank (G2, contracts review CX-04).
+   */
+  LANGUAGE_LEVEL
 }
