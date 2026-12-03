@@ -14,8 +14,10 @@ public interface JobSeekerAdminReader {
    * Seeker accounts, optionally filtered by status.
    *
    * @param accountStatus status name, or {@code null} for all
-   * @param page zero-based page
-   * @param size page size
+   * @param page zero-based page, at least 0
+   * @param size page size, 1 to 100 (Foundations §3.6)
+   * @throws IllegalArgumentException if {@code page < 0} or {@code size} is outside 1 to 100 (a
+   *     caller bug: BC-14 validates paging at its own REST boundary)
    */
   Page<JobSeekerAccountSummary> search(String accountStatus, int page, int size);
 }

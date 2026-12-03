@@ -15,8 +15,10 @@ public interface PartnerDirectoryReader {
    * A page of partners.
    *
    * @param statuses {@code PartnerStatus} names (REGISTERED, APPROVED, SUSPENDED); empty = all
-   * @param page zero-based page number
-   * @param size page size
+   * @param page zero-based page, at least 0
+   * @param size page size, 1 to 100 (Foundations §3.6)
+   * @throws IllegalArgumentException if {@code page < 0} or {@code size} is outside 1 to 100 (a
+   *     caller bug: BC-14 validates paging at its own REST boundary)
    */
   Page<PartnerSummaryView> list(Set<String> statuses, int page, int size);
 }
