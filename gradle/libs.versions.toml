@@ -20,6 +20,8 @@ springdoc = "2.8.17"
 opensearch-java = "3.11.0"
 opensearch-testcontainers = "2.1.4"
 tika = "3.4.0"
+# AWS SDK v2 BOM (Q-BC03-PL-03): 2.59.4 released 2026-11-18 (>= 2 weeks old at 2026-12-03).
+aws-sdk = "2.59.4"
 commons-csv = "1.14.1"
 jacoco = "0.8.13"
 
@@ -40,6 +42,7 @@ pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-pl
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+aws-sdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
 
 # Spring (versions from the Spring Boot BOM)
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }
@@ -65,11 +68,18 @@ httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5" }
 tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika" }
 tika-parsers = { module = "org.apache.tika:tika-parsers-standard-package", version.ref = "tika" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+# S3BlobStorage / S3PresignedUrlIssuer (Q-BC03-PL-03); version from aws-sdk-bom (use platform(libs.aws.sdk.bom)).
+aws-sdk-s3 = { module = "software.amazon.awssdk:s3" }
+# TikaTesseractExtractionEngine (Q-BC03-PL-04) uses tika-core + tika-parsers above; the Tesseract binary comes from the OS (host Dockerfile).
 
 # Tests
 testcontainers-junit = { module = "org.testcontainers:junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
 opensearch-testcontainers = { module = "org.opensearch:opensearch-testcontainers", version.ref = "opensearch-testcontainers" }
+# MinIOContainer (Q-BC03-PL-03); version from testcontainers-bom.
+testcontainers-minio = { module = "org.testcontainers:minio" }
+# System.Logger -> SLF4J bridge for log capture in acceptance tests (Q-BC03-PL-08); version from the Spring Boot BOM.
+slf4j-jdk-platform-logging = { module = "org.slf4j:slf4j-jdk-platform-logging" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj = { module = "org.assertj:assertj-core" }
