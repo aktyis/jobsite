@@ -4,10 +4,20 @@
 |---|---|
 | Scope | Cross-cutting contract for all 15 modules, the shared kernel (`src/building-blocks`), the host and the test suites |
 | Author | `architect` (Phase 0b step 1) |
-| Status | **REVISED (G2 errata, 2026-12-03)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata) |
-| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
+| Status | **REVISED (wave 1 decisions, 2026-12-03)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata and the wave 1 decisions) |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03; wave 1 decisions 2026-12-03) |
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
+
+### Revision log (2026-12-03, wave 1 decisions)
+
+Scope: §1.3, §5.5, §6.2, §7.3, §9.1 (`build/questions.md` §O). Text only; section numbers unchanged.
+
+- **§6.2 item 2 (Q-BC03-PL-07, human):** new named multi-aggregate exception "BC-03 seeker document purge on #8", bound: all documents of one seeker.
+- **§1.3, §7.3 (Q-BC03-PL-03/04, human):** Tesseract `ara+eng` OCR (`TikaTesseractExtractionEngine`, fallback `tika`) and an S3 `DocumentStore` adapter (AWS SDK v2, tested against MinIO) are in Phase 1; the runtime default stays `LocalFileDocumentStore`.
+- **§9.1 (P3-HTTP-STATUS):** a module may map specific codes to statuses with no `ErrorKind` (410, 413, 422) in its own controller advice, keeping problem+json and `code`; no kernel change.
+- **§9.1 (Q-BC01-P01):** an UNAUTHENTICATED refiner failure keeps its non-blank module code; otherwise `COMMON_UNAUTHENTICATED`.
+- **§5.5 (Q-BC01-P02):** schedulers may run a top-level send under a given `MessageContext` (new K-48).
 
 ### Revision log (2026-12-03, G2 errata)
 
@@ -139,6 +149,9 @@ All versions are "latest stable" at the time step 1.1 runs; Spring-managed artif
 | `httpclient5` | `org.apache.httpcomponents.client5:httpclient5` | job-discovery-infrastructure |
 | `tika-core` / `tika-parsers` | `org.apache.tika:tika-core`, `org.apache.tika:tika-parsers-standard-package` | document-language-infrastructure (`TextExtractor` adapter) |
 | `commons-csv` | `org.apache.commons:commons-csv` | partner-integration-infrastructure (`PartnerJobFeed` CSV adapter, Q-DOM-02) |
+| *(OCR, no Java artifact)* | Tesseract with `ara` + `eng` language data, installed as OS packages in the runtime image; driven through Tika's `TesseractOCRParser` (in `tika-parsers`) | document-language-infrastructure (`TikaTesseractExtractionEngine`, Q-BC03-PL-03/04) |
+| `aws-sdk-bom` / `aws-s3` | `software.amazon.awssdk:bom` (platform), `software.amazon.awssdk:s3` | document-language-infrastructure (S3 `DocumentStore` adapter, Q-BC03-PL-03/04) |
+| `testcontainers-minio` | `org.testcontainers:minio` | tests-document-language-integration (S3 adapter against MinIO) |
 | `spring-boot-starter-test` | `org.springframework.boot:spring-boot-starter-test` | tests-*, builder unit tests in infrastructure/api |
 | `spring-security-test` | `org.springframework.security:spring-security-test` | tests-* (integration) |
 | `spring-boot-testcontainers` | `org.springframework.boot:spring-boot-testcontainers` | tests-*-integration, tests-system |
@@ -157,7 +170,7 @@ All versions are "latest stable" at the time step 1.1 runs; Spring-managed artif
 | `errorprone-core` | `com.google.errorprone:error_prone_core` | all (errorprone config) |
 | `google-java-format` | `com.google.googlejavaformat:google-java-format` | Spotless |
 
-Not used on purpose: Lombok (records instead), MapStruct (hand-written mappers), Spring Modulith (ArchUnit chosen), Keycloak admin client and MinIO SDK (stub adapters in Phase 1, §7.3), any headless-CMS SDK (the BC-06 `ContentReader` HTTP adapter uses Spring's `RestClient`, §7.3).
+Not used on purpose: Lombok (records instead), MapStruct (hand-written mappers), Spring Modulith (ArchUnit chosen), Keycloak admin client (stub adapter in Phase 1, §7.3), MinIO SDK (the S3 adapter uses AWS SDK v2 only; MinIO is a test/local S3 server, Q-BC03-PL-03/04), any headless-CMS SDK (the BC-06 `ContentReader` HTTP adapter uses Spring's `RestClient`, §7.3).
 
 ---
 
@@ -624,6 +637,7 @@ public interface MessageContextHolder { MessageContext current(); }
 | K-45 | `Actor.guest()` has roles `{GUEST}`, no user id, `mfaVerified=false`; `Actor.system()` has no roles, type `SYSTEM`. `Role.isAdministrative()` is true exactly for ADMIN, VERIFICATION_OFFICER, CONTENT_EDITOR, MATCHING_POLICY_OWNER. |
 | K-46 | `ModuleId("job-posting").schema()` = `"job_posting"`; folder must match `^[a-z]+(-[a-z]+)*$`. |
 | K-47 | **Nested cross-module calls (G-XQ-20, XR-29).** A `CommandBus.send` whose handler belongs to module B, issued while a handler transaction of module A (A ≠ B) is active (typically A's `infrastructure.adapter` calling B's `contracts.api`, whose implementation sends B's command), runs in a **new transaction** (`REQUIRES_NEW`): A's transaction is suspended, B commits or rolls back on its own (K-41 rules applied to B), and B's `Result` is returned to A. A later rollback of A does not undo B's committed change and outbox rows. A nested `QueryBus.ask` **joins** the outer transaction read-only for the callee (K-42 still applies: `publish` inside the query → `IllegalStateException`). A handler MUST NOT `send` a command of its **own** module (one handler per transaction); that attempt throws `IllegalStateException`. `MessageContext` (correlation, actor) propagates into the nested call; its `causationId` is unchanged. |
+| K-48 | **Scheduler sends under a given context (Q-BC01-P02).** A scheduled job (no HTTP request, no inbox envelope) may run a **top-level** `send` under a `MessageContext` it supplies (`correlationId`, `causationId`, `Actor.system()`), e.g. to correlate a purge acknowledgement with the originating event. The send follows K-41 (one transaction) and every envelope published during it carries the supplied `correlationId`/`causationId`. The exact kernel API is defined by the builder in `building-blocks-application`; packages cite this decision, not a method name. Users: BC-01 purge acknowledgement, BC-04 `AccountDeletionReconciler`. |
 
 Consequence for orchestrating handlers (e.g. BC-14 routed admin commands): call the owner first, then write the own aggregate/audit in the outer transaction after the owner returns. A crash between the two loses one audit entry, which is logged at WARN with the correlation id (accepted, G-XQ-20).
 
@@ -721,6 +735,7 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | Module | Exception | Bound |
    |---|---|---|
    | BC-02 taxonomy | Taxonomy release publish (all items of the release + the release record) | one release |
+| BC-03 document-language | Seeker document purge on #8 (Q-BC03-PL-07) | all documents of one seeker |
    | BC-09 cv-job-analysis | Seeker purge on #8 (all of the seeker's parsed resumes and matching profile) | one seeker |
    | BC-11 matching | Recalculation chunk (match rows of one seeker or one job) | ≤ 200 aggregates per transaction |
    | BC-11 matching | Seeker purge on #8 (matches, shortlist entries, talent-pool entries of the seeker) | one seeker |
@@ -886,8 +901,8 @@ Uploads: `spring.servlet.multipart.max-file-size=5MB` and `max-request-size=6MB`
 | `IdentityProvider`, `ContactLookup` (BC-01) | **`StubIdentityProvider`**: users stored in schema `identity_access`; OTP is generated and verified normally; passwords hashed with BCrypt; TOTP secrets for administrative roles stored and verified locally (§8.4) | Keycloak (OIDC) |
 | `IdentityMessageSender` (BC-01, G-XQ-43) | logging stub: activation/OTP, password-reset and employer-registration codes are logged at INFO (`OTP for <userAccountId>: ######`, `local`/`docker`/`it` only) and never travel in events | SMS gateway + SMTP |
 | `CurrentUser` (kernel) | stub security mode (§8.2) | OIDC resource server (JWT from Keycloak) |
-| `DocumentStore` (BC-03) | **`LocalFileDocumentStore`** under `${jobsite.storage.root:./data/documents}`; "signed URL" = time-limited HMAC token on `/api/v1/documents/{id}/content`; `publicUrl` only for purposes `COMPANY_LOGO` / `COMPANY_IMAGE`. **Upload policy single source** = BC-03 `uploadPolicy(purpose)` (G-XQ-21): CV 5 MB PDF/DOCX/TXT; supplementary 5 MB PDF/JPEG/PNG; company documents 5 MB PDF/JPEG/PNG; logo 2 MB PNG/JPEG; company images 2 MB PNG/JPEG, max 10. BC-04/BC-05 read it and keep no copy of the limits | MinIO / S3 |
-| `TextExtractor` (BC-03) | Apache Tika (embedded) for PDF/DOCX/TXT; OCR returns "unsupported" | Tika + OCR service |
+| `DocumentStore` (BC-03) | **`LocalFileDocumentStore`** under `${jobsite.storage.root:./data/documents}`; "signed URL" = time-limited HMAC token on `/api/v1/documents/{id}/content`; `publicUrl` only for purposes `COMPANY_LOGO` / `COMPANY_IMAGE`. **Upload policy single source** = BC-03 `uploadPolicy(purpose)` (G-XQ-21): CV 5 MB PDF/DOCX/TXT; supplementary 5 MB PDF/JPEG/PNG; company documents 5 MB PDF/JPEG/PNG; logo 2 MB PNG/JPEG; company images 2 MB PNG/JPEG, max 10. BC-04/BC-05 read it and keep no copy of the limits **Also in Phase 1 (Q-BC03-PL-03/04):** an S3 adapter (AWS SDK v2, integration-tested against MinIO via Testcontainers; MinIO in `docker-compose` for local use). The **runtime default stays `LocalFileDocumentStore`**; S3 is selected by configuration | managed S3 |
+| `TextExtractor` (BC-03) | Apache Tika (embedded) for PDF/DOCX/TXT plus **Tesseract OCR `ara+eng`** for scanned PDFs/images (`TikaTesseractExtractionEngine`, Q-BC03-PL-03/04); fallback engine `tika` (no OCR) by configuration | external OCR service |
 | `Translator` (BC-03) | stub returning the **source text tagged with its language** (unchanged, G-XQ-22; it does not return `…_TRANSLATION_UNAVAILABLE`) | MT service |
 | `LanguageModel` (BC-09 `ResumeParser`) | deterministic rule-based stub | bought/OSS NLP |
 | `GovernmentRegistry` (BC-05) | stub that **always returns `UNAVAILABLE`** → manual review is the default path (TD §7.3, D9) | registry ACL (Phase 2) |
@@ -973,7 +988,7 @@ The nine roles of §3.7 (enum in `buildingblocks.sharedkernel`). `Role.isAdminis
 | `ErrorKind.VALIDATION` | **400 Bad Request** | the module code |
 | Bean Validation on a request DTO (`MethodArgumentNotValidException`) | 400 | `COMMON_VALIDATION_FAILED`, with `errors: [{field, code, message}]` |
 | Malformed JSON / wrong type / missing body | 400 | `COMMON_MALFORMED_REQUEST` |
-| `ErrorKind.UNAUTHENTICATED`, no/invalid credentials | **401 Unauthorized** | `COMMON_UNAUTHENTICATED` or module code |
+| `ErrorKind.UNAUTHENTICATED`, no/invalid credentials | **401 Unauthorized** | `COMMON_UNAUTHENTICATED` or module code (a request-refiner UNAUTHENTICATED failure with a non-blank module code keeps that code; otherwise `COMMON_UNAUTHENTICATED`, Q-BC01-P01) |
 | `ErrorKind.FORBIDDEN`, role check failed | **403 Forbidden** | module code or `COMMON_FORBIDDEN` |
 | Admin without MFA | 403 | `COMMON_MFA_REQUIRED` |
 | `ErrorKind.NOT_FOUND`, unknown route | **404 Not Found** | module code or `COMMON_NOT_FOUND` |
@@ -987,6 +1002,8 @@ The nine roles of §3.7 (enum in `buildingblocks.sharedkernel`). `Role.isAdminis
 | Any other exception (bug) | **500 Internal Server Error** | `COMMON_INTERNAL_ERROR`; generic message; details only in the log with `correlationId` |
 
 A resource the actor may not even know exists (e.g. another employer's private draft) SHOULD return 404 rather than 403; each package states which.
+
+**Statuses with no `ErrorKind` (P3-HTTP-STATUS).** A module MAY map **specific codes** to a status that has no `ErrorKind` (e.g. 410 `SIGNED_URL_EXPIRED`, 413 for module upload limits, 422 in BC-02 §12) in its **own** controller or `@RestControllerAdvice`, scoped to its controllers. The body stays `application/problem+json` with `code` and `correlationId` (§9.2). Every other code keeps the table above; no kernel change and no new `ErrorKind`.
 
 ### §9.2 Problem body
 
