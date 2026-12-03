@@ -1,11 +1,7 @@
 package org.jobsite.documentlanguage.integration.support;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.font.FontRenderContext;
-import java.awt.font.TextLayout;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,8 +18,8 @@ import javax.imageio.ImageIO;
 
 /**
  * Real, minimal files generated in code (reviewable, no binary fixtures): a text PDF (PDF 1.4,
- * Helvetica), a DOCX (WordprocessingML), a PNG logo and a "scanned" PNG with rendered text for OCR.
- * Tika detects and parses them like uploads (T-BC03-I06, I08).
+ * Helvetica), a DOCX (WordprocessingML), a PNG logo, and a pre-rendered "scanned" PNG resource for
+ * OCR. Tika detects and parses them like uploads (T-BC03-I06, I08).
  */
 public final class RealFiles {
 
@@ -107,22 +103,20 @@ public final class RealFiles {
     return png(image);
   }
 
-  /** A white page with {@code text} rendered large in black, like a clean scan. */
-  public static byte[] scannedPng(String text) {
-    System.setProperty("java.awt.headless", "true");
-    BufferedImage image = new BufferedImage(1400, 300, BufferedImage.TYPE_INT_RGB);
-    Graphics2D g = image.createGraphics();
-    g.setColor(Color.WHITE);
-    g.fillRect(0, 0, image.getWidth(), image.getHeight());
-    g.setColor(Color.BLACK);
-    g.setRenderingHint(
-        RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 96);
-    FontRenderContext frc = g.getFontRenderContext();
-    TextLayout layout = new TextLayout(text, font, frc);
-    layout.draw(g, 60f, 190f);
-    g.dispose();
-    return png(image);
+  /**
+   * A pre-rendered "scan" (1400x300 grayscale PNG, black Arabic text "مطور برمجيات" on white, Geeza
+   * Pro 110 pt) from {@code fixtures/scanned-ar.png}, so OCR does not depend on the fonts of the
+   * test machine.
+   */
+  public static byte[] scannedArabicPng() {
+    try (var in = RealFiles.class.getResourceAsStream("/fixtures/scanned-ar.png")) {
+      if (in == null) {
+        throw new IllegalStateException("missing test resource fixtures/scanned-ar.png");
+      }
+      return in.readAllBytes();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   public static String sha256Hex(byte[] bytes) {

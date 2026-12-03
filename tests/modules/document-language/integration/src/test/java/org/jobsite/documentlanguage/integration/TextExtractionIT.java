@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Slice S3 — {@code TikaTesseractExtractionEngine} on generated fixture CVs (AC-08). Native cases
  * always run; the OCR case needs the {@code tesseract} binary with {@code ara+eng} (host
- * Dockerfile, Q-BC03-PL-04) and is skipped by an assumption only when it is missing.
+ * Dockerfile, Q-BC03-PL-04) and is skipped by an assumption only when it is missing outside CI;
+ * with {@code CI=true} (or {@code jobsite.requireOcr=true}) it must run.
  */
 class TextExtractionIT extends DocumentLanguageIntegrationTest {
 
@@ -79,15 +80,15 @@ class TextExtractionIT extends DocumentLanguageIntegrationTest {
       "T-BC03-I06 AC-BC03-08 Tesseract ara+eng on a scanned Arabic image: OCR, non-empty, Arabic characters preserved")
   void scannedArabicImage() {
     assumeTrue(
-        TesseractProbe.available("ara", "eng"),
-        "SKIPPED: tesseract with ara+eng not on PATH (Q-BC03-PL-04); runs in CI");
+        TesseractProbe.required() || TesseractProbe.available("ara", "eng"),
+        "SKIPPED: tesseract with ara+eng not on PATH (Q-BC03-PL-04); required in CI");
     DocumentId id =
         givenStored(
             OwnerType.JOB_SEEKER,
             newOwner(),
             DocumentPurpose.SUPPLEMENTARY_DOCUMENT,
             "scan-ar.png",
-            RealFiles.scannedPng("مطور برمجيات"));
+            RealFiles.scannedArabicPng());
 
     ExtractedTextView view = assertSuccess(textExtractor.extract(id));
 

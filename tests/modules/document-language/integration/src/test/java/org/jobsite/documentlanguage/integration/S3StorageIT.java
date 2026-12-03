@@ -93,6 +93,27 @@ class S3StorageIT extends S3IntegrationTest {
 
   @Test
   @DisplayName(
+      "T-BC03-I02 AC-BC03-03 INV-BC03-06 the adapter requests SSE on every put: with the bucket default encryption removed, a new object is still encrypted")
+  void sseRequestedPerPut() {
+    try (S3Client s3 = adminClient()) {
+      s3.deleteBucketEncryption(b -> b.bucket(BUCKET));
+      try {
+        StoredDocumentView view = storeCv(UUID.randomUUID(), RealFiles.textPdf("per-put SSE"));
+        String key = storageKey(view.documentId());
+
+        HeadObjectResponse head = s3.headObject(b -> b.bucket(BUCKET).key(key));
+
+        assertThat(head.serverSideEncryption())
+            .as("object-level SSE without a bucket default")
+            .isNotNull();
+      } finally {
+        restoreDefaultEncryption(s3);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName(
       "T-BC03-I04 AC-BC03-05 AC-BC03-03 a direct anonymous GET of the object path in the bucket → 403 (private bucket)")
   void anonymousGetForbidden() throws Exception {
     StoredDocumentView view = storeCv(UUID.randomUUID(), RealFiles.textPdf("private"));
@@ -109,7 +130,12 @@ class S3StorageIT extends S3IntegrationTest {
   void presignedBeforeAndAfterExpiry() throws Exception {
     StoredDocumentView view = storeCv(UUID.randomUUID(), RealFiles.textPdf("presigned"));
 
-    SignedUrlView url = documentStore.signedUrl(view.documentId(), Duration.ofSeconds(2)).value();
+    Result<SignedUrlView> signed =
+        documentStore.signedUrl(view.documentId(), Duration.ofSeconds(2));
+    assertThat(signed.isSuccess())
+        .as("signedUrl -> %s", signed.isSuccess() ? "ok" : signed.error().code())
+        .isTrue();
+    SignedUrlView url = signed.value();
 
     assertThat(url.url().toString()).doesNotContain("cv-s3");
     assertThat(httpGet(url.url())).isEqualTo(200);

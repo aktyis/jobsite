@@ -10,11 +10,22 @@ import java.util.stream.Collectors;
 /**
  * Whether the {@code tesseract} binary with the given language data is on PATH (host Dockerfile,
  * Q-BC03-PL-04). Only the OCR case of T-BC03-I06 may skip on it; a skip is reported as a gap in
- * {@code build/trace/BC-03.md}, never as a pass. CI runs with the three apt packages installed.
+ * {@code build/trace/BC-03.md}, never as a pass. In CI ({@link #required()}) there is no skip.
  */
 public final class TesseractProbe {
 
   private TesseractProbe() {}
+
+  /**
+   * Whether OCR must run: environment {@code CI=true}, environment {@code JOBSITE_REQUIRE_OCR=true}
+   * or system property {@code jobsite.requireOcr=true}. Then a missing Tesseract fails the test
+   * instead of skipping it (P3-ENV-01).
+   */
+  public static boolean required() {
+    return "true".equalsIgnoreCase(System.getenv("CI"))
+        || "true".equalsIgnoreCase(System.getenv("JOBSITE_REQUIRE_OCR"))
+        || Boolean.getBoolean("jobsite.requireOcr");
+  }
 
   public static boolean available(String... languages) {
     try {

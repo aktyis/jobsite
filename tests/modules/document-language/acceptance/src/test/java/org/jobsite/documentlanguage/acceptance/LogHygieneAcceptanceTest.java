@@ -13,9 +13,11 @@ import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.documentlanguage.acceptance.support.CountingInputStream;
 import org.jobsite.documentlanguage.acceptance.support.DocumentLanguageHarness;
 import org.jobsite.documentlanguage.acceptance.support.Fixtures;
+import org.jobsite.documentlanguage.acceptance.support.ResultAssertions;
 import org.jobsite.documentlanguage.contracts.api.DocumentPurpose;
 import org.jobsite.documentlanguage.contracts.api.OwnerType;
 import org.jobsite.documentlanguage.contracts.api.StoreDocumentRequest;
+import org.jobsite.documentlanguage.contracts.api.StoredDocumentView;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -60,12 +62,17 @@ class LogHygieneAcceptanceTest {
     return result.isSuccess() ? result.value() : null;
   }
 
+  /** A seed store: must succeed (a failure here would hide the scenario under test). */
+  private DocumentId seed(Result<StoredDocumentView> result) {
+    results.add(result);
+    return ResultAssertions.assertSuccess(result).documentId();
+  }
+
   private void runScenarios() {
     byte[] cv = Fixtures.pdf(CONTENT);
     dls.extraction.nativeText(cv, EXTRACTED);
     DocumentId cvId =
-        record(dls.store(OwnerType.JOB_SEEKER, SEEKER, DocumentPurpose.CV, CV_NAME, cv))
-            .documentId();
+        seed(dls.store(OwnerType.JOB_SEEKER, SEEKER, DocumentPurpose.CV, CV_NAME, cv));
     record(
         dls.store(
             OwnerType.JOB_SEEKER, SEEKER, DocumentPurpose.CV, PNG_AS_PDF, Fixtures.png(CONTENT)));
@@ -88,20 +95,18 @@ class LogHygieneAcceptanceTest {
     byte[] scanned = Fixtures.png(CONTENT + " scan");
     dls.extraction.ocrText(scanned, OCR_TEXT);
     DocumentId scanId =
-        record(
-                dls.store(
-                    OwnerType.JOB_SEEKER,
-                    SEEKER,
-                    DocumentPurpose.SUPPLEMENTARY_DOCUMENT,
-                    SUPP_NAME,
-                    scanned))
-            .documentId();
+        seed(
+            dls.store(
+                OwnerType.JOB_SEEKER,
+                SEEKER,
+                DocumentPurpose.SUPPLEMENTARY_DOCUMENT,
+                SUPP_NAME,
+                scanned));
     record(dls.extractor.extract(scanId));
     byte[] broken = Fixtures.pdf(CONTENT + " broken");
     dls.extraction.throwsOn(broken);
     DocumentId brokenId =
-        record(dls.store(OwnerType.JOB_SEEKER, SEEKER, DocumentPurpose.CV, CV_NAME, broken))
-            .documentId();
+        seed(dls.store(OwnerType.JOB_SEEKER, SEEKER, DocumentPurpose.CV, CV_NAME, broken));
     record(dls.extractor.extract(brokenId));
 
     record(dls.translator.translate(TRANSLATE_SOURCE, Language.AR, Language.EN));
@@ -111,14 +116,13 @@ class LogHygieneAcceptanceTest {
     record(dls.translator.translate(TRANSLATE_SOURCE, Language.AR, Language.EN));
 
     DocumentId logoId =
-        record(
-                dls.store(
-                    OwnerType.EMPLOYER,
-                    EMPLOYER,
-                    DocumentPurpose.COMPANY_LOGO,
-                    LOGO_NAME,
-                    Fixtures.png(CONTENT)))
-            .documentId();
+        seed(
+            dls.store(
+                OwnerType.EMPLOYER,
+                EMPLOYER,
+                DocumentPurpose.COMPANY_LOGO,
+                LOGO_NAME,
+                Fixtures.png(CONTENT)));
     record(dls.store.publicUrl(logoId));
     record(dls.store.publicUrl(cvId));
     record(dls.store.signedUrl(cvId, Duration.ofMinutes(5)));

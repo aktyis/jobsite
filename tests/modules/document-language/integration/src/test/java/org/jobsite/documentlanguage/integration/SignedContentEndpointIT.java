@@ -79,13 +79,33 @@ class SignedContentEndpointIT extends DocumentLanguageIntegrationTest {
     assertThat(url.expiresAt()).isBefore(before.plus(Duration.ofMinutes(15)).plusSeconds(5));
   }
 
+  private static final String B64URL =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+  /**
+   * Alters one character in the middle of the token so that the decoded bytes always change: the
+   * character's 6-bit base64url value gets its high bit flipped (e.g. 'A' <-> 'g'), which is never
+   * one of the ignored trailing bits of the last character. Non-alphabet characters are skipped.
+   */
+  private static String tamperMiddle(String path) {
+    int start = CONTENTS.length();
+    char[] chars = path.toCharArray();
+    for (int i = start + (chars.length - start) / 2; i < chars.length - 1; i++) {
+      int v = B64URL.indexOf(chars[i]);
+      if (v >= 0) {
+        chars[i] = B64URL.charAt(v ^ 0x20);
+        return new String(chars);
+      }
+    }
+    throw new AssertionError("no base64url character in the middle of the token: " + path);
+  }
+
   @Test
   @DisplayName("AC-BC03-05 an altered token → 403 DOCUMENT_LANGUAGE_SIGNED_URL_INVALID")
   void tamperedToken() throws Exception {
     DocumentId id = givenCv(RealFiles.textPdf("Tamper"));
     String path = path(assertSuccess(documentStore.signedUrl(id, Duration.ofMinutes(5))));
-    char last = path.charAt(path.length() - 1);
-    String tampered = path.substring(0, path.length() - 1) + (last == 'A' ? 'B' : 'A');
+    String tampered = tamperMiddle(path);
 
     assertProblem(guestGet(tampered), 403, "DOCUMENT_LANGUAGE_SIGNED_URL_INVALID");
     assertProblem(guestGet(CONTENTS + "not-a-token"), 403, "DOCUMENT_LANGUAGE_SIGNED_URL_INVALID");

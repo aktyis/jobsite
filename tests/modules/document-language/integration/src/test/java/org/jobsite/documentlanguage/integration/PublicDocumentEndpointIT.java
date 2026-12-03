@@ -44,7 +44,11 @@ class PublicDocumentEndpointIT extends DocumentLanguageIntegrationTest {
     assertThat(ok.getContentAsByteArray()).isEqualTo(png);
     assertThat(ok.getContentType()).startsWith("image/png");
     assertThat(ok.getHeader("Content-Disposition")).startsWith("inline");
-    assertThat(ok.getHeader("Cache-Control")).isEqualTo("public, max-age=86400");
+    assertThat(
+            java.util.Arrays.stream(ok.getHeader("Cache-Control").split(","))
+                .map(String::trim)
+                .toList())
+        .containsExactlyInAnyOrder("public", "max-age=86400");
     String etag = ok.getHeader("ETag");
     assertThat(etag).isNotNull();
     assertThat(etag.replace("\"", "").replace("W/", "")).isEqualTo(RealFiles.sha256Hex(png));

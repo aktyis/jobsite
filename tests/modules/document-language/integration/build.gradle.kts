@@ -8,3 +8,8 @@ dependencies {
   testImplementation(platform(libs.aws.sdk.bom))
   testImplementation(libs.aws.sdk.s3)
 }
+
+// T-BC03-I06 OCR: -Pjobsite.requireOcr=true makes a missing Tesseract fail instead of skip (CI=true does the same).
+tasks.withType<Test>().configureEach {
+  systemProperty("jobsite.requireOcr", providers.gradleProperty("jobsite.requireOcr").getOrElse("false"))
+}

@@ -71,16 +71,7 @@ public abstract class S3IntegrationTest {
     MINIO.start();
     try (S3Client admin = adminClient()) {
       admin.createBucket(b -> b.bucket(BUCKET));
-      admin.putBucketEncryption(b ->
-          b.bucket(BUCKET)
-              .serverSideEncryptionConfiguration(
-                  ServerSideEncryptionConfiguration.builder()
-                      .rules(
-                          ServerSideEncryptionRule.builder()
-                              .applyServerSideEncryptionByDefault(
-                                  d -> d.sseAlgorithm(ServerSideEncryption.AES256))
-                              .build())
-                      .build()));
+      restoreDefaultEncryption(admin);
     }
   }
 
@@ -89,6 +80,20 @@ public abstract class S3IntegrationTest {
     registry.add("jobsite.document-language.s3.endpoint", MINIO::getS3URL);
     registry.add("jobsite.document-language.s3.access-key", () -> USER);
     registry.add("jobsite.document-language.s3.secret-key", () -> PASSWORD);
+  }
+
+  /** Sets the bucket default encryption to SSE-S3 (operations provisioning). */
+  protected static void restoreDefaultEncryption(S3Client admin) {
+    admin.putBucketEncryption(b ->
+        b.bucket(BUCKET)
+            .serverSideEncryptionConfiguration(
+                ServerSideEncryptionConfiguration.builder()
+                    .rules(
+                        ServerSideEncryptionRule.builder()
+                            .applyServerSideEncryptionByDefault(
+                                d -> d.sseAlgorithm(ServerSideEncryption.AES256))
+                            .build())
+                    .build()));
   }
 
   /** An S3 client with the MinIO root credentials (test inspection only). */

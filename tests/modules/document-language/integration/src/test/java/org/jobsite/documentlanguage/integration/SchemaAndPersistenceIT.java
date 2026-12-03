@@ -3,6 +3,7 @@ package org.jobsite.documentlanguage.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -145,7 +146,8 @@ class SchemaAndPersistenceIT extends DocumentLanguageIntegrationTest {
         .contains(id.value().toString())
         .doesNotContain("round-trip");
     assertThat(row.get("deleted_at")).isNull();
-    assertThat(documentStore.find(id)).contains(view);
+    // timestamptz keeps microseconds; Clock.systemUTC() may have nanoseconds (Linux).
+    assertThat(documentStore.find(id).map(SchemaAndPersistenceIT::micros)).contains(micros(view));
 
     assertSuccess(documentStore.delete(id));
 
@@ -158,6 +160,18 @@ class SchemaAndPersistenceIT extends DocumentLanguageIntegrationTest {
     assertThat(documentStore.find(id)).isEmpty();
     assertFailure(
         documentStore.signedUrl(id, Duration.ofMinutes(5)), "DOCUMENT_LANGUAGE_NOT_FOUND");
+  }
+
+  private static StoredDocumentView micros(StoredDocumentView v) {
+    return new StoredDocumentView(
+        v.documentId(),
+        v.ownerType(),
+        v.ownerId(),
+        v.purpose(),
+        v.originalFilename(),
+        v.contentType(),
+        v.sizeBytes(),
+        v.uploadedAt().truncatedTo(ChronoUnit.MICROS));
   }
 
   @Test
