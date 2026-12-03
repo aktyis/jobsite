@@ -2,6 +2,7 @@ package org.jobsite.identityaccess.contracts.api;
 
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.Role;
+import org.jobsite.identityaccess.contracts.events.AccountType;
 
 /**
  * Input of {@link IdentityProvider#createUserAccount}.

@@ -4,7 +4,6 @@ import java.time.Instant;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.contracts.IntegrationEventType;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.contracts.api.AccountType;
 
 /**
  * Event Map #45 UserAccountActivated.
