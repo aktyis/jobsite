@@ -190,8 +190,9 @@
       "folder": "taxonomy",
       "type": "Supporting",
       "wave": 1,
-      "status": "PLANNING",
-      "slices": []
+      "status": "BUILDING",
+      "slices": [],
+      "testsLocked": "2026-12-03"
     },
     {
       "bc": "BC-03",
