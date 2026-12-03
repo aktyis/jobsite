@@ -97,7 +97,7 @@ class CsvImportIT extends TaxonomyIntegrationTest {
 
   @Test
   @DisplayName(
-      "AC-BC02-08 INV-BC02-12 an invalid CSV answers 400 TAXONOMY_CSV_INVALID listing every row error and proposes nothing")
+      "AC-BC02-08 INV-BC02-12 Q-BC02-T01 an invalid CSV is a full reject: 400 TAXONOMY_CSV_INVALID with every row error in the module-local problem extension rowErrors[], nothing proposed")
   void invalidCsvListsRowErrors() throws Exception {
     String csv =
         SKILL_HEADER

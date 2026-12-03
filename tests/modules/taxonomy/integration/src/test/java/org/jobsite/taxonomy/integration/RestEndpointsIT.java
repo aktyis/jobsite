@@ -94,6 +94,28 @@ class RestEndpointsIT extends TaxonomyIntegrationTest {
   @Nested
   class Reads {
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/v1/skills", "/api/v1/occupations", "/api/v1/training-programs"})
+    @DisplayName(
+        "AC-BC02-02 Q-BC02-T02 a search with q blank after trim answers 400 TAXONOMY_INVALID_QUERY")
+    void blankQuery(String path) throws Exception {
+      assertProblem(
+          perform(get(path).param("q", "   ").param("lang", "en")), 400, "TAXONOMY_INVALID_QUERY");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/v1/skills", "/api/v1/occupations", "/api/v1/training-programs"})
+    @DisplayName(
+        "AC-BC02-02 Q-BC02-T02 a search with q longer than 100 characters answers 400 TAXONOMY_INVALID_QUERY, 100 characters answer 200")
+    void longQuery(String path) throws Exception {
+      assertProblem(
+          perform(get(path).param("q", "a".repeat(101)).param("lang", "en")),
+          400,
+          "TAXONOMY_INVALID_QUERY");
+      assertThat(perform(get(path).param("q", "a".repeat(100)).param("lang", "en")).getStatus())
+          .isEqualTo(200);
+    }
+
     @Test
     @DisplayName(
         "AC-BC02-16 AC-BC02-18 GET /reference-lists/GOVERNORATE answers the 16 governorates with key, ordered and region")
