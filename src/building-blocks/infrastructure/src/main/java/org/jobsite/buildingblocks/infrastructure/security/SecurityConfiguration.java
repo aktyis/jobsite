@@ -34,10 +34,11 @@ import org.springframework.security.web.firewall.RequestRejectedHandler;
  *       profiles {@code local}, {@code docker} or {@code it}, refused at startup otherwise.
  *   <li>{@code jobsite.security.mode=oidc}: OAuth2 resource server (JWT; issuer configured with the
  *       standard {@code spring.security.oauth2.resourceserver.jwt.*} properties).
- *   <li>Health and info are public; other actuator endpoints need ADMIN (inbox replay, §6.3).
- *       {@code /api/v1/admin/**} needs an authenticated caller and MFA for administrative roles.
- *       Everything else is authorized per method: {@code @PreAuthorize} or {@code @PublicEndpoint}
- *       (R17).
+ *   <li>Health and info are public; other actuator endpoints need ADMIN, which is granted only with
+ *       verified MFA (inbox dead-letter tool, §6.3, questions.md §N Q-SAGA-02; the same chain
+ *       guards the separate management port). {@code /api/v1/admin/**} needs an authenticated
+ *       caller and MFA for administrative roles. Everything else is authorized per method:
+ *       {@code @PreAuthorize} or {@code @PublicEndpoint} (R17).
  *   <li>401 {@code COMMON_UNAUTHENTICATED}, 403 {@code COMMON_FORBIDDEN} / {@code
  *       COMMON_MFA_REQUIRED} as problem+json.
  * </ul>

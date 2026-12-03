@@ -14,6 +14,7 @@ import org.jobsite.buildingblocks.infrastructure.messaging.HandlerRegistryProvid
 import org.jobsite.buildingblocks.infrastructure.messaging.InProcessMessageTransport;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxDeadLetterMetrics;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxEndpoint;
+import org.jobsite.buildingblocks.infrastructure.messaging.InboxEndpointGuard;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxProcessor;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxRetentionJob;
 import org.jobsite.buildingblocks.infrastructure.messaging.InboxRetentionProperties;
@@ -37,7 +38,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
@@ -241,12 +242,20 @@ public class KernelInfrastructureConfiguration {
     return new InboxRetentionJob(moduleIds(migrator), store, clock, properties, limiter);
   }
 
-  /** Dead-letter replay, only in the local and docker profiles (§6.3 item 8). */
+  /**
+   * Dead-letter list and replay in every profile (§6.3 item 8, questions.md §N Q-SAGA-02): ADMIN
+   * with MFA; outside the developer profiles only on a separate management port, refused at startup
+   * otherwise ({@link InboxEndpointGuard}).
+   */
   @Bean
-  @Profile({"local", "docker"})
   InboxEndpoint inboxEndpoint(
-      ModuleFlywayMigrator migrator, JdbcInboxStore store, InboxProcessor processor) {
-    return new InboxEndpoint(moduleIds(migrator), store, processor);
+      Environment environment,
+      ModuleFlywayMigrator migrator,
+      JdbcInboxStore store,
+      InboxProcessor processor,
+      CurrentUser currentUser) {
+    InboxEndpointGuard.requireManagementPort(environment);
+    return new InboxEndpoint(moduleIds(migrator), store, processor, currentUser);
   }
 
   @Bean

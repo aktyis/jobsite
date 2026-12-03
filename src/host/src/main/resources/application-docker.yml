@@ -6,6 +6,8 @@ spring:
     password: jobsite
 
 management:
+  server:
+    port: ${server.port:8080} # developer profile: actuator on the application port (Q-SAGA-02)
   endpoints:
     web:
       exposure:

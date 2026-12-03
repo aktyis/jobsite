@@ -24,10 +24,16 @@ spring:
       max-request-size: 6MB
 
 management:
+  # questions.md §N Q-SAGA-02: actuator (incl. the inbox dead-letter tool, ADMIN + MFA) runs on its
+  # own management port, never on the public application port. Do not publish this port publicly.
+  # The developer profiles (local, docker, it) put it back on server.port; any other profile set
+  # without a separate port is refused at startup (InboxEndpointGuard).
+  server:
+    port: ${MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,inbox
   endpoint:
     health:
       probes:
