@@ -21,12 +21,17 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.RecordComponent;
 import java.util.UUID;
 import org.jobsite.buildingblocks.domain.Identifier;
+import org.jobsite.buildingblocks.domain.ValueObject;
 
 /**
  * Wire format of kernel identities (Foundations §3.6, §5.8, G-XQ-44): every single-component {@link
  * Identifier} record ({@code record JobSeekerId(UUID value)}, {@code record SkillCode(String
  * value)}) is written as its plain value (UUID string or string) and read back through its
  * canonical constructor, so its validation runs.
+ *
+ * <p>The same applies to every single-component {@link ValueObject} record whose component is a
+ * {@code long} ({@code record TaxonomyVersion(long value)}): it is written as a plain JSON number
+ * and read back through its canonical constructor (contracts review CX-02, BC-02 §8.1).
  *
  * <p>Registered with Spring Boot's {@code ObjectMapper} (REST) and with the event serializer.
  */
@@ -46,9 +51,12 @@ public final class KernelJacksonModule extends SimpleModule {
     context.addDeserializers(new IdentifierDeserializers());
   }
 
-  /** The single component of an identifier record with a UUID or String value, or null. */
+  /**
+   * The single component of an identifier record with a UUID or String value, or of a value object
+   * record with a {@code long} value; null for every other type.
+   */
   static RecordComponent valueComponent(Class<?> type) {
-    if (!type.isRecord() || !Identifier.class.isAssignableFrom(type)) {
+    if (!type.isRecord()) {
       return null;
     }
     RecordComponent[] components = type.getRecordComponents();
@@ -56,7 +64,13 @@ public final class KernelJacksonModule extends SimpleModule {
       return null;
     }
     Class<?> valueType = components[0].getType();
-    return valueType == UUID.class || valueType == String.class ? components[0] : null;
+    if (Identifier.class.isAssignableFrom(type)) {
+      return valueType == UUID.class || valueType == String.class ? components[0] : null;
+    }
+    if (ValueObject.class.isAssignableFrom(type)) {
+      return valueType == long.class ? components[0] : null;
+    }
+    return null;
   }
 
   private static final class IdentifierSerializers extends BeanSerializerModifier {
@@ -101,18 +115,24 @@ public final class KernelJacksonModule extends SimpleModule {
       } catch (Throwable t) {
         throw new IOException("cannot read identifier " + id.getClass().getName(), t);
       }
-      generator.writeString(value.toString());
+      if (value instanceof Long number) {
+        generator.writeNumber(number);
+      } else {
+        generator.writeString(value.toString());
+      }
     }
   }
 
   private static final class ValueDeserializer extends JsonDeserializer<Object> {
     private final Class<?> type;
     private final boolean uuid;
+    private final boolean number;
     private final MethodHandle constructor;
 
     ValueDeserializer(Class<?> type, RecordComponent component) {
       this.type = type;
       this.uuid = component.getType() == UUID.class;
+      this.number = component.getType() == long.class;
       try {
         this.constructor =
             MethodHandles.publicLookup()
@@ -125,6 +145,9 @@ public final class KernelJacksonModule extends SimpleModule {
     @Override
     public Object deserialize(JsonParser parser, DeserializationContext context)
         throws IOException {
+      if (number) {
+        return deserializeNumber(parser, context);
+      }
       if (parser.currentToken() != JsonToken.VALUE_STRING) {
         return context.handleUnexpectedToken(type, parser);
       }
@@ -135,6 +158,21 @@ public final class KernelJacksonModule extends SimpleModule {
         return context.handleWeirdStringValue(type, text, e.getMessage());
       } catch (Throwable t) {
         throw new IOException("cannot create " + type.getName() + " from '" + text + "'", t);
+      }
+    }
+
+    private Object deserializeNumber(JsonParser parser, DeserializationContext context)
+        throws IOException {
+      if (parser.currentToken() != JsonToken.VALUE_NUMBER_INT) {
+        return context.handleUnexpectedToken(type, parser);
+      }
+      long value = parser.getLongValue();
+      try {
+        return constructor.invoke(value);
+      } catch (IllegalArgumentException e) {
+        return context.handleWeirdNumberValue(type, value, e.getMessage());
+      } catch (Throwable t) {
+        throw new IOException("cannot create " + type.getName() + " from " + value, t);
       }
     }
   }

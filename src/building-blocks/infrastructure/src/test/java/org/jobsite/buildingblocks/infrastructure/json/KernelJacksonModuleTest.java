@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.util.UUID;
+import org.jobsite.buildingblocks.domain.ValueObject;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.SkillCode;
+import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +19,13 @@ import org.junit.jupiter.api.Test;
 class KernelJacksonModuleTest {
 
   record Payload(JobSeekerId jobSeekerId, SkillCode skill) {}
+
+  record VersionPayload(TaxonomyVersion taxonomyVersion) {}
+
+  /** A single-component value object that is not a long: keeps the default object shape. */
+  record Label(String value) implements ValueObject {}
+
+  record LabelPayload(Label label) {}
 
   private final ObjectMapper json =
       JsonMapper.builder().addModule(new KernelJacksonModule()).build();
@@ -38,5 +48,42 @@ class KernelJacksonModuleTest {
         .isInstanceOf(InvalidFormatException.class);
     assertThatThrownBy(() -> json.readValue("{\"jobSeekerId\":\"nope\"}", Payload.class))
         .isInstanceOf(InvalidFormatException.class);
+  }
+
+  @Test
+  @DisplayName("CX-02 TaxonomyVersion is a plain JSON number and round-trips")
+  void taxonomyVersionRoundTrip() throws Exception {
+    String text = json.writeValueAsString(new VersionPayload(new TaxonomyVersion(5)));
+
+    assertThat(text).isEqualTo("{\"taxonomyVersion\":5}");
+    assertThat(json.writeValueAsString(new TaxonomyVersion(Long.MAX_VALUE)))
+        .isEqualTo(String.valueOf(Long.MAX_VALUE));
+    assertThat(json.readValue(text, VersionPayload.class))
+        .isEqualTo(new VersionPayload(new TaxonomyVersion(5)));
+    assertThat(json.readValue("{\"taxonomyVersion\":null}", VersionPayload.class))
+        .isEqualTo(new VersionPayload(null));
+  }
+
+  @Test
+  @DisplayName("CX-02 TaxonomyVersion is validated by its canonical constructor and needs a number")
+  void taxonomyVersionInvalid() {
+    assertThatThrownBy(() -> json.readValue("{\"taxonomyVersion\":0}", VersionPayload.class))
+        .isInstanceOf(InvalidFormatException.class)
+        .hasMessageContaining(">= 1");
+    assertThatThrownBy(() -> json.readValue("{\"taxonomyVersion\":\"5\"}", VersionPayload.class))
+        .isInstanceOf(MismatchedInputException.class);
+    assertThatThrownBy(
+            () -> json.readValue("{\"taxonomyVersion\":{\"value\":5}}", VersionPayload.class))
+        .isInstanceOf(MismatchedInputException.class);
+  }
+
+  @Test
+  @DisplayName("value objects with a non-long single component keep the default shape")
+  void otherValueObjectsUnchanged() throws Exception {
+    assertThat(json.writeValueAsString(new LabelPayload(new Label("x"))))
+        .isEqualTo("{\"label\":{\"value\":\"x\"}}");
+    assertThat(KernelJacksonModule.valueComponent(Label.class)).isNull();
+    assertThat(KernelJacksonModule.valueComponent(String.class)).isNull();
+    assertThat(KernelJacksonModule.valueComponent(TaxonomyVersion.class)).isNotNull();
   }
 }
