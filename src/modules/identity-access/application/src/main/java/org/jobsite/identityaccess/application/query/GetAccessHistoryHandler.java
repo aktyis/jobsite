@@ -39,8 +39,8 @@ public final class GetAccessHistoryHandler
     }
     int size = Math.min(query.limit(), SearchAccessLogHandler.MAX_SIZE);
     return Result.success(
-        SearchAccessLogHandler.search(
-                log, new AccessLogFilter(query.target(), TYPES, null, null, null), 0, size)
+        log
+            .search(new AccessLogFilter(query.target(), TYPES, null, null, null), 0, size)
             .items()
             .stream()
             .map(Mappings::toView)

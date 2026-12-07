@@ -7,8 +7,8 @@ import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.identityaccess.application.command.support.Mappings;
 import org.jobsite.identityaccess.contracts.api.AccessLogEntryView;
-import org.jobsite.identityaccess.domain.model.AccessLogEntry;
 import org.jobsite.identityaccess.domain.model.AccessLogFilter;
+import org.jobsite.identityaccess.domain.model.AccessLogPage;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.repository.AccessLogRepository;
 
@@ -48,19 +48,12 @@ public final class SearchAccessLogHandler
             q.from(),
             q.to(),
             q.sourceIp());
-    Page<AccessLogEntry> page = search(log, filter, q.page(), q.size());
+    AccessLogPage page = log.search(filter, q.page(), q.size());
     return Result.success(
         new Page<>(
             page.items().stream().map(Mappings::toView).toList(),
             page.page(),
             page.size(),
             page.totalItems()));
-  }
-
-  /** The repository result as the kernel page it is (see {@link AccessLogRepository#search}). */
-  @SuppressWarnings("unchecked") // every AccessLogRepository returns Page<AccessLogEntry>
-  public static Page<AccessLogEntry> search(
-      AccessLogRepository log, AccessLogFilter filter, int page, int size) {
-    return (Page<AccessLogEntry>) log.search(filter, page, size);
   }
 }
