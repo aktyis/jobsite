@@ -1,0 +1,13 @@
+package org.jobsite.identityaccess.domain.repository;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.jobsite.identityaccess.domain.model.MfaEnrollmentTicket;
+
+/** First-login enrollment tickets (table {@code mfa_enrollment_ticket}). */
+public interface MfaEnrollmentTicketRepository {
+
+  Optional<MfaEnrollmentTicket> findById(UUID ticketId);
+
+  void save(MfaEnrollmentTicket ticket);
+}
