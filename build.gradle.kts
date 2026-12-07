@@ -14,6 +14,8 @@ val modules = subprojects.map { it.name }.filter { it.endsWith("-domain") }.map 
 
 fun testTasksOf(paths: List<String>): List<Test> =
   paths.mapNotNull { findProject(it) }.flatMap { it.tasks.withType<Test>().toList() }
+    // Opt-in suites (Q-BC01-P07: keycloakTest) are not part of gate all, so not of coverage either.
+    .filter { it.name != "keycloakTest" }
 
 fun mainOutput(path: String) = project(path).the<SourceSetContainer>()["main"]
 
