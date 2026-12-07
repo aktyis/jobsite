@@ -34,6 +34,9 @@ public class HmacSignedUrlIssuer implements SignedUrlIssuer {
   private static final int MAC = 32;
   private static final int MIN_SECRET_BYTES = 16;
 
+  /** base64url without padding of 56 bytes. */
+  static final int TOKEN_LENGTH = 75;
+
   private final SecretKeySpec key;
   private final String baseUrl;
 
@@ -63,6 +66,9 @@ public class HmacSignedUrlIssuer implements SignedUrlIssuer {
 
   @Override
   public Result<DocumentId> verify(String token, Instant now) {
+    if (token == null || token.length() != TOKEN_LENGTH) {
+      return Result.failure(DocumentLanguageErrors.signedUrlInvalid());
+    }
     byte[] raw;
     try {
       raw = Base64.getUrlDecoder().decode(token);

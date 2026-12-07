@@ -20,6 +20,8 @@ jobsite:
     url: http://opensearch:9200
   document-language:
     signed-url:
-      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}
+      # No fallback: this profile is baked into the image (Dockerfile), so a container without
+      # JOBSITE_DOCUMENT_HMAC_SECRET must fail at startup. docker-compose.yml sets a dev value.
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:}
   storage:
     root: ${JOBSITE_STORAGE_ROOT:/tmp/jobsite-documents}

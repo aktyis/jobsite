@@ -18,4 +18,12 @@ public interface StoredDocumentRepository {
   Optional<StoredDocument> findById(DocumentId id);
 
   List<StoredDocument> findUndeletedByOwner(OwnerRef owner);
+
+  /**
+   * Every document of the owner, soft-deleted ones included (purge, INV-BC03-07, P3-BC03-B2). The
+   * default serves implementations that never keep deleted rows; the JPA repository overrides it.
+   */
+  default List<StoredDocument> findAllByOwner(OwnerRef owner) {
+    return findUndeletedByOwner(owner);
+  }
 }

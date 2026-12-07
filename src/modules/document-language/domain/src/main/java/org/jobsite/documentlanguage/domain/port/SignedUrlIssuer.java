@@ -14,9 +14,9 @@ public interface SignedUrlIssuer {
   SignedUrl issue(StorageKey key, DocumentId id, Duration ttl, Instant now);
 
   /**
-   * Verifies a token served by the application's own download endpoint ({@code
-   * /api/v1/document-contents/{token}}, local HMAC adapter only). Issuers whose links bypass the
-   * application (S3 presigned URLs) reject every token: {@code SIGNED_URL_INVALID}.
+   * Verifies a token served by the application's own download endpoint (local HMAC adapter only).
+   * Issuers whose links bypass the application (S3 presigned URLs) reject every token: {@code
+   * SIGNED_URL_INVALID}.
    *
    * @return the document the token is bound to, {@code SIGNED_URL_INVALID} or {@code
    *     SIGNED_URL_EXPIRED}

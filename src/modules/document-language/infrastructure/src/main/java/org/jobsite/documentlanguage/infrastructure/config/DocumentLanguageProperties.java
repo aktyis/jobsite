@@ -16,6 +16,7 @@ import org.springframework.util.unit.DataSize;
  * @param s3 S3/MinIO settings (s3 adapter)
  * @param ocrLanguages Tesseract languages
  * @param uploadPolicies per-purpose overrides of the §5.3 defaults, keyed by purpose
+ * @param extraction bounds of text extraction (P3-BC03-B1)
  */
 @ConfigurationProperties("jobsite.document-language")
 public record DocumentLanguageProperties(
@@ -23,7 +24,8 @@ public record DocumentLanguageProperties(
     SignedUrl signedUrl,
     S3 s3,
     String ocrLanguages,
-    Map<String, PolicyOverride> uploadPolicies) {
+    Map<String, PolicyOverride> uploadPolicies,
+    Extraction extraction) {
 
   public DocumentLanguageProperties {
     publicBaseUrl = publicBaseUrl == null ? "http://localhost:8080" : publicBaseUrl;
@@ -31,6 +33,32 @@ public record DocumentLanguageProperties(
     s3 = s3 == null ? new S3(null, null, null, null, null) : s3;
     ocrLanguages = ocrLanguages == null ? "ara+eng" : ocrLanguages;
     uploadPolicies = uploadPolicies == null ? Map.of() : Map.copyOf(uploadPolicies);
+    extraction = extraction == null ? new Extraction(null, null, null, null, null) : extraction;
+  }
+
+  /**
+   * Extraction bounds (P3-BC03-B1): extraction runs inside the bus transaction, so it is capped.
+   *
+   * @param ocrMaxPages PDFs with more pages are never OCRed (default 10)
+   * @param ocrTimeout per Tesseract call (default 30 s)
+   * @param budget wall-clock budget of one {@code extract} (default 60 s)
+   * @param threads extraction pool size (default 2)
+   * @param queueCapacity waiting extractions before rejection (default 8)
+   */
+  public record Extraction(
+      Integer ocrMaxPages,
+      java.time.Duration ocrTimeout,
+      java.time.Duration budget,
+      Integer threads,
+      Integer queueCapacity) {
+
+    public Extraction {
+      ocrMaxPages = ocrMaxPages == null ? 10 : ocrMaxPages;
+      ocrTimeout = ocrTimeout == null ? java.time.Duration.ofSeconds(30) : ocrTimeout;
+      budget = budget == null ? java.time.Duration.ofSeconds(60) : budget;
+      threads = threads == null ? 2 : threads;
+      queueCapacity = queueCapacity == null ? 8 : queueCapacity;
+    }
   }
 
   /**

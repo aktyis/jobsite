@@ -12,7 +12,10 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
 
 /**
  * S3 presigned GET URLs (package §5.1); the bytes bypass the application, so {@link #verify} keeps
- * the default (every token invalid).
+ * the default (every token invalid). Like the HMAC path (package §12) the response is forced to
+ * {@code Content-Disposition: attachment} and {@code Cache-Control: private, no-store}. {@code
+ * expiresAt} uses the injected clock while the SDK signs with the system clock; they agree in
+ * production but can differ under a test clock.
  */
 public class S3PresignedUrlIssuer implements SignedUrlIssuer {
 
@@ -27,8 +30,13 @@ public class S3PresignedUrlIssuer implements SignedUrlIssuer {
   @Override
   public SignedUrl issue(StorageKey key, DocumentId id, Duration ttl, Instant now) {
     PresignedGetObjectRequest presigned =
-        presigner.presignGetObject(
-            b -> b.signatureDuration(ttl).getObjectRequest(g -> g.bucket(bucket).key(key.value())));
+        presigner.presignGetObject(b ->
+            b.signatureDuration(ttl)
+                .getObjectRequest(g ->
+                    g.bucket(bucket)
+                        .key(key.value())
+                        .responseContentDisposition("attachment")
+                        .responseCacheControl("private, no-store")));
     try {
       return new SignedUrl(presigned.url().toURI(), now.plus(ttl));
     } catch (URISyntaxException e) {
