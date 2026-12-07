@@ -25,6 +25,7 @@ import org.jobsite.documentlanguage.domain.port.SignedUrlIssuer;
 import org.jobsite.documentlanguage.domain.port.TextExtractionEngine;
 import org.jobsite.documentlanguage.domain.repository.StoredDocumentRepository;
 import org.jobsite.documentlanguage.infrastructure.adapter.AppPublicUrlBuilder;
+import org.jobsite.documentlanguage.infrastructure.adapter.BoundedExtractionEngine;
 import org.jobsite.documentlanguage.infrastructure.adapter.FileSystemBlobStorage;
 import org.jobsite.documentlanguage.infrastructure.adapter.HmacSignedUrlIssuer;
 import org.jobsite.documentlanguage.infrastructure.adapter.PassThroughTranslationEngine;
@@ -86,8 +87,8 @@ public class DocumentLanguageModuleConfiguration {
   }
 
   /** {@code tika-tesseract} (default) falls back to {@code tika} when Tesseract is missing. */
-  @Bean
-  TextExtractionEngine documentLanguageTextExtractionEngine(
+  @Bean(destroyMethod = "close")
+  BoundedExtractionEngine documentLanguageTextExtractionEngine(
       @Value("${jobsite.adapters.text-extraction:tika-tesseract}") String adapter,
       DocumentLanguageProperties properties) {
     boolean ocr =
@@ -109,7 +110,13 @@ public class DocumentLanguageModuleConfiguration {
                   "jobsite.adapters.text-extraction must be tika or tika-tesseract, was "
                       + adapter);
         };
-    return new TikaTesseractExtractionEngine(ocr, properties.ocrLanguages());
+    DocumentLanguageProperties.Extraction limits = properties.extraction();
+    return new BoundedExtractionEngine(
+        new TikaTesseractExtractionEngine(
+            ocr, properties.ocrLanguages(), limits.ocrMaxPages(), limits.ocrTimeout()),
+        limits.budget(),
+        limits.threads(),
+        limits.queueCapacity());
   }
 
   @Bean
