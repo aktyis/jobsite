@@ -53,6 +53,30 @@ class FixturesTest {
   }
 
   @Test
+  @DisplayName(
+      "EnvelopeFactory(): ids sequential within one instance, distinct across instances, never the low default range")
+  void defaultFactoryIdsDistinctAcrossInstances() {
+    EnvelopeFactory a = new EnvelopeFactory();
+    EnvelopeFactory b = new EnvelopeFactory();
+
+    EventEnvelope<ThingHappened> a1 = a.envelope(new ThingHappened("t-1"));
+    EventEnvelope<ThingHappened> a2 = a.envelope(new ThingHappened("t-1"));
+    EventEnvelope<ThingHappened> b1 = b.envelope(new ThingHappened("t-1"));
+
+    assertThat(b1.eventId()).isNotEqualTo(a1.eventId()).isNotEqualTo(a2.eventId());
+    assertThat(b1.correlationId()).isNotEqualTo(a1.correlationId());
+    long low1 = a1.eventId().getLeastSignificantBits() & Long.MAX_VALUE;
+    long low2 = a2.eventId().getLeastSignificantBits() & Long.MAX_VALUE;
+    assertThat(low2 - low1).as("sequential within one instance").isEqualTo(2);
+    assertThat(a1.eventId().getMostSignificantBits()).isEqualTo(0x4000L);
+    for (int i = 0; i < 1000; i++) {
+      long base = EnvelopeFactory.randomBase();
+      assertThat(base).isGreaterThanOrEqualTo(1L << 32).isLessThan(1L << 57);
+      assertThat(base & 0xFFFF).isZero();
+    }
+  }
+
+  @Test
   @DisplayName("TestActors: employer, partner and back-office actors")
   void actors() {
     assertThat(TestActors.employerOwner(U).roles()).containsExactly(Role.EMPLOYER_OWNER);

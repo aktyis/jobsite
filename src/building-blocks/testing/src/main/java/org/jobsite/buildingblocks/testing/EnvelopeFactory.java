@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.contracts.IntegrationEventType;
@@ -32,10 +33,20 @@ public final class EnvelopeFactory {
 
   /**
    * A {@link MutableClock} at {@link #DEFAULT_INSTANT} and a {@link SequentialIdGenerator} starting
-   * at {@code 0x10000}, so its ids do not collide with a test's own default generator.
+   * at a random base of this instance ({@link #randomBase()}): ids stay sequential and readable
+   * within one factory, are distinct across factories (e.g. test instances sharing one database and
+   * inbox), and never collide with a test's own default generator, which starts at 1.
    */
   public EnvelopeFactory() {
-    this(new MutableClock(DEFAULT_INSTANT), new SequentialIdGenerator(0x10000));
+    this(new MutableClock(DEFAULT_INSTANT), new SequentialIdGenerator(randomBase()));
+  }
+
+  /**
+   * A random start value {@code >= 2^32} whose low 16 bits are zero, so each instance owns a block
+   * of 65,536 sequential ids; stays below {@code 2^57}, clear of the UUID variant bits.
+   */
+  static long randomBase() {
+    return (1L << 32) + (ThreadLocalRandom.current().nextLong(1L << 40) << 16);
   }
 
   /** An envelope starting a new journey: new correlation id, no causation. */
