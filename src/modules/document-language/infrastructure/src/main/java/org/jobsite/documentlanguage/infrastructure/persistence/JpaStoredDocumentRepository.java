@@ -47,10 +47,20 @@ public class JpaStoredDocumentRepository implements StoredDocumentRepository {
 
   @Override
   public List<StoredDocument> findUndeletedByOwner(OwnerRef owner) {
+    return byOwner(owner, " and d.deletedAt is null");
+  }
+
+  @Override
+  public List<StoredDocument> findAllByOwner(OwnerRef owner) {
+    return byOwner(owner, "");
+  }
+
+  private List<StoredDocument> byOwner(OwnerRef owner, String filter) {
     return em
         .createQuery(
             "select d from DocumentLanguageStoredDocument d"
-                + " where d.ownerType = :type and d.ownerId = :owner and d.deletedAt is null"
+                + " where d.ownerType = :type and d.ownerId = :owner"
+                + filter
                 + " order by d.uploadedAt",
             StoredDocumentJpaEntity.class)
         .setParameter("type", owner.type().name())
