@@ -1,10 +1,11 @@
 package org.jobsite.documentlanguage.application.subscriber;
 
+import java.time.Clock;
 import java.util.Objects;
+import org.jobsite.buildingblocks.application.EventPublisher;
 import org.jobsite.buildingblocks.application.IntegrationEventHandler;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
 import org.jobsite.documentlanguage.application.command.PurgeSeekerDocumentsCommand;
 import org.jobsite.documentlanguage.application.command.PurgeSeekerDocumentsHandler;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
@@ -24,12 +25,14 @@ public final class OnAccountDeletionRequested
   public static final String NAME = "document-language.AccountDeletionRequestedSubscriber";
 
   private final PurgeSeekerDocumentsHandler purge;
-  private final DocumentLanguageDependencies deps;
+  private final Clock clock;
+  private final EventPublisher events;
 
   public OnAccountDeletionRequested(
-      PurgeSeekerDocumentsHandler purge, DocumentLanguageDependencies deps) {
+      PurgeSeekerDocumentsHandler purge, EventPublisher events, Clock clock) {
     this.purge = Objects.requireNonNull(purge, "purge");
-    this.deps = Objects.requireNonNull(deps, "deps");
+    this.events = Objects.requireNonNull(events, "events");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   @Override
@@ -50,9 +53,7 @@ public final class OnAccountDeletionRequested
     if (purged.isFailure()) {
       return Result.failure(purged.error());
     }
-    deps.events()
-        .publish(
-            new SeekerDataPurged(event.jobSeekerId(), PurgeContext.DLS, deps.clock().instant()));
+    events.publish(new SeekerDataPurged(event.jobSeekerId(), PurgeContext.DLS, clock.instant()));
     return Result.success();
   }
 }

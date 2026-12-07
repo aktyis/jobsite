@@ -30,22 +30,32 @@ public final class DocumentLanguageApplicationModule {
   private DocumentLanguageApplicationModule() {}
 
   public static HandlerSet handlers(DocumentLanguageDependencies deps) {
+    PurgeSeekerDocumentsHandler purge =
+        new PurgeSeekerDocumentsHandler(deps.documents(), deps.blobStorage(), deps.clock());
     return new HandlerSet(
         MODULE,
         List.of(
-            new StoreDocumentHandler(deps),
-            new DeleteDocumentHandler(deps),
-            new IssueSignedUrlHandler(deps),
-            new ExtractTextHandler(deps),
-            new TranslateTextHandler(deps)),
+            new StoreDocumentHandler(
+                deps.documents(),
+                deps.blobStorage(),
+                deps.contentTypeDetector(),
+                deps.uploadPolicies(),
+                deps.clock(),
+                deps.ids()),
+            new DeleteDocumentHandler(deps.documents(), deps.blobStorage(), deps.clock()),
+            new IssueSignedUrlHandler(deps.documents(), deps.signedUrlIssuer(), deps.clock()),
+            new ExtractTextHandler(
+                deps.documents(), deps.blobStorage(), deps.textExtractionEngine()),
+            new TranslateTextHandler(deps.translationEngine())),
         List.of(
-            new GetUploadPolicyHandler(deps),
-            new ListUploadPoliciesHandler(deps),
-            new GetDocumentMetadataHandler(deps),
-            new GetPublicUrlHandler(deps),
-            new ReadPublicContentHandler(deps),
-            new ReadSignedContentHandler(deps)),
-        List.of(new OnAccountDeletionRequested(new PurgeSeekerDocumentsHandler(deps), deps)));
+            new GetUploadPolicyHandler(deps.uploadPolicies()),
+            new ListUploadPoliciesHandler(deps.uploadPolicies()),
+            new GetDocumentMetadataHandler(deps.documents()),
+            new GetPublicUrlHandler(deps.documents(), deps.publicUrlBuilder()),
+            new ReadPublicContentHandler(deps.documents(), deps.blobStorage()),
+            new ReadSignedContentHandler(
+                deps.documents(), deps.blobStorage(), deps.signedUrlIssuer(), deps.clock())),
+        List.of(new OnAccountDeletionRequested(purge, deps.events(), deps.clock())));
   }
 
   /** The public {@link DocumentStore} over the buses. */

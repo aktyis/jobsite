@@ -8,12 +8,13 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.util.HexFormat;
+import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
+import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.DocumentId;
-import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
-import org.jobsite.documentlanguage.application.DocumentLanguageMapping;
 import org.jobsite.documentlanguage.contracts.api.StoreDocumentRequest;
 import org.jobsite.documentlanguage.contracts.api.StoredDocumentView;
 import org.jobsite.documentlanguage.domain.model.DocumentLanguageErrors;
@@ -22,6 +23,10 @@ import org.jobsite.documentlanguage.domain.model.OwnerRef;
 import org.jobsite.documentlanguage.domain.model.StorageKey;
 import org.jobsite.documentlanguage.domain.model.StoredDocument;
 import org.jobsite.documentlanguage.domain.model.UploadPolicy;
+import org.jobsite.documentlanguage.domain.policy.UploadPolicyCatalog;
+import org.jobsite.documentlanguage.domain.port.BlobStorage;
+import org.jobsite.documentlanguage.domain.port.ContentTypeDetector;
+import org.jobsite.documentlanguage.domain.repository.StoredDocumentRepository;
 import org.jobsite.documentlanguage.domain.service.StorageKeyFactory;
 import org.jobsite.documentlanguage.domain.service.StoredDocumentFactory;
 
@@ -35,10 +40,26 @@ public final class StoreDocumentHandler
 
   private static final Logger LOG = System.getLogger(StoreDocumentHandler.class.getName());
 
-  private final DocumentLanguageDependencies deps;
+  private final StoredDocumentRepository documents;
+  private final BlobStorage blobStorage;
+  private final ContentTypeDetector contentTypeDetector;
+  private final UploadPolicyCatalog uploadPolicies;
+  private final Clock clock;
+  private final IdGenerator ids;
 
-  public StoreDocumentHandler(DocumentLanguageDependencies deps) {
-    this.deps = deps;
+  public StoreDocumentHandler(
+      StoredDocumentRepository documents,
+      BlobStorage blobStorage,
+      ContentTypeDetector contentTypeDetector,
+      UploadPolicyCatalog uploadPolicies,
+      Clock clock,
+      IdGenerator ids) {
+    this.documents = Objects.requireNonNull(documents, "documents");
+    this.blobStorage = Objects.requireNonNull(blobStorage, "blobStorage");
+    this.contentTypeDetector = Objects.requireNonNull(contentTypeDetector, "contentTypeDetector");
+    this.uploadPolicies = Objects.requireNonNull(uploadPolicies, "uploadPolicies");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.ids = Objects.requireNonNull(ids, "ids");
   }
 
   @Override
@@ -50,7 +71,7 @@ public final class StoreDocumentHandler
   public Result<StoredDocumentView> handle(StoreDocument command) {
     StoreDocumentRequest request = command.request();
     DocumentPurpose purpose = DocumentLanguageMapping.toDomain(request.purpose());
-    UploadPolicy policy = deps.uploadPolicies().forPurpose(purpose);
+    UploadPolicy policy = uploadPolicies.forPurpose(purpose);
 
     Result<Void> declared = policy.checkSize(request.sizeBytes());
     if (declared.isFailure()) {
@@ -60,7 +81,7 @@ public final class StoreDocumentHandler
     if (bytes.length == 0) {
       return Result.failure(DocumentLanguageErrors.emptyFile());
     }
-    String detected = deps.contentTypeDetector().detect(new ByteArrayInputStream(bytes));
+    String detected = contentTypeDetector.detect(new ByteArrayInputStream(bytes));
     Result<Void> check = policy.check(detected, bytes.length);
     if (check.isFailure()) {
       return Result.failure(check.error());
@@ -69,11 +90,11 @@ public final class StoreDocumentHandler
 
     OwnerRef owner =
         new OwnerRef(DocumentLanguageMapping.toDomain(request.ownerType()), request.ownerId());
-    DocumentId id = DocumentId.newId(deps.ids());
+    DocumentId id = DocumentId.newId(ids);
     StorageKey key = StorageKeyFactory.create(owner, id);
     Result<StorageKey> put;
     try {
-      put = deps.blobStorage().put(key, new ByteArrayInputStream(bytes), bytes.length, contentType);
+      put = blobStorage.put(key, new ByteArrayInputStream(bytes), bytes.length, contentType);
     } catch (RuntimeException e) {
       LOG.log(Level.WARNING, "blob put failed for document {0}: {1}", id, e.getClass().getName());
       return Result.failure(DocumentLanguageErrors.storageUnavailable());
@@ -93,9 +114,9 @@ public final class StoreDocumentHandler
             bytes.length,
             sha256(bytes),
             key,
-            deps.clock());
+            clock);
     try {
-      deps.documents().save(document);
+      documents.save(document);
     } catch (RuntimeException e) {
       compensate(key, id);
       throw e;
@@ -113,7 +134,7 @@ public final class StoreDocumentHandler
 
   private void compensate(StorageKey key, DocumentId id) {
     try {
-      deps.blobStorage().delete(key);
+      blobStorage.delete(key);
     } catch (RuntimeException ignored) {
       // best effort only (Q-BC03-PL-05)
     }

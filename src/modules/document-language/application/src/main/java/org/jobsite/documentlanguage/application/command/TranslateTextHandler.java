@@ -2,14 +2,14 @@ package org.jobsite.documentlanguage.application.command;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
-import org.jobsite.documentlanguage.application.DocumentLanguageMapping;
 import org.jobsite.documentlanguage.contracts.api.TranslatedTextView;
 import org.jobsite.documentlanguage.domain.model.DocumentLanguageErrors;
 import org.jobsite.documentlanguage.domain.model.EngineTranslation;
 import org.jobsite.documentlanguage.domain.model.TranslatedText;
+import org.jobsite.documentlanguage.domain.port.MachineTranslationEngine;
 
 /**
  * TranslateText (plan S6; INV-BC03-09): only invalid input fails. When the engine has no
@@ -23,10 +23,10 @@ public final class TranslateTextHandler
 
   private static final Logger LOG = System.getLogger(TranslateTextHandler.class.getName());
 
-  private final DocumentLanguageDependencies deps;
+  private final MachineTranslationEngine translationEngine;
 
-  public TranslateTextHandler(DocumentLanguageDependencies deps) {
-    this.deps = deps;
+  public TranslateTextHandler(MachineTranslationEngine translationEngine) {
+    this.translationEngine = Objects.requireNonNull(translationEngine, "translationEngine");
   }
 
   @Override
@@ -47,8 +47,7 @@ public final class TranslateTextHandler
 
   private TranslatedText translate(TranslateText c) {
     try {
-      Result<EngineTranslation> r =
-          deps.translationEngine().translate(c.text(), c.source(), c.target());
+      Result<EngineTranslation> r = translationEngine.translate(c.text(), c.source(), c.target());
       if (r.isSuccess() && r.value().translated()) {
         return TranslatedText.translation(r.value().text(), c.target());
       }

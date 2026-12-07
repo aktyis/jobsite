@@ -1,19 +1,20 @@
 package org.jobsite.documentlanguage.application.query;
 
+import java.util.Objects;
 import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
-import org.jobsite.documentlanguage.application.DocumentLanguageMapping;
+import org.jobsite.documentlanguage.application.command.DocumentLanguageMapping;
 import org.jobsite.documentlanguage.contracts.api.UploadPolicyView;
+import org.jobsite.documentlanguage.domain.policy.UploadPolicyCatalog;
 
 /** GetUploadPolicy (plan S1). */
 public final class GetUploadPolicyHandler
     implements QueryHandler<GetUploadPolicy, UploadPolicyView> {
 
-  private final DocumentLanguageDependencies deps;
+  private final UploadPolicyCatalog uploadPolicies;
 
-  public GetUploadPolicyHandler(DocumentLanguageDependencies deps) {
-    this.deps = deps;
+  public GetUploadPolicyHandler(UploadPolicyCatalog uploadPolicies) {
+    this.uploadPolicies = Objects.requireNonNull(uploadPolicies, "uploadPolicies");
   }
 
   @Override
@@ -25,6 +26,6 @@ public final class GetUploadPolicyHandler
   public Result<UploadPolicyView> handle(GetUploadPolicy query) {
     return Result.success(
         DocumentLanguageMapping.view(
-            deps.uploadPolicies().forPurpose(DocumentLanguageMapping.toDomain(query.purpose()))));
+            uploadPolicies.forPurpose(DocumentLanguageMapping.toDomain(query.purpose()))));
   }
 }

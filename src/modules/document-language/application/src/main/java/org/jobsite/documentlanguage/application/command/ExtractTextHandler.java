@@ -4,14 +4,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
-import org.jobsite.documentlanguage.application.DocumentLanguageMapping;
 import org.jobsite.documentlanguage.contracts.api.ExtractedTextView;
 import org.jobsite.documentlanguage.domain.model.DocumentLanguageErrors;
 import org.jobsite.documentlanguage.domain.model.ExtractedText;
 import org.jobsite.documentlanguage.domain.model.StoredDocument;
+import org.jobsite.documentlanguage.domain.port.BlobStorage;
+import org.jobsite.documentlanguage.domain.port.TextExtractionEngine;
+import org.jobsite.documentlanguage.domain.repository.StoredDocumentRepository;
 
 /**
  * ExtractText (plan S3; AC-BC03-08): load, ensure readable, read the blob, run the engine. Engine
@@ -22,10 +24,18 @@ public final class ExtractTextHandler implements CommandHandler<ExtractText, Ext
 
   private static final Logger LOG = System.getLogger(ExtractTextHandler.class.getName());
 
-  private final DocumentLanguageDependencies deps;
+  private final StoredDocumentRepository documents;
+  private final BlobStorage blobStorage;
+  private final TextExtractionEngine textExtractionEngine;
 
-  public ExtractTextHandler(DocumentLanguageDependencies deps) {
-    this.deps = deps;
+  public ExtractTextHandler(
+      StoredDocumentRepository documents,
+      BlobStorage blobStorage,
+      TextExtractionEngine textExtractionEngine) {
+    this.documents = Objects.requireNonNull(documents, "documents");
+    this.blobStorage = Objects.requireNonNull(blobStorage, "blobStorage");
+    this.textExtractionEngine =
+        Objects.requireNonNull(textExtractionEngine, "textExtractionEngine");
   }
 
   @Override
@@ -36,7 +46,7 @@ public final class ExtractTextHandler implements CommandHandler<ExtractText, Ext
   @Override
   public Result<ExtractedTextView> handle(ExtractText command) {
     Result<StoredDocument> document =
-        deps.documents()
+        documents
             .findById(command.documentId())
             .map(StoredDocument::ensureReadable)
             .orElseGet(() -> Result.failure(DocumentLanguageErrors.notFound()));
@@ -44,7 +54,7 @@ public final class ExtractTextHandler implements CommandHandler<ExtractText, Ext
       return Result.failure(document.error());
     }
     StoredDocument doc = document.value();
-    Result<InputStream> blob = BlobCalls.get(deps.blobStorage(), doc.storageKey());
+    Result<InputStream> blob = BlobCalls.get(blobStorage, doc.storageKey());
     if (blob.isFailure()) {
       return Result.failure(blob.error());
     }
@@ -55,7 +65,7 @@ public final class ExtractTextHandler implements CommandHandler<ExtractText, Ext
 
   private Result<ExtractedText> extract(StoredDocument doc, InputStream content) {
     try (content) {
-      Result<ExtractedText> r = deps.textExtractionEngine().extract(content, doc.contentType());
+      Result<ExtractedText> r = textExtractionEngine.extract(content, doc.contentType());
       if (r.isSuccess() || DocumentLanguageErrors.UNSUPPORTED_FORMAT.equals(r.error().code())) {
         return r;
       }

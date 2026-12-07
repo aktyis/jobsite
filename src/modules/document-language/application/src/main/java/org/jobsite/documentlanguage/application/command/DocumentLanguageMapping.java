@@ -1,4 +1,4 @@
-package org.jobsite.documentlanguage.application;
+package org.jobsite.documentlanguage.application.command;
 
 import org.jobsite.documentlanguage.contracts.api.ExtractedTextView;
 import org.jobsite.documentlanguage.contracts.api.StoredDocumentView;
