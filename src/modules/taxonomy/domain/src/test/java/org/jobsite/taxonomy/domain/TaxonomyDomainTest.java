@@ -319,7 +319,7 @@ class TaxonomyDomainTest {
                 V1,
                 List.of(new ReleaseChange(TaxonomyItemType.SKILL, "S", ChangeType.ADDED)),
                 ADMIN,
-                null,
+                new ChangeSetId(UUID.randomUUID()),
                 clock)
             .value();
     assertThat(r.version()).isEqualTo(V1);
@@ -364,7 +364,10 @@ class TaxonomyDomainTest {
         .extracting(c -> c.code() + ":" + c.changeType())
         .containsExactly("S1:ADDED", "S2:RENAMED", "S3:RETIRED", "S4:SYNONYM_CHANGED");
     assertThat(plan.skills()).allSatisfy(s -> assertThat(s.lastChangedInVersion()).isEqualTo(v7));
-    assertThat(plan.skills().get(0).code().value()).as("freeing skills first").isIn("S3", "S4");
+    assertThat(plan.skills())
+        .extracting(s -> s.code().value())
+        .as("freeing skills first, each group in proposal order")
+        .containsExactly("S3", "S4", "S1", "S2");
     assertThat(skills.byCode.get("S2").label().en())
         .as("repository instances untouched")
         .isEqualTo("S");
@@ -494,15 +497,15 @@ class TaxonomyDomainTest {
     new TaxonomyCsvWriter().writeSkills(List.of(s), out);
     assertThat(out.toString())
         .isEqualTo(
-            "code,label_ar,label_en,skill_type,synonyms_ar,synonyms_en,external_ref,status,replaced_by\n"
-                + "S1,\"أ,ب\",A,SOFT,ي,x,http://e/1,ACTIVE,\n");
+            "\uFEFFcode,label_ar,label_en,skill_type,synonyms_ar,synonyms_en,external_ref,status,replaced_by\r\n"
+                + "S1,\"أ,ب\",A,SOFT,ي,x,http://e/1,ACTIVE,\r\n");
     ReferenceList g = ReferenceList.empty(ReferenceListKey.GOVERNORATE);
     g.addItem(new ReferenceCode("PS-GZA"), label("غزة", "Gaza"), 13, Map.of("region", "GAZA"), V1);
     StringWriter out2 = new StringWriter();
     new TaxonomyCsvWriter().writeReferenceItems(ReferenceListKey.GOVERNORATE, g.items(), out2);
     assertThat(out2.toString())
         .startsWith(
-            "code,label_ar,label_en,order,region,status,replaced_by\nPS-GZA,غزة,Gaza,13,GAZA,ACTIVE,");
+            "\uFEFFcode,label_ar,label_en,order,region,status,replaced_by\r\nPS-GZA,غزة,Gaza,13,GAZA,ACTIVE,");
   }
 
   @Test

@@ -25,8 +25,9 @@ public record LocalizedTerm(Language language, String term) implements ValueObje
     Objects.requireNonNull(language, "language");
     Objects.requireNonNull(term, "term");
     term = term.strip();
-    if (term.isEmpty() || term.length() > MAX_LENGTH) {
-      throw new IllegalArgumentException("term must have 1.." + MAX_LENGTH + " characters");
+    if (term.isEmpty() || term.length() > MAX_LENGTH || TextRules.hasControl(term)) {
+      throw new IllegalArgumentException(
+          "term must have 1.." + MAX_LENGTH + " characters and no control characters");
     }
   }
 
@@ -36,7 +37,7 @@ public record LocalizedTerm(Language language, String term) implements ValueObje
       return Result.failure(TaxonomyErrors.labelRequired());
     }
     String trimmed = term.strip();
-    if (trimmed.isEmpty() || trimmed.length() > MAX_LENGTH) {
+    if (trimmed.isEmpty() || trimmed.length() > MAX_LENGTH || TextRules.hasControl(trimmed)) {
       return Result.failure(TaxonomyErrors.labelRequired());
     }
     return Result.success(new LocalizedTerm(language, trimmed));

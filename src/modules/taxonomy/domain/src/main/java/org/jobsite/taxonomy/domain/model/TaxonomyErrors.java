@@ -27,6 +27,12 @@ public final class TaxonomyErrors {
   public static final String RELEASE_NOT_FOUND = "TAXONOMY_RELEASE_NOT_FOUND";
   public static final String REFERENCE_LIST_NOT_FOUND = "TAXONOMY_REFERENCE_LIST_NOT_FOUND";
 
+  /**
+   * Reserved kernel code (Foundations §9) reused for an invalid {@code externalRef}: the package
+   * defines no module code for it (code review S3).
+   */
+  public static final String VALIDATION_FAILED = "COMMON_VALIDATION_FAILED";
+
   private TaxonomyErrors() {}
 
   public static Error invalidCode() {
@@ -55,6 +61,14 @@ public final class TaxonomyErrors {
   public static Error concurrentChange() {
     return Error.conflict(
         CHANGE_CONFLICT, "The draft change set was changed at the same time. Please retry.");
+  }
+
+  public static Error externalRefInvalid() {
+    return Error.validation(
+        VALIDATION_FAILED,
+        "The external reference must be an absolute http(s) URI of at most "
+            + TextRules.MAX_EXTERNAL_REF_LENGTH
+            + " characters.");
   }
 
   public static Error parentNotFound() {
