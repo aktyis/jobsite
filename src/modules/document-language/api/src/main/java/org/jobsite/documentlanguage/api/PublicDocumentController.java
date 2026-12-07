@@ -31,6 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/public-documents")
 public class PublicDocumentController {
 
+  private static final java.util.Set<String> INLINE_TYPES =
+      java.util.Set.of("image/png", "image/jpeg");
+
   private static final CacheControl CACHE = CacheControl.maxAge(Duration.ofDays(1)).cachePublic();
 
   private final QueryBus queries;
@@ -62,13 +65,17 @@ public class PublicDocumentController {
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.parseMediaType(content.contentType()));
     headers.setContentLength(content.sizeBytes());
-    headers.setContentDisposition(ContentDisposition.inline().build());
+    // Defence in depth (code review S3): only raster images are ever rendered inline.
+    headers.setContentDisposition(
+        INLINE_TYPES.contains(content.contentType())
+            ? ContentDisposition.inline().build()
+            : ContentDisposition.attachment().build());
     headers.setCacheControl(CACHE);
     headers.setETag(etag);
     return new ResponseEntity<>(new InputStreamResource(content.content()), headers, HttpStatus.OK);
   }
 
-  private static boolean matches(String ifNoneMatch, String sha256) {
+  static boolean matches(String ifNoneMatch, String sha256) {
     if (ifNoneMatch == null) {
       return false;
     }

@@ -2,6 +2,7 @@ package org.jobsite.documentlanguage.infrastructure.adapter;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -16,7 +17,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Local file store under {@code jobsite.storage.root} (Foundations §7.3 "LocalFileDocumentStore",
- * dev/test default). Writes go to a temporary file first and are moved into place atomically.
+ * dev/test default). Writes go to a temporary file first and are moved into place atomically. At
+ * most {@code sizeBytes} are written; a shorter stream fails the put.
  */
 public class FileSystemBlobStorage implements BlobStorage {
 
@@ -40,7 +42,11 @@ public class FileSystemBlobStorage implements BlobStorage {
       Files.createDirectories(target.getParent());
       Path tmp = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
       try {
-        Files.copy(content, tmp, StandardCopyOption.REPLACE_EXISTING);
+        long copied = copyAtMost(content, tmp, sizeBytes);
+        if (copied != sizeBytes) {
+          LOG.warn("file store put failed: size mismatch");
+          return Result.failure(DocumentLanguageErrors.storageUnavailable());
+        }
         Files.move(
             tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       } finally {
@@ -77,7 +83,24 @@ public class FileSystemBlobStorage implements BlobStorage {
     }
   }
 
-  private Path resolve(StorageKey key) {
+  /** Copies at most {@code limit} bytes, like the S3 adapter (code review N-4). */
+  private static long copyAtMost(InputStream in, Path target, long limit) throws IOException {
+    long total = 0;
+    byte[] buf = new byte[8192];
+    try (OutputStream out = Files.newOutputStream(target)) {
+      while (total < limit) {
+        int n = in.read(buf, 0, (int) Math.min(buf.length, limit - total));
+        if (n < 0) {
+          break;
+        }
+        out.write(buf, 0, n);
+        total += n;
+      }
+    }
+    return total;
+  }
+
+  Path resolve(StorageKey key) {
     Path p = root.resolve(key.value()).normalize();
     if (!p.startsWith(root) || p.equals(root)) {
       throw new IllegalArgumentException("storage key escapes the storage root");

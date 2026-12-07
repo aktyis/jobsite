@@ -69,6 +69,36 @@ class HmacSignedUrlIssuerTest {
   }
 
   @Test
+  @DisplayName("S5(b): extending the expiry bytes breaks the MAC (INVALID, not a longer link)")
+  void alteredExpiry() {
+    String token = token(issuer.issue(KEY, ID, Duration.ofMinutes(5), T0));
+    byte[] raw = java.util.Base64.getUrlDecoder().decode(token);
+    raw[20] ^= 0x01; // inside expiresAtMillis (bytes 16..23)
+    String tampered = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+
+    assertThat(tampered).hasSize(HmacSignedUrlIssuer.TOKEN_LENGTH);
+    assertThat(issuer.verify(tampered, T0.plus(Duration.ofHours(1))).error().code())
+        .isEqualTo(DocumentLanguageErrors.SIGNED_URL_INVALID);
+  }
+
+  @Test
+  @DisplayName("S5(b)/N-3: tokens of the wrong length or null are INVALID before decoding")
+  void wrongLength() {
+    String token = token(issuer.issue(KEY, ID, Duration.ofMinutes(5), T0));
+
+    assertThat(token).hasSize(HmacSignedUrlIssuer.TOKEN_LENGTH);
+    assertThat(issuer.verify(token + "A", T0).error().code())
+        .isEqualTo(DocumentLanguageErrors.SIGNED_URL_INVALID);
+    assertThat(issuer.verify(token.substring(1), T0).error().code())
+        .isEqualTo(DocumentLanguageErrors.SIGNED_URL_INVALID);
+    assertThat(issuer.verify(null, T0).error().code())
+        .isEqualTo(DocumentLanguageErrors.SIGNED_URL_INVALID);
+    // right length, not base64url
+    assertThat(issuer.verify("%".repeat(HmacSignedUrlIssuer.TOKEN_LENGTH), T0).error().code())
+        .isEqualTo(DocumentLanguageErrors.SIGNED_URL_INVALID);
+  }
+
+  @Test
   @DisplayName(
       "a token signed with another secret is SIGNED_URL_INVALID; a short secret is refused")
   void otherSecret() {

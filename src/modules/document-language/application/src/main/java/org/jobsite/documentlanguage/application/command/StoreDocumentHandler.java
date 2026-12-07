@@ -3,7 +3,6 @@ package org.jobsite.documentlanguage.application.command;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.security.MessageDigest;
@@ -33,7 +32,9 @@ import org.jobsite.documentlanguage.domain.service.StoredDocumentFactory;
 /**
  * StoreDocument (plan S2; INV-BC03-01, -02, -03): early size check, bounded read (at most max + 1
  * bytes), detection from the bytes, sha256, blob put, and only then the metadata row. A failed row
- * write after a successful put deletes the blob best-effort (Q-BC03-PL-05).
+ * write after a successful put deletes the blob best-effort (Q-BC03-PL-05); a failed commit is
+ * compensated by the infrastructure (after-rollback hook). A broken upload stream is {@code
+ * STORAGE_UNAVAILABLE}, not an exception.
  */
 public final class StoreDocumentHandler
     implements CommandHandler<StoreDocument, StoredDocumentView> {
@@ -77,7 +78,13 @@ public final class StoreDocumentHandler
     if (declared.isFailure()) {
       return Result.failure(declared.error());
     }
-    byte[] bytes = readBounded(request.content(), policy.maxSizeBytes() + 1);
+    byte[] bytes;
+    try {
+      bytes = readBounded(request.content(), policy.maxSizeBytes() + 1);
+    } catch (IOException e) {
+      LOG.log(Level.INFO, "upload stream could not be read: {0}", e.getClass().getName());
+      return Result.failure(DocumentLanguageErrors.storageUnavailable());
+    }
     if (bytes.length == 0) {
       return Result.failure(DocumentLanguageErrors.emptyFile());
     }
@@ -132,21 +139,22 @@ public final class StoreDocumentHandler
     return Result.success(DocumentLanguageMapping.view(document));
   }
 
+  /** Best effort (Q-BC03-PL-05); logs the real outcome, by document id only. */
   private void compensate(StorageKey key, DocumentId id) {
-    try {
-      blobStorage.delete(key);
-    } catch (RuntimeException ignored) {
-      // best effort only (Q-BC03-PL-05)
+    if (BlobCalls.delete(blobStorage, key).isSuccess()) {
+      LOG.log(Level.WARNING, "metadata write failed; blob of document {0} removed", id);
+    } else {
+      LOG.log(
+          Level.WARNING,
+          "metadata write failed; blob delete failed, orphan blob of document {0}",
+          id);
     }
-    LOG.log(Level.WARNING, "metadata write failed; blob of document {0} removed", id);
   }
 
   /** Reads at most {@code limit} bytes and closes the stream (INV-BC03-02: bounded streaming). */
-  private static byte[] readBounded(InputStream content, long limit) {
+  private static byte[] readBounded(InputStream content, long limit) throws IOException {
     try (content) {
       return content.readNBytes(Math.toIntExact(limit));
-    } catch (IOException e) {
-      throw new UncheckedIOException("upload stream could not be read", e);
     }
   }
 

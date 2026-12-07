@@ -5,6 +5,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Map;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.HandlerSet;
 import org.jobsite.buildingblocks.application.QueryBus;
@@ -16,7 +17,9 @@ import org.jobsite.documentlanguage.application.DocumentLanguageDependencies;
 import org.jobsite.documentlanguage.contracts.api.DocumentStore;
 import org.jobsite.documentlanguage.contracts.api.TextExtractor;
 import org.jobsite.documentlanguage.contracts.api.Translator;
+import org.jobsite.documentlanguage.domain.model.DocumentPurpose;
 import org.jobsite.documentlanguage.domain.policy.UploadPolicyCatalog;
+import org.jobsite.documentlanguage.domain.policy.UploadPolicyOverride;
 import org.jobsite.documentlanguage.domain.port.BlobStorage;
 import org.jobsite.documentlanguage.domain.port.ContentTypeDetector;
 import org.jobsite.documentlanguage.domain.port.MachineTranslationEngine;
@@ -29,6 +32,7 @@ import org.jobsite.documentlanguage.infrastructure.adapter.BoundedExtractionEngi
 import org.jobsite.documentlanguage.infrastructure.adapter.FileSystemBlobStorage;
 import org.jobsite.documentlanguage.infrastructure.adapter.HmacSignedUrlIssuer;
 import org.jobsite.documentlanguage.infrastructure.adapter.PassThroughTranslationEngine;
+import org.jobsite.documentlanguage.infrastructure.adapter.RollbackCompensatingBlobStorage;
 import org.jobsite.documentlanguage.infrastructure.adapter.S3BlobStorage;
 import org.jobsite.documentlanguage.infrastructure.adapter.S3PresignedUrlIssuer;
 import org.jobsite.documentlanguage.infrastructure.adapter.TesseractAvailability;
@@ -45,6 +49,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.util.unit.DataSize;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
@@ -146,16 +151,26 @@ public class DocumentLanguageModuleConfiguration {
       DocumentLanguageProperties properties,
       Clock clock,
       IdGenerator ids,
-      EventPublisherFactory publishers) {
+      EventPublisherFactory publishers,
+      @Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize multipartMaxFileSize) {
+    Map<DocumentPurpose, UploadPolicyOverride> overrides = properties.overrides();
+    overrides.forEach((purpose, o) -> {
+      if (o.maxSizeBytes() != null && o.maxSizeBytes() > multipartMaxFileSize.toBytes()) {
+        throw new IllegalStateException(
+            "upload policy override for "
+                + purpose
+                + ": maxSizeBytes exceeds spring.servlet.multipart.max-file-size");
+      }
+    });
     return new DocumentLanguageDependencies(
         documents,
-        blobStorage,
+        new RollbackCompensatingBlobStorage(blobStorage),
         detector,
         extraction,
         translation,
         signedUrls,
         publicUrls,
-        UploadPolicyCatalog.defaults().withOverrides(properties.overrides()),
+        UploadPolicyCatalog.defaults().withOverrides(overrides),
         clock,
         ids,
         publishers.forModule(DocumentLanguageModule.ID));

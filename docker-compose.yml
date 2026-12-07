@@ -48,6 +48,8 @@ services:
     image: jobsite-host:local
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # dev-only signing secret for local compose; real deployments inject their own (BC-03 S6).
+      JOBSITE_DOCUMENT_HMAC_SECRET: ${JOBSITE_DOCUMENT_HMAC_SECRET:-dev-only-document-hmac-secret-change-me}
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:
