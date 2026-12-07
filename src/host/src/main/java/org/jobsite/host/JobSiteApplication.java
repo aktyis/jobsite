@@ -1,6 +1,8 @@
 package org.jobsite.host;
 
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
+import org.jobsite.documentlanguage.api.DocumentLanguageApiConfiguration;
+import org.jobsite.documentlanguage.infrastructure.config.DocumentLanguageModuleConfiguration;
 import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -11,7 +13,12 @@ import org.springframework.context.annotation.Import;
  * infrastructure (Foundations §5.8) and each enabled module's {@code <Pkg>ModuleConfiguration}.
  */
 @SpringBootApplication
-@Import({KernelInfrastructureConfiguration.class, TaxonomyModuleConfiguration.class})
+@Import({
+  KernelInfrastructureConfiguration.class,
+  TaxonomyModuleConfiguration.class,
+  DocumentLanguageModuleConfiguration.class,
+  DocumentLanguageApiConfiguration.class
+})
 public class JobSiteApplication {
 
   public static void main(String[] args) {

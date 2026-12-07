@@ -48,3 +48,16 @@ jobsite:
     max-attempts: 10
   opensearch:
     url: http://localhost:9200
+  # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
+  # (Foundations §7.3). The HMAC secret has no default here: startup fails until it is set
+  # (JOBSITE_DOCUMENT_HMAC_SECRET); the developer profiles set a dev-only value.
+  adapters:
+    blob-storage: filesystem
+    text-extraction: tika-tesseract
+    machine-translation: stub
+  storage:
+    root: ${JOBSITE_STORAGE_ROOT:./data/documents}
+  document-language:
+    public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
+    signed-url:
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:}

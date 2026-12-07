@@ -5,3 +5,6 @@ jobsite:
   messaging:
     relay-poll-interval: 50ms
     inbox-poll-interval: 50ms
+  document-language:
+    signed-url:
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}

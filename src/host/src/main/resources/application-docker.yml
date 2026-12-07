@@ -18,3 +18,8 @@ jobsite:
     mode: stub
   opensearch:
     url: http://opensearch:9200
+  document-language:
+    signed-url:
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}
+  storage:
+    root: ${JOBSITE_STORAGE_ROOT:/tmp/jobsite-documents}
