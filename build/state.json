@@ -181,10 +181,10 @@
       "folder": "identity-access",
       "type": "Generic",
       "wave": 1,
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "slices": [],
       "testsLocked": "2026-12-07",
-      "note": "P3-BC01-LOCK-ARCH decided 2026-12-07: unlocked test fix in progress; domain+application built (8970e3a, 38d548c)"
+      "note": "Unblocked (P3-BC01-LOCK-ARCH, tests re-locked d6e6c9b); builder on infrastructure/api/host"
     },
     {
       "bc": "BC-02",
@@ -192,12 +192,13 @@
       "folder": "taxonomy",
       "type": "Supporting",
       "wave": 1,
-      "status": "REVIEW",
+      "status": "DONE",
       "slices": [],
       "testsLocked": "2026-12-03",
-      "mutation": "823/1022 (80%)",
+      "mutation": "913/1022 (89%)",
       "reviews": "code APPROVE, arch APPROVE",
-      "note": "3.8 test-auditor on survivors; P3-BC02-S1 pending human at wave gate"
+      "note": "Open for wave-1 gate: P3-BC02-S1 (retired items mutable), P3-BC02-MUT-D2 (replacedBy ignored); R1 SHOULD (log integrity violations) carried to Phase 4",
+      "doneAt": "2026-12-07"
     },
     {
       "bc": "BC-03",
