@@ -2,13 +2,9 @@ package org.jobsite.identityaccess.integration.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.ByteBuffer;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
@@ -37,16 +33,19 @@ public abstract class ExternalIdentityProviderContract {
   /** "Now" as the adapter sees it (for TOTP codes). */
   protected abstract Instant now();
 
+  /**
+   * Moves the adapter's time forward one TOTP step (30 s), so confirm and verify use different
+   * codes (N-3: no reliance on code reuse); a no-op where the adapter uses wall time.
+   */
+  protected abstract void nextTotpStep();
+
   /** Creates whatever the adapter needs before {@code createUser} (e.g. the local account row). */
   protected abstract void prepareAccount(UserAccountId id, String email, String mobile);
 
   private UserAccountId givenUser(String password) {
     UserAccountId id = new UserAccountId(UUID.randomUUID());
     String email = "contract-" + id.value() + "@example.ps";
-    String mobile =
-        "+97059"
-            + String.format(
-                "%07d", Math.floorMod(id.value().getLeastSignificantBits(), 10_000_000L));
+    String mobile = IdentityAccessItSupport.newMobile();
     prepareAccount(id, email, mobile);
     LoginIdentity identity =
         new LoginIdentity(EmailAddress.of(email).value(), MobileNumber.of(mobile).value());
@@ -144,6 +143,7 @@ public abstract class ExternalIdentityProviderContract {
     String wrong = code.equals("000000") ? "111111" : "000000";
     assertCode(provider().confirmTotpEnrollment(id, wrong), "IDENTITY_ACCESS_MFA_CODE_INVALID");
     assertThat(provider().confirmTotpEnrollment(id, code).isSuccess()).isTrue();
+    nextTotpStep();
     assertThat(provider().verifyTotp(id, totp(secret, now())).isSuccess()).isTrue();
     assertCode(provider().verifyTotp(id, wrong), "IDENTITY_ACCESS_MFA_CODE_INVALID");
   }
@@ -163,42 +163,7 @@ public abstract class ExternalIdentityProviderContract {
     assertThat(tokens.value().expiresAt()).isAfter(now());
   }
 
-  // ---------------------------------------------------------------- RFC 6238 (SHA-1, 6 digits, 30
-  // s)
-
   static String totp(String base32Secret, Instant at) throws Exception {
-    byte[] key = base32(base32Secret);
-    long counter = at.getEpochSecond() / 30;
-    Mac mac = Mac.getInstance("HmacSHA1");
-    mac.init(new SecretKeySpec(key, "HmacSHA1"));
-    byte[] hash = mac.doFinal(ByteBuffer.allocate(8).putLong(counter).array());
-    int offset = hash[hash.length - 1] & 0x0f;
-    int binary =
-        ((hash[offset] & 0x7f) << 24)
-            | ((hash[offset + 1] & 0xff) << 16)
-            | ((hash[offset + 2] & 0xff) << 8)
-            | (hash[offset + 3] & 0xff);
-    return String.format("%06d", binary % 1_000_000);
-  }
-
-  static byte[] base32(String text) {
-    String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    String clean = text.replace("=", "").replace(" ", "").toUpperCase(Locale.ROOT);
-    ByteBuffer out = ByteBuffer.allocate(clean.length() * 5 / 8);
-    int buffer = 0;
-    int bits = 0;
-    for (char c : clean.toCharArray()) {
-      int value = alphabet.indexOf(c);
-      if (value < 0) {
-        throw new IllegalArgumentException("not base32: " + c);
-      }
-      buffer = (buffer << 5) | value;
-      bits += 5;
-      if (bits >= 8) {
-        out.put((byte) ((buffer >> (bits - 8)) & 0xff));
-        bits -= 8;
-      }
-    }
-    return out.array();
+    return Totp.code(base32Secret, at);
   }
 }

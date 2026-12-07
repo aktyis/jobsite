@@ -33,6 +33,11 @@ class LocalIdentityProviderContractIT extends IdentityAccessIntegrationTest {
     }
 
     @Override
+    protected void nextTotpStep() {
+      adapterClock.advance(java.time.Duration.ofSeconds(30));
+    }
+
+    @Override
     protected void prepareAccount(UserAccountId id, String email, String mobile) {
       jdbc.sql(
               "INSERT INTO identity_access.user_account (user_account_id, account_type, email, mobile,"

@@ -64,9 +64,13 @@ public abstract class IdentityAccessItSupport {
 
   // ---------------------------------------------------------------- unique test data
 
-  /** A fresh valid Palestinian mobile ({@code +97059} + 7 digits). */
-  protected static String newMobile() {
-    return "+97059" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
+  /** Per-JVM counter, seeded once at random, so mobiles never repeat within a run (N-4). */
+  private static final java.util.concurrent.atomic.AtomicInteger MOBILES =
+      new java.util.concurrent.atomic.AtomicInteger(ThreadLocalRandom.current().nextInt(5_000_000));
+
+  /** A fresh valid Palestinian mobile ({@code +97059} + 7 digits), unique within the run. */
+  public static String newMobile() {
+    return "+97059" + String.format("%07d", MOBILES.getAndIncrement() % 10_000_000);
   }
 
   protected static String newEmail() {

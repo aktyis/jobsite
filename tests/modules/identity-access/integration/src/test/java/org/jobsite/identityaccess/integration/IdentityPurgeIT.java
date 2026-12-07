@@ -142,7 +142,12 @@ class IdentityPurgeIT extends IdentityAccessIntegrationTest {
     clock.advance(Duration.ofMinutes(60));
     scheduler.run();
 
-    assertThat(status(login.id())).isEqualTo("PURGED");
+    // a background @Scheduled run may hold the row (SKIP LOCKED): wait for its commit
+    await(Duration.ofSeconds(15))
+        .untilAsserted(() -> {
+          assertThat(status(login.id())).isEqualTo("PURGED");
+          assertThat(acksFor(highWater, login)).hasSize(1);
+        });
     assertThat(
             jdbc.sql(
                     "SELECT email, mobile FROM identity_access.user_account WHERE user_account_id = :id")
@@ -201,10 +206,13 @@ class IdentityPurgeIT extends IdentityAccessIntegrationTest {
       pool.shutdownNow();
     }
 
-    for (Login seeker : seekers) {
-      assertThat(status(seeker.id())).isEqualTo("PURGED");
-      assertThat(acksFor(highWater, seeker)).hasSize(1);
-    }
+    await(Duration.ofSeconds(15))
+        .untilAsserted(() -> {
+          for (Login seeker : seekers) {
+            assertThat(status(seeker.id())).isEqualTo("PURGED");
+            assertThat(acksFor(highWater, seeker)).hasSize(1);
+          }
+        });
   }
 
   @Test
@@ -218,6 +226,7 @@ class IdentityPurgeIT extends IdentityAccessIntegrationTest {
         .until(() -> "PROCESSED".equals(inboxStatus(e1.eventId(), DELETION_HANDLER)));
     clock.advance(Duration.ofMinutes(60));
     scheduler.run();
+    await(Duration.ofSeconds(15)).until(() -> "PURGED".equals(status(login.id())));
     long highWater = outboxHighWater();
 
     EventEnvelope<AccountDeletionRequested> e2 = deletionRequested(login);

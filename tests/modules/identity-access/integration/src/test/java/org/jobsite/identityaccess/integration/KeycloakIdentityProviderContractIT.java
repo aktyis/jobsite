@@ -85,6 +85,11 @@ class KeycloakIdentityProviderContractIT {
     }
 
     @Override
+    protected void nextTotpStep() {
+      // wall time; the test realm allows code reuse within a step (otpPolicyCodeReusable)
+    }
+
+    @Override
     protected void prepareAccount(UserAccountId id, String email, String mobile) {
       // Keycloak keeps its own users; no local row is needed.
     }

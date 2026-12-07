@@ -6,6 +6,7 @@
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
+  "otpPolicyCodeReusable": true,
   "clients": [
     {
       "clientId": "jobsite-iam",

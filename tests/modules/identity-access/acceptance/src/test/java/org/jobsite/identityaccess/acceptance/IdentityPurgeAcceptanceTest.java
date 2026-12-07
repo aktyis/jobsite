@@ -157,7 +157,8 @@ class IdentityPurgeAcceptanceTest {
           assertThat(p.context().correlationId()).isEqualTo(e1.correlationId());
         });
     assertThat(iam.accessEventTypesOf(seeker)).contains("ACCOUNT_PURGED");
-    assertFailure(iam.logIn(EMAIL, PASSWORD), "IDENTITY_ACCESS_ACCOUNT_DISABLED");
+    // email erased: the login name is unknown now (INV-08), not DISABLED
+    assertFailure(iam.logIn(EMAIL, PASSWORD), "IDENTITY_ACCESS_INVALID_CREDENTIALS");
   }
 
   @Test
