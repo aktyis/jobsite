@@ -138,6 +138,10 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
       Map<String, Object> rep = new HashMap<>();
       rep.put("username", id.value().toString());
       rep.put("enabled", true);
+      // Keycloak 24+ user profile requires a first and last name for the direct grant; IAM keeps
+      // no names (data minimisation), so neutral placeholders are stored.
+      rep.put("firstName", "JobSite");
+      rep.put("lastName", "User");
       if (identity.email() != null) {
         rep.put("email", identity.email().value());
         rep.put("emailVerified", false);
