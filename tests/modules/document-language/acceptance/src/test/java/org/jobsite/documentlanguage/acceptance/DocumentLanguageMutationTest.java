@@ -69,16 +69,15 @@ class DocumentLanguageMutationTest {
     blobs.mode = Mode.THROW_ON_PUT;
 
     Result<StoredDocumentView>[] holder = newHolder();
-    assertThatCode(
-            () ->
-                holder[0] =
-                    store.store(
-                        DocumentLanguageHarness.request(
-                            OwnerType.JOB_SEEKER,
-                            SEEKER,
-                            DocumentPurpose.CV,
-                            "cv.pdf",
-                            Fixtures.pdf("cv"))))
+    assertThatCode(() ->
+            holder[0] =
+                store.store(
+                    DocumentLanguageHarness.request(
+                        OwnerType.JOB_SEEKER,
+                        SEEKER,
+                        DocumentPurpose.CV,
+                        "cv.pdf",
+                        Fixtures.pdf("cv"))))
         .doesNotThrowAnyException();
 
     assertFailure(holder[0], STORAGE_UNAVAILABLE, ErrorKind.UNAVAILABLE);

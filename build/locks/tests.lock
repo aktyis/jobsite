@@ -299,10 +299,10 @@ f243779d084c3f0d1816b074116d97d8c8b96f9f450c1a379f52192e809a3687  tests/modules/
 0c2bc223fd63bb77976ae08213d2ade46c19986784acf796137a19270219cb8c  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/support/TestPortsConfiguration.java
 810dc69a9043a5931069bb821228f040124e72d8a1aababb456e1ea31a15d58f  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/support/Totp.java
 40f5414b5a229cda3d21930753d40f9cab22e48aff1cb152f94c2f23df31b803  tests/modules/identity-access/integration/src/test/resources/keycloak/jobsite-realm.json
-# lock-root tests/modules/document-language 2026-12-07T11:08:11Z BC-03
+# lock-root tests/modules/document-language 2026-12-07T11:08:54Z BC-03
 425ad3506b5be6e42bc1452b95cae9ad71d3d91d25165e15d079fe472741b32d  tests/modules/document-language/acceptance/build.gradle.kts
 f1a4334860a4ed4fabf9893e4179f6cb8e461298ca009dad355375cfd255c33b  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/DeleteReplaceAndSignedUrlAcceptanceTest.java
-a563a2ab60b50c6dab5896905bc4027d1366a9d7d84724d3d06049e356b53299  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/DocumentLanguageMutationTest.java
+16fbde422b21cb74112e7acf1ca24edd2c1047612ac143d47ac379a7362abbd9  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/DocumentLanguageMutationTest.java
 1f337afbad757de5283b4e282e2cea9f93be01b61f9c1cd2084016eea7d2cd29  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/ExtractTextAcceptanceTest.java
 7f335b1a5ba50f3e4289628f3220f12cdf9cf6fec8e3a537f9eab9d0b6bcdec7  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/LogHygieneAcceptanceTest.java
 cb54c6c20f57920d405be04c65854aee4d715a21f23141effa9a09bb19ff7ec8  tests/modules/document-language/acceptance/src/test/java/org/jobsite/documentlanguage/acceptance/PublicUrlAcceptanceTest.java
