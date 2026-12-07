@@ -3,9 +3,9 @@ package org.jobsite.identityaccess.acceptance.support;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.identityaccess.domain.model.AccessLogEntry;
-import org.jobsite.identityaccess.domain.repository.AccessLogFilter;
+import org.jobsite.identityaccess.domain.model.AccessLogFilter;
+import org.jobsite.identityaccess.domain.model.AccessLogPage;
 import org.jobsite.identityaccess.domain.repository.AccessLogRepository;
 
 /**
@@ -25,7 +25,7 @@ public final class InMemoryAccessLogRepository implements AccessLogRepository {
   }
 
   @Override
-  public synchronized Page<AccessLogEntry> search(AccessLogFilter filter, int page, int size) {
+  public synchronized AccessLogPage search(AccessLogFilter filter, int page, int size) {
     List<AccessLogEntry> matching =
         rows.stream()
             .filter(r -> matches(filter, r.entry()))
@@ -37,7 +37,7 @@ public final class InMemoryAccessLogRepository implements AccessLogRepository {
             .toList();
     int from = (int) Math.min((long) page * size, matching.size());
     int to = Math.min(from + size, matching.size());
-    return new Page<>(matching.subList(from, to), page, size, matching.size());
+    return new AccessLogPage(matching.subList(from, to), page, size, matching.size());
   }
 
   private static boolean matches(AccessLogFilter f, AccessLogEntry e) {

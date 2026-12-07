@@ -27,7 +27,7 @@ import org.jobsite.buildingblocks.contracts.IntegrationEvents;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.testing.TestActors;
-import org.jobsite.identityaccess.infrastructure.scheduling.IdentityPurgeScheduler;
+import org.jobsite.identityaccess.infrastructure.messaging.IdentityPurgeScheduler;
 import org.jobsite.identityaccess.integration.support.IdentityAccessIntegrationTest;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.junit.jupiter.api.DisplayName;
