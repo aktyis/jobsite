@@ -181,8 +181,9 @@
       "folder": "identity-access",
       "type": "Generic",
       "wave": 1,
-      "status": "PLANNING",
-      "slices": []
+      "status": "READY_TO_BUILD",
+      "slices": [],
+      "testsLocked": "2026-12-07"
     },
     {
       "bc": "BC-02",
