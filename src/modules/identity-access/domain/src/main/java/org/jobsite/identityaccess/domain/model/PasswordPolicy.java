@@ -1,11 +1,8 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
-import org.jobsite.identityaccess.domain.model.PasswordRule;
-import org.jobsite.identityaccess.domain.model.RawPassword;
 
 /**
  * Password rules from the security settings (package §5.3, INV-BC01-02).

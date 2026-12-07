@@ -1,4 +1,4 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 /** Who asks for a role change (INV-BC01-12, INV-BC01-20). */
 public enum CallerKind {

@@ -1,10 +1,8 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.util.Set;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
-import org.jobsite.identityaccess.domain.model.AccountType;
-import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 
 /**
  * Which role may be held by which account (INV-BC01-12, INV-BC01-20): SEEKER exactly JOB_SEEKER;

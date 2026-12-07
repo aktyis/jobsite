@@ -7,11 +7,11 @@ import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.model.AccountType;
+import org.jobsite.identityaccess.domain.model.CallerKind;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.model.LoginIdentity;
+import org.jobsite.identityaccess.domain.model.RoleAssignmentPolicy;
 import org.jobsite.identityaccess.domain.model.UserAccount;
-import org.jobsite.identityaccess.domain.policy.CallerKind;
-import org.jobsite.identityaccess.domain.policy.RoleAssignmentPolicy;
 
 /**
  * Creates accounts (package §7): SEEKER with exactly JOB_SEEKER, EMPLOYER with at most one employer

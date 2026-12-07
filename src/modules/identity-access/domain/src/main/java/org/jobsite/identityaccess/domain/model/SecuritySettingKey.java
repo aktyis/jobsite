@@ -1,9 +1,8 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.util.Locale;
 import java.util.Optional;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 
 /** The 17 {@code identity-access.*} security settings of package §11 with type, range, default. */
 public enum SecuritySettingKey {

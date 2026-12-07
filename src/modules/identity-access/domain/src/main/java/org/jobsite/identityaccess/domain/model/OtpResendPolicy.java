@@ -1,10 +1,9 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 
 /** Resend limits (INV-BC01-06): minimum interval and maximum codes per hour. */
 public final class OtpResendPolicy {

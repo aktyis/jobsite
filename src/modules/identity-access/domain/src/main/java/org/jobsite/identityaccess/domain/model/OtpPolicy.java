@@ -1,8 +1,7 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.time.Duration;
 import java.util.Objects;
-import org.jobsite.identityaccess.domain.model.OtpPurpose;
 
 /**
  * One-time code rules (package §5.3).

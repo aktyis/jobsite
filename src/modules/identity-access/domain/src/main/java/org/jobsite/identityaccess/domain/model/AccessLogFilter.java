@@ -1,9 +1,8 @@
-package org.jobsite.identityaccess.domain.repository;
+package org.jobsite.identityaccess.domain.model;
 
 import java.time.Instant;
 import java.util.Set;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.domain.model.AccessEventType;
 
 /**
  * Access log search criteria; {@code null} (or an empty set) matches everything.

@@ -5,8 +5,8 @@ import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.model.OtpChallenge;
 import org.jobsite.identityaccess.domain.model.OtpChallengeId;
 import org.jobsite.identityaccess.domain.model.OtpCode;
+import org.jobsite.identityaccess.domain.model.OtpPolicy;
 import org.jobsite.identityaccess.domain.model.OtpPurpose;
-import org.jobsite.identityaccess.domain.policy.OtpPolicy;
 import org.jobsite.identityaccess.domain.port.OtpCodeGenerator;
 import org.jobsite.identityaccess.domain.port.SecretHasher;
 

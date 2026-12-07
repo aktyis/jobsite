@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.Objects;
 import org.jobsite.buildingblocks.domain.AggregateRoot;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.domain.policy.SessionPolicy;
 
 /** An authenticated period with an idle timeout (package §5.2, INV-BC01-10). */
 public final class UserSession extends AggregateRoot<SessionId> {

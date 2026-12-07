@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.TestHasher;
-import org.jobsite.identityaccess.domain.policy.SecuritySettings;
 import org.jobsite.identityaccess.domain.service.OtpChallengeFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -35,7 +34,7 @@ class OtpChallengeTest {
   @DisplayName("T-BC01-U03 the correct code before expiry consumes the challenge")
   void u03() {
     OtpChallenge c = open();
-    assertThat(c.verify("123456", HASHER, T0.plusSeconds(60)).isSuccess()).isTrue();
+    assertThat(c.verify("123456", HASHER::matches, T0.plusSeconds(60)).isSuccess()).isTrue();
     assertThat(c.consumedAt()).isEqualTo(T0.plusSeconds(60));
     assertThat(c.isOpen()).isFalse();
   }
@@ -44,7 +43,7 @@ class OtpChallengeTest {
   @DisplayName("T-BC01-U04 the correct code after expiry is OTP_EXPIRED and not consumed")
   void u04() {
     OtpChallenge c = open();
-    assertThat(c.verify("123456", HASHER, T0.plusSeconds(360)).error().code())
+    assertThat(c.verify("123456", HASHER::matches, T0.plusSeconds(360)).error().code())
         .isEqualTo("IDENTITY_ACCESS_OTP_EXPIRED");
     assertThat(c.consumedAt()).isNull();
     assertThat(c.isExpired(T0.plusSeconds(299))).isFalse();
@@ -56,14 +55,14 @@ class OtpChallengeTest {
   void u05() {
     OtpChallenge c = open();
     for (int i = 1; i <= 4; i++) {
-      assertThat(c.verify("00000" + i, HASHER, T0).error().code())
+      assertThat(c.verify("00000" + i, HASHER::matches, T0).error().code())
           .isEqualTo("IDENTITY_ACCESS_OTP_INVALID");
       assertThat(c.attemptCount()).isEqualTo(i);
     }
-    assertThat(c.verify("000005", HASHER, T0).error().code())
+    assertThat(c.verify("000005", HASHER::matches, T0).error().code())
         .isEqualTo("IDENTITY_ACCESS_OTP_ATTEMPTS_EXCEEDED");
     assertThat(c.invalidatedAt()).isEqualTo(T0);
-    assertThat(c.verify("123456", HASHER, T0).error().code())
+    assertThat(c.verify("123456", HASHER::matches, T0).error().code())
         .isEqualTo("IDENTITY_ACCESS_OTP_INVALID");
   }
 
@@ -71,26 +70,26 @@ class OtpChallengeTest {
   @DisplayName("T-BC01-U06 a consumed challenge answers OTP_INVALID for the same code")
   void u06() {
     OtpChallenge c = open();
-    c.verify("123456", HASHER, T0);
-    assertThat(c.verify("123456", HASHER, T0).error().code())
+    c.verify("123456", HASHER::matches, T0);
+    assertThat(c.verify("123456", HASHER::matches, T0).error().code())
         .isEqualTo("IDENTITY_ACCESS_OTP_INVALID");
-    assertThat(c.verify(null, HASHER, T0).isFailure()).isTrue();
+    assertThat(c.verify(null, HASHER::matches, T0).isFailure()).isTrue();
   }
 
   @Test
   @DisplayName("invalidate and consume only affect an open challenge; matches checks state")
   void invalidateConsume() {
     OtpChallenge c = open();
-    assertThat(c.matches("123456", HASHER, T0)).isTrue();
-    assertThat(c.matches("000000", HASHER, T0)).isFalse();
-    assertThat(c.matches(null, HASHER, T0)).isFalse();
-    assertThat(c.matches("123456", HASHER, T0.plusSeconds(300))).isFalse();
+    assertThat(c.matches("123456", HASHER::matches, T0)).isTrue();
+    assertThat(c.matches("000000", HASHER::matches, T0)).isFalse();
+    assertThat(c.matches(null, HASHER::matches, T0)).isFalse();
+    assertThat(c.matches("123456", HASHER::matches, T0.plusSeconds(300))).isFalse();
     c.invalidate(T0);
     c.invalidate(T0.plusSeconds(5));
     c.consume(T0.plusSeconds(5));
     assertThat(c.invalidatedAt()).isEqualTo(T0);
     assertThat(c.consumedAt()).isNull();
-    assertThat(c.matches("123456", HASHER, T0)).isFalse();
+    assertThat(c.matches("123456", HASHER::matches, T0)).isFalse();
     OtpChallenge d = open();
     d.consume(T0);
     d.invalidate(T0);

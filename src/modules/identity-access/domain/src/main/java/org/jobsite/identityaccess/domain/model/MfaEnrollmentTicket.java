@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.domain.port.SecretHasher;
 
 /**
  * Single-use, 10-minute ticket for the first-login TOTP enrollment of an administrative user
@@ -46,11 +46,11 @@ public final class MfaEnrollmentTicket {
   }
 
   /** Unused, unexpired and the secret matches. */
-  public boolean isUsable(String secret, SecretHasher hasher, Instant now) {
+  public boolean isUsable(String secret, BiPredicate<String, String> hasher, Instant now) {
     return consumedAt == null
         && now.isBefore(expiresAt)
         && secret != null
-        && hasher.matches(secret, tokenHash);
+        && hasher.test(secret, tokenHash);
   }
 
   /** Uses the ticket up. */

@@ -3,10 +3,10 @@ package org.jobsite.identityaccess.domain.model;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import org.jobsite.buildingblocks.domain.AggregateRoot;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.domain.port.SecretHasher;
 
 /**
  * One issued code or token (package §5.2): {@code OPEN → CONSUMED / INVALIDATED}, EXPIRED derived
@@ -80,14 +80,14 @@ public final class OtpChallenge extends AggregateRoot<OtpChallengeId> {
    * {@code OTP_INVALID} and one more attempt, the last allowed wrong attempt invalidates and
    * answers {@code OTP_ATTEMPTS_EXCEEDED}; not open → {@code OTP_INVALID}.
    */
-  public Result<Void> verify(String code, SecretHasher hasher, Instant now) {
+  public Result<Void> verify(String code, BiPredicate<String, String> hasher, Instant now) {
     if (!isOpen()) {
       return Result.failure(IdentityAccessErrors.otpInvalid());
     }
     if (isExpired(now)) {
       return Result.failure(IdentityAccessErrors.otpExpired());
     }
-    if (code != null && hasher.matches(code, secretHash)) {
+    if (code != null && hasher.test(code, secretHash)) {
       consumedAt = now;
       return Result.success();
     }
@@ -100,8 +100,8 @@ public final class OtpChallenge extends AggregateRoot<OtpChallengeId> {
   }
 
   /** Whether {@code secret} matches, without changing state (MFA challenge tokens). */
-  public boolean matches(String secret, SecretHasher hasher, Instant now) {
-    return isOpen() && !isExpired(now) && secret != null && hasher.matches(secret, secretHash);
+  public boolean matches(String secret, BiPredicate<String, String> hasher, Instant now) {
+    return isOpen() && !isExpired(now) && secret != null && hasher.test(secret, secretHash);
   }
 
   /** Marks an open challenge used (single use). */

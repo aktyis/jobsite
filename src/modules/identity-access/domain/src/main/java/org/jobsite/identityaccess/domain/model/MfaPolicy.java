@@ -1,4 +1,4 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.util.Set;
 import org.jobsite.buildingblocks.sharedkernel.Role;

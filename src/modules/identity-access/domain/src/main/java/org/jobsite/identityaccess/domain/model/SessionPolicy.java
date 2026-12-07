@@ -1,4 +1,4 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import java.time.Duration;
 import java.time.Instant;

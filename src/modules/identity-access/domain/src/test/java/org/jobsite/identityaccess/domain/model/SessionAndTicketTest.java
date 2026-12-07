@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.TestHasher;
-import org.jobsite.identityaccess.domain.policy.SessionPolicy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -56,14 +55,14 @@ class SessionAndTicketTest {
     MfaEnrollmentTicket t =
         MfaEnrollmentTicket.issue(UUID.randomUUID(), ACCOUNT, hasher.hash("s3cret"), T0);
     assertThat(t.expiresAt()).isEqualTo(T0.plus(Duration.ofMinutes(10)));
-    assertThat(t.isUsable("s3cret", hasher, T0)).isTrue();
-    assertThat(t.isUsable("other", hasher, T0)).isFalse();
-    assertThat(t.isUsable(null, hasher, T0)).isFalse();
-    assertThat(t.isUsable("s3cret", hasher, T0.plus(Duration.ofMinutes(10)))).isFalse();
+    assertThat(t.isUsable("s3cret", hasher::matches, T0)).isTrue();
+    assertThat(t.isUsable("other", hasher::matches, T0)).isFalse();
+    assertThat(t.isUsable(null, hasher::matches, T0)).isFalse();
+    assertThat(t.isUsable("s3cret", hasher::matches, T0.plus(Duration.ofMinutes(10)))).isFalse();
     t.consume(T0.plusSeconds(1));
     t.consume(T0.plusSeconds(2));
     assertThat(t.consumedAt()).isEqualTo(T0.plusSeconds(1));
-    assertThat(t.isUsable("s3cret", hasher, T0)).isFalse();
+    assertThat(t.isUsable("s3cret", hasher::matches, T0)).isFalse();
     assertThat(t.toString()).doesNotContain(t.tokenHash());
   }
 

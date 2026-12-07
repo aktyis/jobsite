@@ -1,4 +1,4 @@
-package org.jobsite.identityaccess.domain.policy;
+package org.jobsite.identityaccess.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -11,10 +11,6 @@ import java.util.Set;
 import org.jobsite.buildingblocks.domain.ErrorKind;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
-import org.jobsite.identityaccess.domain.model.AccountType;
-import org.jobsite.identityaccess.domain.model.OtpPurpose;
-import org.jobsite.identityaccess.domain.model.PasswordRule;
-import org.jobsite.identityaccess.domain.model.RawPassword;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

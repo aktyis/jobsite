@@ -12,8 +12,6 @@ import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.event.AccountActivated;
 import org.jobsite.identityaccess.domain.event.AccountLockedOut;
-import org.jobsite.identityaccess.domain.policy.LockoutPolicy;
-import org.jobsite.identityaccess.domain.policy.PurgePolicy;
 
 /**
  * The local account record (package §5.2): status machine, lockout, roles, purge. Methods receive

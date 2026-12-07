@@ -11,8 +11,6 @@ import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.event.AccountActivated;
 import org.jobsite.identityaccess.domain.event.AccountLockedOut;
-import org.jobsite.identityaccess.domain.policy.LockoutPolicy;
-import org.jobsite.identityaccess.domain.policy.PurgePolicy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
