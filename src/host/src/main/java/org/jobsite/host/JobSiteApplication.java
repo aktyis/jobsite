@@ -3,6 +3,7 @@ package org.jobsite.host;
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
 import org.jobsite.documentlanguage.api.DocumentLanguageApiConfiguration;
 import org.jobsite.documentlanguage.infrastructure.config.DocumentLanguageModuleConfiguration;
+import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
 import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Import;
 @Import({
   KernelInfrastructureConfiguration.class,
   TaxonomyModuleConfiguration.class,
+  TaxonomyApiConfiguration.class,
   DocumentLanguageModuleConfiguration.class,
   DocumentLanguageApiConfiguration.class
 })
