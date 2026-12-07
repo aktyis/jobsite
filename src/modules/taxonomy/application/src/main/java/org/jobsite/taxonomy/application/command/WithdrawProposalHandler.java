@@ -5,6 +5,7 @@ import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.taxonomy.domain.model.TaxonomyChangeSet;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
+import org.jobsite.taxonomy.domain.model.TaxonomyWriteConflictException;
 import org.jobsite.taxonomy.domain.repository.TaxonomyChangeSetRepository;
 
 /** {@link WithdrawProposalCommand} (BC-02 §10). */
@@ -36,8 +37,13 @@ public final class WithdrawProposalHandler
     }
     TaxonomyChangeSet changeSet = open.get();
     Result<Void> withdrawn = changeSet.withdraw(c.id());
-    if (withdrawn.isSuccess()) {
+    if (withdrawn.isFailure()) {
+      return withdrawn;
+    }
+    try {
       changeSets.save(changeSet);
+    } catch (TaxonomyWriteConflictException e) {
+      return Result.failure(TaxonomyErrors.concurrentChange());
     }
     return withdrawn;
   }

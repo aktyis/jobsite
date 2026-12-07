@@ -51,6 +51,12 @@ public final class TaxonomyErrors {
         CHANGE_CONFLICT, "The draft change set already holds a proposal for this item.");
   }
 
+  /** A concurrent writer changed the draft first (lost race on save); the client may retry. */
+  public static Error concurrentChange() {
+    return Error.conflict(
+        CHANGE_CONFLICT, "The draft change set was changed at the same time. Please retry.");
+  }
+
   public static Error parentNotFound() {
     return Error.validation(PARENT_NOT_FOUND, "The parent occupation does not exist.");
   }

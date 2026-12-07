@@ -5,4 +5,5 @@ dependencies {
   testImplementation(project(":building-blocks-testing"))
   testImplementation(project(":taxonomy-api"))
   testImplementation(libs.spring.security.test)
+  testImplementation(libs.awaitility)
 }

@@ -12,6 +12,7 @@ import org.jobsite.taxonomy.domain.model.Proposal;
 import org.jobsite.taxonomy.domain.model.ProposedChangeId;
 import org.jobsite.taxonomy.domain.model.TaxonomyChangeSet;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
+import org.jobsite.taxonomy.domain.model.TaxonomyWriteConflictException;
 import org.jobsite.taxonomy.domain.repository.TaxonomyChangeSetRepository;
 import org.jobsite.taxonomy.domain.service.CsvDocument;
 import org.jobsite.taxonomy.domain.service.CsvImportPlan;
@@ -84,7 +85,11 @@ public final class ImportTaxonomyCsvHandler
         throw new IllegalStateException("planned proposal rejected: " + recorded.error().code());
       }
     }
-    changeSets.save(changeSet);
+    try {
+      changeSets.save(changeSet);
+    } catch (TaxonomyWriteConflictException e) {
+      return Result.failure(TaxonomyErrors.concurrentChange());
+    }
     return Result.success(new ImportReport(plan.proposals().size()));
   }
 }
