@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -66,16 +69,48 @@ public final class JpaReferenceListRepository implements ReferenceListRepository
       }
       em.lock(e, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
     }
+    String listKey = list.key().name();
+    Map<String, ReferenceListItemJpaEntity> existing = new HashMap<>();
+    for (ReferenceListItemJpaEntity row :
+        em.createQuery(
+                "select i from TaxonomyReferenceListItem i where i.listKey = :k",
+                ReferenceListItemJpaEntity.class)
+            .setParameter("k", listKey)
+            .getResultList()) {
+      existing.put(row.code, row);
+    }
+    // Phase 1 (P3-BC02-B1): park every existing row whose order or status changes on a negative,
+    // non-colliding order, so no intermediate state trips ux_ref_item_order (Hibernate runs
+    // inserts before updates within one flush, and chains/swaps have no safe update order).
+    List<String> moved = new ArrayList<>();
     for (ReferenceItem item : list.items()) {
-      ReferenceListItemJpaEntity row =
-          em.find(
-              ReferenceListItemJpaEntity.class,
-              new ReferenceListItemJpaEntity.Key(list.key().name(), item.code().value()));
-      boolean isNew = row == null;
-      if (isNew) {
+      ReferenceListItemJpaEntity row = existing.get(item.code().value());
+      if (row != null
+          && (row.sortOrder != item.order() || !row.status.equals(item.status().name()))) {
+        moved.add(row.code);
+      }
+    }
+    if (!moved.isEmpty()) {
+      em.flush();
+      em.createNativeQuery(
+              "UPDATE taxonomy.reference_list_item SET sort_order = -sort_order - 1"
+                  + " WHERE list_key = :k AND code IN (:codes)")
+          .setParameter("k", listKey)
+          .setParameter("codes", moved)
+          .executeUpdate();
+      for (String code : moved) {
+        em.refresh(existing.get(code));
+      }
+    }
+    // Phase 2: final values of the existing rows.
+    List<ReferenceListItemJpaEntity> added = new ArrayList<>();
+    for (ReferenceItem item : list.items()) {
+      ReferenceListItemJpaEntity row = existing.get(item.code().value());
+      if (row == null) {
         row = new ReferenceListItemJpaEntity();
-        row.listKey = list.key().name();
+        row.listKey = listKey;
         row.code = item.code().value();
+        added.add(row);
       }
       row.labelAr = item.label().ar();
       row.labelEn = item.label().en();
@@ -85,11 +120,13 @@ public final class JpaReferenceListRepository implements ReferenceListRepository
       row.introducedInVersion = item.introducedInVersion().value();
       row.retiredInVersion =
           item.retiredInVersion() == null ? null : item.retiredInVersion().value();
-      if (isNew) {
-        em.persist(row);
-      }
     }
     em.flush();
+    // Phase 3: new rows, once every freed order is free in the database.
+    if (!added.isEmpty()) {
+      added.forEach(em::persist);
+      em.flush();
+    }
   }
 
   private ReferenceItem toDomain(ReferenceListItemJpaEntity i) {
