@@ -5,9 +5,8 @@ import java.util.List;
 import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
-import org.jobsite.identityaccess.domain.model.RoleAssignmentPolicy;
 
-/** {@link ListRoles}: the administrative roles and PARTNER (Q-BC01-P10). */
+/** {@link ListRoles}: the fixed role set, every role except GUEST (AC-BC01-27, §12). */
 public final class ListRolesHandler implements QueryHandler<ListRoles, List<Role>> {
 
   @Override
@@ -17,7 +16,6 @@ public final class ListRolesHandler implements QueryHandler<ListRoles, List<Role
 
   @Override
   public Result<List<Role>> handle(ListRoles query) {
-    return Result.success(
-        Arrays.stream(Role.values()).filter(RoleAssignmentPolicy::isStaffRole).toList());
+    return Result.success(Arrays.stream(Role.values()).filter(r -> r != Role.GUEST).toList());
   }
 }

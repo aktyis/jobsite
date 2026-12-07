@@ -3,6 +3,7 @@ package org.jobsite.identityaccess.domain.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.domain.model.EmailAddress;
@@ -35,6 +36,16 @@ public interface UserAccountRepository {
   }
 
   void save(UserAccount account);
+
+  /**
+   * Inserts a new account; a concurrent insert of the same email or mobile (the unique indexes)
+   * gives {@code EMAIL_TAKEN} / {@code MOBILE_TAKEN} instead of an exception (INV-BC01-01). The
+   * default simply saves.
+   */
+  default Result<Void> add(UserAccount account) {
+    save(account);
+    return Result.success();
+  }
 
   void delete(UserAccountId id);
 }

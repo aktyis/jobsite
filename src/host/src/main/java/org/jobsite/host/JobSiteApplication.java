@@ -3,6 +3,8 @@ package org.jobsite.host;
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
 import org.jobsite.documentlanguage.api.DocumentLanguageApiConfiguration;
 import org.jobsite.documentlanguage.infrastructure.config.DocumentLanguageModuleConfiguration;
+import org.jobsite.identityaccess.api.IdentityAccessApiConfiguration;
+import org.jobsite.identityaccess.infrastructure.config.IdentityAccessModuleConfiguration;
 import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
 import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
@@ -19,7 +21,9 @@ import org.springframework.context.annotation.Import;
   TaxonomyModuleConfiguration.class,
   TaxonomyApiConfiguration.class,
   DocumentLanguageModuleConfiguration.class,
-  DocumentLanguageApiConfiguration.class
+  DocumentLanguageApiConfiguration.class,
+  IdentityAccessModuleConfiguration.class,
+  IdentityAccessApiConfiguration.class
 })
 public class JobSiteApplication {
 

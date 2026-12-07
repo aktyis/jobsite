@@ -16,6 +16,12 @@ management:
 jobsite:
   security:
     mode: stub
+  adapters:
+    identity-provider: stub
+  identity-access:
+    bootstrap-admin:
+      email: ${JOBSITE_BOOTSTRAP_ADMIN_EMAIL:admin@jobsite.local}
+      mobile: ${JOBSITE_BOOTSTRAP_ADMIN_MOBILE:+970599000001}
   opensearch:
     url: http://localhost:${OPENSEARCH_PORT:9200}
   document-language:

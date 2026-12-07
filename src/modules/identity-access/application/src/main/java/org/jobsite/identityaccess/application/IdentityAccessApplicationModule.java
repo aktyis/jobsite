@@ -22,6 +22,7 @@ import org.jobsite.identityaccess.application.command.GrantEmployerRoleHandler;
 import org.jobsite.identityaccess.application.command.LogInHandler;
 import org.jobsite.identityaccess.application.command.LogOutHandler;
 import org.jobsite.identityaccess.application.command.RecordPermissionDeniedHandler;
+import org.jobsite.identityaccess.application.command.RefineRequestHandler;
 import org.jobsite.identityaccess.application.command.RequestEmailVerificationHandler;
 import org.jobsite.identityaccess.application.command.RequestPasswordResetHandler;
 import org.jobsite.identityaccess.application.command.ResendActivationCodeHandler;
@@ -100,6 +101,7 @@ public final class IdentityAccessApplicationModule {
             new GrantEmployerRoleHandler(kit),
             new RevokeEmployerRoleHandler(kit),
             new RecordPermissionDeniedHandler(kit),
+            new RefineRequestHandler(kit),
             new CompleteIdentityPurgeHandler(kit)),
         List.of(
             new GetCurrentSessionHandler(kit),

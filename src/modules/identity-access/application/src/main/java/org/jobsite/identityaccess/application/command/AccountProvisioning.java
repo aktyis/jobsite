@@ -77,7 +77,10 @@ final class AccountProvisioning {
       return Result.failure(idp.error());
     }
     UserAccount account = created.value();
-    kit.accounts().save(account);
+    Result<Void> added = kit.accounts().add(account);
+    if (added.isFailure()) {
+      return Result.failure(added.error());
+    }
     OtpCode code = otp.issue(id, OtpPurpose.PASSWORD_RESET);
     kit.sender().sendPasswordResetCode(account.mobile(), code, account.preferredLanguage());
     kit.accessLog().success(AccessEventType.STAFF_ACCOUNT_CREATED, id, actor);

@@ -45,7 +45,7 @@ public final class LoginFailures {
           kit.accessLog()
               .append(
                   type, accountId, null, sourceIp, userAgent, AccessOutcome.FAILURE, detailCode);
-          UserAccount account = kit.accounts().claimById(accountId).orElse(null);
+          UserAccount account = kit.accounts().findById(accountId).orElse(null);
           if (account == null) {
             return;
           }
