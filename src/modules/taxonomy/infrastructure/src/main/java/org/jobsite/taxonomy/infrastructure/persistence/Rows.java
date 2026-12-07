@@ -9,9 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jobsite.buildingblocks.domain.Identifier;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.LocalizedText;
+import org.jobsite.buildingblocks.sharedkernel.OccupationCode;
+import org.jobsite.buildingblocks.sharedkernel.SkillCode;
 import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
+import org.jobsite.buildingblocks.sharedkernel.TrainingProgramCode;
 import org.jobsite.taxonomy.domain.model.CatalogItem;
 import org.jobsite.taxonomy.domain.model.TermNormalization;
 
@@ -44,6 +48,16 @@ final class Rows {
     return s == null ? null : URI.create(s);
   }
 
+  /** The text of a kernel item code (not {@code toString()}, code review N7). */
+  static String codeValue(Identifier code) {
+    return switch (code) {
+      case SkillCode c -> c.value();
+      case OccupationCode c -> c.value();
+      case TrainingProgramCode c -> c.value();
+      default -> throw new IllegalArgumentException("not a catalog item code: " + code);
+    };
+  }
+
   /** Copies the catalog columns from a domain item; checks the optimistic-lock version. */
   static void write(CatalogColumns e, CatalogItem<?> item, boolean isNew) {
     if (!isNew && e.version != item.version()) {
@@ -55,7 +69,7 @@ final class Rows {
     e.labelArNorm = TermNormalization.normalize(label.ar(), Language.AR);
     e.labelEnNorm = TermNormalization.normalize(label.en(), Language.EN);
     e.status = item.status().name();
-    e.replacedBy = item.replacedBy() == null ? null : item.replacedBy().toString();
+    e.replacedBy = item.replacedBy() == null ? null : codeValue(item.replacedBy());
     e.introducedInVersion = item.introducedInVersion().value();
     e.lastChangedInVersion = item.lastChangedInVersion().value();
     e.retiredInVersion = item.retiredInVersion() == null ? null : item.retiredInVersion().value();

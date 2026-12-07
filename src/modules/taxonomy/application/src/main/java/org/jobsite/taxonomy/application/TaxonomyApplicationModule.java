@@ -8,7 +8,6 @@ import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.taxonomy.application.command.TaxonomyAdministrationService;
 import org.jobsite.taxonomy.application.command.TaxonomyCommandHandlers;
-import org.jobsite.taxonomy.application.query.CheckTaxonomyCsvHandler;
 import org.jobsite.taxonomy.application.query.ExportTaxonomyCsvHandler;
 import org.jobsite.taxonomy.application.query.GetCurrentChangeSetHandler;
 import org.jobsite.taxonomy.application.query.GetOccupationHandler;
@@ -23,8 +22,6 @@ import org.jobsite.taxonomy.application.query.SearchTrainingProgramsHandler;
 import org.jobsite.taxonomy.application.query.TaxonomyReaderService;
 import org.jobsite.taxonomy.contracts.api.TaxonomyAdministration;
 import org.jobsite.taxonomy.contracts.api.TaxonomyReader;
-import org.jobsite.taxonomy.domain.service.ChangeProposer;
-import org.jobsite.taxonomy.domain.service.CsvImportPlanner;
 
 /**
  * The single place BC-02's handlers are constructed (Foundations §5.6; test seam TS-2), plus the
@@ -39,11 +36,6 @@ public final class TaxonomyApplicationModule {
 
   public static HandlerSet handlers(TaxonomyDependencies d) {
     TaxonomyReaderService reader = readerService(d);
-    ChangeProposer proposer =
-        new ChangeProposer(d.skills(), d.occupations(), d.trainingPrograms(), d.referenceLists());
-    CsvImportPlanner planner =
-        new CsvImportPlanner(
-            proposer, d.skills(), d.occupations(), d.trainingPrograms(), d.referenceLists());
     List<QueryHandler<?, ?>> queries =
         List.of(
             new SearchSkillsHandler(reader),
@@ -57,8 +49,7 @@ public final class TaxonomyApplicationModule {
             new ListReleasesHandler(d.releases()),
             new GetCurrentChangeSetHandler(d.changeSets()),
             new ExportTaxonomyCsvHandler(
-                d.skills(), d.occupations(), d.trainingPrograms(), d.referenceLists()),
-            new CheckTaxonomyCsvHandler(d.changeSets(), planner));
+                d.skills(), d.occupations(), d.trainingPrograms(), d.referenceLists()));
     return new HandlerSet(
         MODULE,
         TaxonomyCommandHandlers.create(

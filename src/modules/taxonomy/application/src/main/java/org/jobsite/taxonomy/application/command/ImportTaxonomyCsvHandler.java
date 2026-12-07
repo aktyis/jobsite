@@ -4,14 +4,17 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.taxonomy.application.query.ContractViews;
+import org.jobsite.taxonomy.application.query.ImportRowError;
 import org.jobsite.taxonomy.domain.model.ChangeSetId;
 import org.jobsite.taxonomy.domain.model.Proposal;
 import org.jobsite.taxonomy.domain.model.ProposedChangeId;
 import org.jobsite.taxonomy.domain.model.TaxonomyChangeSet;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
+import org.jobsite.taxonomy.domain.model.TaxonomyWriteConflictException;
 import org.jobsite.taxonomy.domain.repository.TaxonomyChangeSetRepository;
 import org.jobsite.taxonomy.domain.service.CsvDocument;
 import org.jobsite.taxonomy.domain.service.CsvImportPlan;
@@ -57,11 +60,13 @@ public final class ImportTaxonomyCsvHandler
       return Result.failure(allowed.error());
     }
     if (c.csv() == null) {
-      return Result.failure(TaxonomyErrors.csvInvalid(1));
+      return rejectFile(TaxonomyErrors.csvInvalid(1));
     }
     Result<CsvDocument> doc = parser.parse(c.csv());
     if (doc.isFailure()) {
-      return Result.failure(doc.error());
+      return TaxonomyErrors.CSV_INVALID.equals(doc.error().code())
+          ? rejectFile(doc.error())
+          : Result.failure(doc.error());
     }
     var open = changeSets.findOpen();
     List<Proposal> draft = open.map(TaxonomyChangeSet::pendingProposals).orElse(List.of());
@@ -69,6 +74,10 @@ public final class ImportTaxonomyCsvHandler
         planner.plan(
             ContractViews.toDomain(c.type()), ContractViews.toDomain(c.key()), doc.value(), draft);
     if (!plan.valid()) {
+      ImportRejections.report(
+          plan.errors().stream()
+              .map(e -> new ImportRowError(e.row(), e.code(), e.errorCode()))
+              .toList());
       return Result.failure(TaxonomyErrors.csvInvalid(plan.errors().size()));
     }
     if (plan.proposals().isEmpty()) {
@@ -84,7 +93,17 @@ public final class ImportTaxonomyCsvHandler
         throw new IllegalStateException("planned proposal rejected: " + recorded.error().code());
       }
     }
-    changeSets.save(changeSet);
+    try {
+      changeSets.save(changeSet);
+    } catch (TaxonomyWriteConflictException e) {
+      return Result.failure(TaxonomyErrors.concurrentChange());
+    }
     return Result.success(new ImportReport(plan.proposals().size()));
+  }
+
+  /** A file-level rejection: one row error with row 0 (Q-BC02-T01). */
+  private static Result<ImportReport> rejectFile(Error error) {
+    ImportRejections.report(List.of(new ImportRowError(0, "", error.code())));
+    return Result.failure(error);
   }
 }

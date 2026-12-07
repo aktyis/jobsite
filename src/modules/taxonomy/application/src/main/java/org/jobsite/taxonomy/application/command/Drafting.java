@@ -12,6 +12,8 @@ import org.jobsite.taxonomy.domain.model.Proposal;
 import org.jobsite.taxonomy.domain.model.ProposedChange;
 import org.jobsite.taxonomy.domain.model.ProposedChangeId;
 import org.jobsite.taxonomy.domain.model.TaxonomyChangeSet;
+import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
+import org.jobsite.taxonomy.domain.model.TaxonomyWriteConflictException;
 import org.jobsite.taxonomy.domain.policy.CuratorPolicy;
 import org.jobsite.taxonomy.domain.repository.TaxonomyChangeSetRepository;
 
@@ -53,7 +55,11 @@ final class Drafting {
     if (recorded.isFailure()) {
       return Result.failure(recorded.error());
     }
-    changeSets.save(changeSet);
+    try {
+      changeSets.save(changeSet);
+    } catch (TaxonomyWriteConflictException e) {
+      return Result.failure(TaxonomyErrors.concurrentChange());
+    }
     return Result.success(recorded.value().id());
   }
 

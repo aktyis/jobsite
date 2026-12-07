@@ -43,6 +43,8 @@ public final class TaxonomyRelease extends Entity<TaxonomyReleaseId> {
     if (changes.isEmpty()) {
       throw new IllegalArgumentException("a release needs at least one change");
     }
+    // Only the baseline release (rehydrate) has no change set (code review N8).
+    Objects.requireNonNull(changeSetId, "changeSetId");
     return new TaxonomyRelease(version, changes, publishedBy, publishedAt, changeSetId);
   }
 

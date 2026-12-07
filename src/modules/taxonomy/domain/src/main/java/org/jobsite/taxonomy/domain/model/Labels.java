@@ -6,7 +6,8 @@ import org.jobsite.buildingblocks.sharedkernel.LocalizedText;
 /**
  * Label factory (Q-BC02-P04): both labels trimmed, non-blank and at most 200 characters (column
  * size); the kernel's {@code COMMON_LOCALIZED_TEXT_INCOMPLETE} becomes {@code
- * TAXONOMY_LABEL_REQUIRED} (INV-BC02-02).
+ * TAXONOMY_LABEL_REQUIRED} (INV-BC02-02). Control characters (NUL, C0, C1) are rejected the same
+ * way: PostgreSQL refuses NUL in {@code text}/{@code jsonb} (code review S6).
  */
 public final class Labels {
 
@@ -19,7 +20,7 @@ public final class Labels {
   public static Result<LocalizedText> of(String ar, String en) {
     String a = ar == null ? null : ar.strip();
     String e = en == null ? null : en.strip();
-    if (tooLong(a) || tooLong(e)) {
+    if (tooLong(a) || tooLong(e) || TextRules.hasControl(a) || TextRules.hasControl(e)) {
       return Result.failure(TaxonomyErrors.labelRequired());
     }
     Result<LocalizedText> text = LocalizedText.of(a, e);

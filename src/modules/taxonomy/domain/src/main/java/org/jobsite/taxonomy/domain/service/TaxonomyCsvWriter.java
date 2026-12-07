@@ -39,8 +39,16 @@ public final class TaxonomyCsvWriter {
       List.of("code", "label_ar", "label_en", "order");
   public static final List<String> EXPORT_COLUMNS = List.of("status", "replaced_by");
 
+  /** Leading characters a spreadsheet evaluates, plus the guard itself. */
+  static final String FORMULA_TRIGGERS = "=+-@\t\r'";
+
+  /** Prefix that makes a spreadsheet treat the cell as text. */
+  static final char FORMULA_GUARD = '\'';
+
+  private static final char BOM = '\uFEFF';
+
   public void writeSkills(List<Skill> skills, Writer out) {
-    write(out, with(SKILL_COLUMNS, EXPORT_COLUMNS));
+    header(out, with(SKILL_COLUMNS, EXPORT_COLUMNS));
     for (Skill s : sorted(skills, s -> s.code().value())) {
       write(
           out,
@@ -58,7 +66,7 @@ public final class TaxonomyCsvWriter {
   }
 
   public void writeOccupations(List<Occupation> occupations, Writer out) {
-    write(out, with(OCCUPATION_COLUMNS, EXPORT_COLUMNS));
+    header(out, with(OCCUPATION_COLUMNS, EXPORT_COLUMNS));
     for (Occupation o : sorted(occupations, o -> o.code().value())) {
       write(
           out,
@@ -74,7 +82,7 @@ public final class TaxonomyCsvWriter {
   }
 
   public void writeTrainingPrograms(List<TrainingProgram> programs, Writer out) {
-    write(out, with(TRAINING_PROGRAM_COLUMNS, EXPORT_COLUMNS));
+    header(out, with(TRAINING_PROGRAM_COLUMNS, EXPORT_COLUMNS));
     for (TrainingProgram t : sorted(programs, t -> t.code().value())) {
       write(
           out,
@@ -90,7 +98,7 @@ public final class TaxonomyCsvWriter {
 
   public void writeReferenceItems(ReferenceListKey key, List<ReferenceItem> items, Writer out) {
     List<String> attributes = key.allowedAttributes().keySet().stream().sorted().toList();
-    write(out, with(with(REFERENCE_ITEM_COLUMNS, attributes), EXPORT_COLUMNS));
+    header(out, with(with(REFERENCE_ITEM_COLUMNS, attributes), EXPORT_COLUMNS));
     for (ReferenceItem i : sorted(items, i -> i.code().value())) {
       List<String> row = new ArrayList<>();
       row.add(i.code().value());
@@ -124,13 +132,39 @@ public final class TaxonomyCsvWriter {
     return all;
   }
 
-  private static void write(Writer out, List<String> fields) {
+  /** The header row, preceded by a UTF-8 BOM so spreadsheet tools detect UTF-8 (Arabic). */
+  private static void header(Writer out, List<String> fields) {
     try {
-      out.write(fields.stream().map(TaxonomyCsvWriter::escape).collect(Collectors.joining(",")));
-      out.write('\n');
+      out.write(BOM);
     } catch (IOException e) {
       throw new UncheckedIOException("cannot write the CSV export", e);
     }
+    write(out, fields);
+  }
+
+  private static void write(Writer out, List<String> fields) {
+    try {
+      out.write(
+          fields.stream()
+              .map(TaxonomyCsvWriter::neutralize)
+              .map(TaxonomyCsvWriter::escape)
+              .collect(Collectors.joining(",")));
+      out.write("\r\n");
+    } catch (IOException e) {
+      throw new UncheckedIOException("cannot write the CSV export", e);
+    }
+  }
+
+  /**
+   * CSV-injection guard (OWASP; code review S4): a cell that a spreadsheet would read as a formula
+   * (leading {@code = + - @ TAB CR}) gets a leading {@code '}. A cell that already starts with
+   * {@code '} gets one too, so {@link TaxonomyCsvParser} can strip exactly one and the export
+   * round-trips (AC-BC02-09).
+   */
+  static String neutralize(String field) {
+    return !field.isEmpty() && FORMULA_TRIGGERS.indexOf(field.charAt(0)) >= 0
+        ? FORMULA_GUARD + field
+        : field;
   }
 
   static String escape(String field) {

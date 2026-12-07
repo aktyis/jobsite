@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jobsite.buildingblocks.application.CommandBus;
@@ -13,11 +12,10 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.infrastructure.ResultResponses;
 import org.jobsite.buildingblocks.sharedkernel.CurrentUser;
 import org.jobsite.taxonomy.api.dto.ImportReportResponse;
+import org.jobsite.taxonomy.application.command.ImportRejections;
 import org.jobsite.taxonomy.application.command.ImportReport;
 import org.jobsite.taxonomy.application.command.ImportTaxonomyCsvCommand;
-import org.jobsite.taxonomy.application.query.CheckTaxonomyCsv;
 import org.jobsite.taxonomy.application.query.ExportTaxonomyCsv;
-import org.jobsite.taxonomy.application.query.ImportRowError;
 import org.jobsite.taxonomy.contracts.api.ReferenceListKey;
 import org.jobsite.taxonomy.contracts.events.TaxonomyItemType;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
@@ -71,29 +69,27 @@ public class TaxonomyCsvController {
     if (type.isEmpty()) {
       return ResultResponses.ok(Result.failure(TaxonomyErrors.csvInvalid(1)), x -> x);
     }
-    Result<ImportReport> result;
+    ImportTaxonomyCsvCommand command;
     try {
-      result =
-          commands.send(
-              new ImportTaxonomyCsvCommand(
-                  type.get(), key, file.getInputStream(), currentUser.actor()));
-      if (result.isFailure() && TaxonomyErrors.CSV_TOO_LARGE.equals(result.error().code())) {
-        throw new TaxonomyProblemException(HttpStatus.PAYLOAD_TOO_LARGE, result.error(), null);
-      }
-      if (result.isFailure() && TaxonomyErrors.CSV_INVALID.equals(result.error().code())) {
-        List<ImportRowError> rows =
-            queries
-                .ask(new CheckTaxonomyCsv(type.get(), key, file.getInputStream()))
-                .fold(v -> v, e -> List.of());
-        throw new TaxonomyProblemException(
-            HttpStatus.BAD_REQUEST,
-            result.error(),
-            rows.stream()
-                .map(r -> new TaxonomyProblemException.RowError(r.row(), r.code(), r.errorCode()))
-                .toList());
-      }
+      command =
+          new ImportTaxonomyCsvCommand(type.get(), key, file.getInputStream(), currentUser.actor());
     } catch (IOException e) {
       throw new UncheckedIOException("cannot read the uploaded CSV", e);
+    }
+    // The row errors of this very rejection, reported by the handler (code review S5).
+    ImportRejections.Outcome<Result<ImportReport>> outcome =
+        ImportRejections.capture(() -> commands.send(command));
+    Result<ImportReport> result = outcome.result();
+    if (result.isFailure() && TaxonomyErrors.CSV_TOO_LARGE.equals(result.error().code())) {
+      throw new TaxonomyProblemException(HttpStatus.PAYLOAD_TOO_LARGE, result.error(), null);
+    }
+    if (result.isFailure() && TaxonomyErrors.CSV_INVALID.equals(result.error().code())) {
+      throw new TaxonomyProblemException(
+          HttpStatus.BAD_REQUEST,
+          result.error(),
+          outcome.rowErrors().stream()
+              .map(r -> new TaxonomyProblemException.RowError(r.row(), r.code(), r.errorCode()))
+              .toList());
     }
     return ResultResponses.created(
         result,

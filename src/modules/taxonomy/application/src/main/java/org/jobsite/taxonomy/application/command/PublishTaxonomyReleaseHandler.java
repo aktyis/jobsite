@@ -13,6 +13,7 @@ import org.jobsite.taxonomy.domain.model.ReleaseVersionTakenException;
 import org.jobsite.taxonomy.domain.model.TaxonomyChangeSet;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
 import org.jobsite.taxonomy.domain.model.TaxonomyRelease;
+import org.jobsite.taxonomy.domain.model.TaxonomyWriteConflictException;
 import org.jobsite.taxonomy.domain.policy.ReleaseVersionPolicy;
 import org.jobsite.taxonomy.domain.repository.OccupationRepository;
 import org.jobsite.taxonomy.domain.repository.ReferenceListRepository;
@@ -107,16 +108,18 @@ public final class PublishTaxonomyReleaseHandler
     if (published.isFailure()) {
       return Result.failure(published.error());
     }
-    plan.value().skills().forEach(skills::save);
-    plan.value().occupations().forEach(occupations::save);
-    plan.value().trainingPrograms().forEach(trainingPrograms::save);
-    plan.value().referenceLists().forEach(referenceLists::save);
     try {
+      plan.value().skills().forEach(skills::save);
+      plan.value().occupations().forEach(occupations::save);
+      plan.value().trainingPrograms().forEach(trainingPrograms::save);
+      plan.value().referenceLists().forEach(referenceLists::save);
       releases.save(release.value());
-    } catch (ReleaseVersionTakenException e) {
+      changeSets.save(changeSet);
+    } catch (ReleaseVersionTakenException | TaxonomyWriteConflictException e) {
+      // Q-BC02-P07: a lost race (version PK, optimistic lock, unique index) is a concurrent
+      // publish.
       return Result.failure(TaxonomyErrors.concurrentPublish());
     }
-    changeSets.save(changeSet);
     events.publish(new TaxonomyUpdated(version, ContractViews.changes(plan.value().changes())));
     return Result.success(version);
   }

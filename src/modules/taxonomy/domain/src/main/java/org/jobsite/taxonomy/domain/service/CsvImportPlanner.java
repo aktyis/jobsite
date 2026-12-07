@@ -29,6 +29,7 @@ import org.jobsite.taxonomy.domain.model.Skill;
 import org.jobsite.taxonomy.domain.model.SkillType;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
 import org.jobsite.taxonomy.domain.model.TaxonomyItemType;
+import org.jobsite.taxonomy.domain.model.TextRules;
 import org.jobsite.taxonomy.domain.model.TrainingProgram;
 import org.jobsite.taxonomy.domain.repository.OccupationRepository;
 import org.jobsite.taxonomy.domain.repository.ReferenceListRepository;
@@ -313,7 +314,10 @@ public final class CsvImportPlanner {
       return Result.success(null);
     }
     try {
-      return Result.success(new URI(raw));
+      URI uri = new URI(raw);
+      return TextRules.isValidExternalRef(uri)
+          ? Result.success(uri)
+          : Result.failure(TaxonomyErrors.externalRefInvalid());
     } catch (URISyntaxException e) {
       return Result.failure(TaxonomyErrors.csvInvalid(1));
     }

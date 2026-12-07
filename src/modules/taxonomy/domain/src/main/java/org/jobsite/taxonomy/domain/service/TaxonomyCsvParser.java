@@ -19,7 +19,10 @@ import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
 /**
  * Reads an import file (BC02-Q04): UTF-8 (BOM allowed), comma separated, header row, RFC 4180
  * quoting. Limits: at most 5 MB and 10,000 data rows, else {@code TAXONOMY_CSV_TOO_LARGE};
- * undecodable or badly quoted text is {@code TAXONOMY_CSV_INVALID}.
+ * undecodable or badly quoted text, or a duplicate header name, is {@code TAXONOMY_CSV_INVALID}.
+ *
+ * <p>Row numbers in row errors count non-blank logical records after the header (1 = first data
+ * record), not physical lines: blank lines are skipped and a quoted field may span lines.
  */
 public final class TaxonomyCsvParser {
 
@@ -71,7 +74,7 @@ public final class TaxonomyCsvParser {
   }
 
   private static Result<CsvDocument> parse(String raw) {
-    String text = raw.startsWith("﻿") ? raw.substring(1) : raw;
+    String text = raw.startsWith("\uFEFF") ? raw.substring(1) : raw;
     List<List<String>> lines = tokenize(text);
     if (lines == null || lines.isEmpty()) {
       return Result.failure(TaxonomyErrors.csvInvalid(1));
@@ -81,18 +84,35 @@ public final class TaxonomyCsvParser {
     }
     List<String> header = new ArrayList<>();
     for (String h : lines.get(0)) {
-      header.add(h.strip().toLowerCase(Locale.ROOT));
+      String name = unguard(h).strip().toLowerCase(Locale.ROOT);
+      if (!name.isEmpty() && header.contains(name)) {
+        return Result.failure(TaxonomyErrors.csvInvalid(1));
+      }
+      header.add(name);
     }
     List<CsvDocument.CsvRecord> records = new ArrayList<>();
     for (int i = 1; i < lines.size(); i++) {
       List<String> fields = lines.get(i);
       Map<String, String> values = new LinkedHashMap<>();
       for (int c = 0; c < header.size(); c++) {
-        values.put(header.get(c), c < fields.size() ? fields.get(c) : "");
+        values.put(header.get(c), c < fields.size() ? unguard(fields.get(c)) : "");
       }
       records.add(new CsvDocument.CsvRecord(i, values));
     }
     return Result.success(new CsvDocument(header, records));
+  }
+
+  /**
+   * Strips the one leading {@code '} that {@link TaxonomyCsvWriter#neutralize} adds in front of a
+   * formula-like cell (or a cell starting with {@code '}); other cells are returned unchanged.
+   */
+  static String unguard(String field) {
+    if (field.length() > 1
+        && field.charAt(0) == TaxonomyCsvWriter.FORMULA_GUARD
+        && TaxonomyCsvWriter.FORMULA_TRIGGERS.indexOf(field.charAt(1)) >= 0) {
+      return field.substring(1);
+    }
+    return field;
   }
 
   /** RFC 4180 records; blank lines skipped; {@code null} on an unterminated quote. */

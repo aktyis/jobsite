@@ -26,6 +26,7 @@ import org.jobsite.taxonomy.domain.model.SkillType;
 import org.jobsite.taxonomy.domain.model.TaxonomyErrors;
 import org.jobsite.taxonomy.domain.model.TaxonomyItemStatus;
 import org.jobsite.taxonomy.domain.model.TaxonomyItemType;
+import org.jobsite.taxonomy.domain.model.TextRules;
 import org.jobsite.taxonomy.domain.model.TrainingProgram;
 import org.jobsite.taxonomy.domain.repository.OccupationRepository;
 import org.jobsite.taxonomy.domain.repository.ReferenceListRepository;
@@ -93,6 +94,9 @@ public final class ChangeProposer {
     if (skills.findByCode(code.value()).isPresent()) {
       return Result.failure(TaxonomyErrors.codeAlreadyExists());
     }
+    if (!TextRules.isValidExternalRef(externalRef)) {
+      return Result.failure(TaxonomyErrors.externalRefInvalid());
+    }
     Set<LocalizedTerm> terms = LocalizedTerm.distinct(synonyms);
     Result<Void> unique = synonymChecker.check(code.value(), terms, synonymIndex, draft);
     if (unique.isFailure()) {
@@ -121,6 +125,9 @@ public final class ChangeProposer {
     Result<LocalizedText> label = Labels.of(labelAr, labelEn);
     if (label.isFailure()) {
       return Result.failure(label.error());
+    }
+    if (!TextRules.isValidExternalRef(externalRef)) {
+      return Result.failure(TaxonomyErrors.externalRefInvalid());
     }
     OccupationCode parent = null;
     if (rawParent != null && !rawParent.isBlank()) {
@@ -160,7 +167,9 @@ public final class ChangeProposer {
       return Result.failure(label.error());
     }
     String trimmedProvider = provider == null || provider.isBlank() ? null : provider.strip();
-    if (trimmedProvider != null && trimmedProvider.length() > TrainingProgram.MAX_PROVIDER_LENGTH) {
+    if (trimmedProvider != null
+        && (trimmedProvider.length() > TrainingProgram.MAX_PROVIDER_LENGTH
+            || TextRules.hasControl(trimmedProvider))) {
       return Result.failure(TaxonomyErrors.labelRequired());
     }
     String c = code.value().value();
