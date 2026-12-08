@@ -278,6 +278,9 @@ gate_mutation() {
   return $rc
 }
 
+# smoke: health + scripts/smoke.d/*.sh (00-flyway: module schemas migrated; 10.. one happy path per
+# deployed module). SMOKE_KEEP=1 leaves the stack running. Host ports: POSTGRES_PORT/APP_PORT/...
+# (compose overrides) when a local service holds the default port.
 gate_smoke() {
   gradle :host:bootJar || return
   say "\$ docker compose up -d --build"
