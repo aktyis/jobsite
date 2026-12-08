@@ -1,7 +1,7 @@
 {
   "project": "JobSite – AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -181,10 +181,11 @@
       "folder": "identity-access",
       "type": "Generic",
       "wave": 1,
-      "status": "IN_PROGRESS",
+      "status": "REVIEW",
       "slices": [],
       "testsLocked": "2026-12-07",
-      "note": "Unblocked (P3-BC01-LOCK-ARCH, tests re-locked d6e6c9b); builder on infrastructure/api/host"
+      "note": "GATE all PASS at a854dbc; code + arch review dispatched 2026-12-08",
+      "mutation": "749/926 (80%)"
     },
     {
       "bc": "BC-02",
