@@ -2,14 +2,14 @@
 
 > Human-readable state of the build. Kept current by the orchestrator after every wave. The machine-readable source of truth is `build/state.json`.
 
-## Current status (2026-11-30)
+## Current status (2026-12-08)
 
 - **Gate G0 PASSED** (2026-11-30). Stack: Java 21, Spring Boot 3.x, Gradle (Kotlin DSL), PostgreSQL schema-per-module, in-process outbox. Event versioning: additive-only.
 - **Handover packages:** 16 approved packages in `Vault/Handover_Packages/` (Foundations + BC-01…BC-15). Open follow-ups: `build/design/Phase2_Checklist.md`.
 - **Scope:** BC-13 Application Tracking in Phase 1; US-61 / FR-119 deferred.
 - **Phase 1 Foundation in progress:** step 1.1 DONE (commit 55f68a8; GATE build PASS, GATE smoke PASS, health 200; local ports overridable via POSTGRES_PORT / APP_PORT / OPENSEARCH_PORT because 5432/8080 are busy on this machine). Step 1.2 DONE (165 ArchUnit tests, tests/architecture locked). Step 1.3 DONE (184 kernel tests, KERNEL locked, auditor APPROVE). Step 1.4 DONE (building-blocks implemented; gate all PASS; 321 kernel tests green; smoke PASS). Step 1.5 DONE (both reviews APPROVE after one fix loop). **G1 PASSED 2026-12-01** (inbox retention 30 days, questions.md §M).
 - **Phase 2 + 2b done, G2 PASSED 2026-12-03** (questions.md §N; Saga Catalog in Vault/Stories). G2 errata applied (code verified; 13 packages re-copied to Vault); contracts frozen.
-- **Phase 3 Wave 1 in progress** (BC-01, BC-02, BC-03): step 3.1 planners running. Note: Arabic COMMON_* messages (kernel-messages_ar.properties) need native-speaker review.
+- **Wave 1 DONE** (BC-01, BC-02, BC-03; Phase 3 + Phase 4): gate all, system tests (10), smoke and mutation (84/89/85%) PASS. **Awaiting human gate G-W1**: see `build/reviews/wave-1.report.md` (4 decisions + wave 2 approval). Compose stack runs on app :8080, PostgreSQL :55432. Note: Arabic COMMON_* messages (kernel-messages_ar.properties) need native-speaker review.
 - **No BLOCKING questions open.** Legal/privacy defaults G-XQ-17, G-XQ-33, G-HQ-05 await MoL/PEF confirmation (non-blocking).
 
 ## Where things are

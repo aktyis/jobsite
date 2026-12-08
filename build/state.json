@@ -166,7 +166,8 @@
     {
       "id": "P4",
       "name": "Wave integration (after every wave)",
-      "status": "TODO"
+      "status": "IN_PROGRESS",
+      "wave1": "DONE (awaiting G-W1)"
     },
     {
       "id": "P5",
