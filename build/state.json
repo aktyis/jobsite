@@ -167,7 +167,7 @@
       "id": "P4",
       "name": "Wave integration (after every wave)",
       "status": "IN_PROGRESS",
-      "wave1": "DONE (awaiting G-W1)"
+      "wave1": "DONE (G-W1 passed 2026-12-08)"
     },
     {
       "id": "P5",
@@ -224,8 +224,9 @@
       "folder": "job-seeker-profile",
       "type": "Supporting",
       "wave": 2,
-      "status": "TODO",
-      "slices": []
+      "status": "IN_PROGRESS",
+      "slices": [],
+      "note": "Wave 2 step 3.1 planner dispatched 2026-12-08"
     },
     {
       "bc": "BC-05",
@@ -233,8 +234,9 @@
       "folder": "employer",
       "type": "Supporting",
       "wave": 2,
-      "status": "TODO",
-      "slices": []
+      "status": "IN_PROGRESS",
+      "slices": [],
+      "note": "Wave 2 step 3.1 planner dispatched 2026-12-08"
     },
     {
       "bc": "BC-06",
@@ -242,8 +244,9 @@
       "folder": "content",
       "type": "Generic",
       "wave": 2,
-      "status": "TODO",
-      "slices": []
+      "status": "IN_PROGRESS",
+      "slices": [],
+      "note": "Wave 2 step 3.1 planner dispatched 2026-12-08"
     },
     {
       "bc": "BC-07",
