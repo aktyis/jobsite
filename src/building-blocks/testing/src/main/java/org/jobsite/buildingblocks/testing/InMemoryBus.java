@@ -138,6 +138,21 @@ public final class InMemoryBus implements CommandBus, QueryBus, MessageContextHo
     return frame != null ? frame.context : newTopLevelContext();
   }
 
+  /**
+   * Whether the calling thread is inside a unit of work started by this kind of bus: a send
+   * (including nested sends), an ask, or an event delivery ({@link #deliver(String,
+   * EventEnvelope)}, {@link #publish(EventEnvelope)}). It is the in-memory stand-in for "a
+   * transaction is active" (production buses run each of these in a transaction, Foundations §5.9).
+   *
+   * <p>For fakes that must assert no transaction is open when they are called, e.g. a government
+   * registry fake checking it is called outside any unit (BC-05, T-SAGA-02, Q-BC05-P10). State is
+   * per thread: a worker thread that runs outside any send, ask or delivery sees {@code false},
+   * even while another thread is inside one. False again once the unit returns, fails or throws.
+   */
+  public boolean insideUnit() {
+    return UnitOfWork.current() != null;
+  }
+
   private static MessageContext newTopLevelContext() {
     return MessageContext.system(UUID.randomUUID(), null);
   }
