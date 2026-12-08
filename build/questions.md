@@ -369,3 +369,4 @@ Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.m
 | P3-BC01-CR-R2 | Unknown login name writes a LOGIN_FAILED access-log row (user null) in an independent unit, closing the timing residual and INV-15. | orchestrator default |
 | P3-BC01-S5 | OPEN for the wave-1 gate (human): MFA re-enrollment does not require proof with the current TOTP code; adding it changes the API (package §12). | human (pending, wave gate) |
 | P3-BC01-S8 | Hikari pool sizing for BC-01's REQUIRES_NEW failure-counting unit (the IT pool of 48 hides it): Phase 4 wave integration, host `application.yml`. | orchestrator default |
+| P3-BC01-R5 | Code re-review R5 (Spring persistence exception reaching the caller in a BC-05-facing path) needs a BC-05 contract error code; contracts are frozen. Carried to Phase 4 wave integration (with BC-05 in wave 2). | orchestrator default |
