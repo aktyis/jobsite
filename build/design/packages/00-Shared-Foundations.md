@@ -4,10 +4,16 @@
 |---|---|
 | Scope | Cross-cutting contract for all 15 modules, the shared kernel (`src/building-blocks`), the host and the test suites |
 | Author | `architect` (Phase 0b step 1) |
-| Status | **REVISED (wave 1 decisions, 2026-12-03)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata and the wave 1 decisions) |
-| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03; wave 1 decisions 2026-12-03) |
+| Status | **REVISED (BC-01 erratum, 2026-12-08)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata and the wave 1 decisions) and the BC-01 erratum (2026-12-08) |
+| Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03; wave 1 decisions 2026-12-03; BC-01 erratum 2026-12-08) |
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
+
+### Revision log (2026-12-08, BC-01 erratum)
+
+Status: REVISED. Scope: §6.2 (`build/questions.md` §O P3-BC01-B1). Text only; section numbers unchanged.
+
+- **§6.2 item 2 (P3-BC01-B1, human; architect review BC-01 B-1):** new named multi-aggregate exception "BC-01: one `UserAccount` and its own records (`OtpChallenge`, `UserSession`, `MfaEnrollmentTicket`, `AccessLogEntry`) in one transaction", bound: one user account. The account is the consistency boundary (INV-BC01-04, INV-BC01-17); no code change.
 
 ### Revision log (2026-12-03, wave 1 decisions)
 
@@ -736,6 +742,7 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    |---|---|---|
    | BC-02 taxonomy | Taxonomy release publish (all items of the release + the release record) | one release |
 | BC-03 document-language | Seeker document purge on #8 (Q-BC03-PL-07) | all documents of one seeker |
+   | BC-01 identity-access | One `UserAccount` and its own records (`OtpChallenge`, `UserSession`, `MfaEnrollmentTicket`, `AccessLogEntry`) in one transaction (P3-BC01-B1) | one user account |
    | BC-09 cv-job-analysis | Seeker purge on #8 (all of the seeker's parsed resumes and matching profile) | one seeker |
    | BC-11 matching | Recalculation chunk (match rows of one seeker or one job) | ≤ 200 aggregates per transaction |
    | BC-11 matching | Seeker purge on #8 (matches, shortlist entries, talent-pool entries of the seeker) | one seeker |
