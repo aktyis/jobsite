@@ -7,6 +7,7 @@ import org.jobsite.identityaccess.application.command.support.IdentityToolkit;
 import org.jobsite.identityaccess.application.command.support.SessionGuard;
 import org.jobsite.identityaccess.application.query.GetCurrentSessionHandler;
 import org.jobsite.identityaccess.application.query.SessionView;
+import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.model.SessionPolicy;
 import org.jobsite.identityaccess.domain.model.UserSession;
 
@@ -36,7 +37,9 @@ public final class ExtendSessionHandler
     SessionPolicy policy = kit.settings().session();
     UserSession session = live.value();
     session.touch(policy, kit.now());
-    kit.sessions().save(session);
+    if (!kit.sessions().touchIfOpen(session)) {
+      return Result.failure(IdentityAccessErrors.sessionExpired());
+    }
     return Result.success(GetCurrentSessionHandler.view(kit, session, policy));
   }
 }

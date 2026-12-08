@@ -40,7 +40,8 @@ public class CurrentUserController {
             new ChangePasswordCommand(
                 http.actor(),
                 IdentityAccessHttp.chars(body.currentPassword()),
-                IdentityAccessHttp.chars(body.newPassword()))),
+                IdentityAccessHttp.chars(body.newPassword()),
+                IdentityAccessHttp.sessionRef().orElse(null))),
         HttpStatus.NO_CONTENT,
         null,
         request);

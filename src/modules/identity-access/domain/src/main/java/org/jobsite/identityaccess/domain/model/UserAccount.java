@@ -118,9 +118,17 @@ public final class UserAccount extends AggregateRoot<UserAccountId> {
 
   // ------------------------------------------------------------------ login and lockout
 
-  /** Whether a lock is in force at {@code now}. */
+  /**
+   * Whether a lock gates login at {@code now} (P3-BC01-CR-B3): a LOCKED account, or an account
+   * activated while its pre-activation failures still hold a lock. PENDING_ACTIVATION and DISABLED
+   * keep password-first and answer with their own status.
+   */
   public boolean isLocked(Instant now) {
-    return status == AccountStatus.LOCKED && LockoutPolicy.isLocked(lockedUntil, now);
+    return (status == AccountStatus.LOCKED || status == AccountStatus.ACTIVE) && lockInForce(now);
+  }
+
+  private boolean lockInForce(Instant now) {
+    return lockedUntil != null && LockoutPolicy.isLocked(lockedUntil, now);
   }
 
   /**
@@ -140,25 +148,35 @@ public final class UserAccount extends AggregateRoot<UserAccountId> {
   }
 
   /**
-   * Counts a failed login on an active (or lock-expired) account; at the threshold the account
-   * becomes {@code LOCKED} and {@link AccountLockedOut} is raised once per lock (INV-BC01-07).
+   * Counts a failed login on an ACTIVE (or lock-expired), PENDING_ACTIVATION or DISABLED account
+   * (P3-BC01-CR-B3); at the threshold an ACTIVE account becomes {@code LOCKED}, the others keep
+   * their status with a lock time, and {@link AccountLockedOut} is raised once per lock
+   * (INV-BC01-07). Failures during a lock are not counted.
    *
    * @return {@code true} if this failure locked the account
    */
   public boolean recordFailedLogin(LockoutPolicy policy, Instant now) {
-    if (status == AccountStatus.LOCKED && !isLocked(now)) {
-      status = AccountStatus.ACTIVE;
+    if (lockedUntil != null && !lockInForce(now)) {
+      if (status == AccountStatus.LOCKED) {
+        status = AccountStatus.ACTIVE;
+      }
       failedLoginCount = 0;
       lockedUntil = null;
     }
-    if (status != AccountStatus.ACTIVE) {
+    boolean counted =
+        status == AccountStatus.ACTIVE
+            || status == AccountStatus.PENDING_ACTIVATION
+            || status == AccountStatus.DISABLED;
+    if (!counted || lockInForce(now)) {
       return false;
     }
     failedLoginCount++;
     if (!policy.shouldLock(failedLoginCount)) {
       return false;
     }
-    status = AccountStatus.LOCKED;
+    if (status == AccountStatus.ACTIVE) {
+      status = AccountStatus.LOCKED;
+    }
     lockedUntil = policy.lockUntil(now);
     raise(new AccountLockedOut(id(), now));
     return true;

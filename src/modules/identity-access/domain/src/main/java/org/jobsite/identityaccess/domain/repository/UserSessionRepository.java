@@ -14,5 +14,18 @@ public interface UserSessionRepository {
   /** Sessions of the account that have not ended. */
   List<UserSession> findOpenOf(UserAccountId account);
 
+  /**
+   * Inserts a new session or updates an existing one; an ended session is never reopened by a stale
+   * copy (the store keeps the first end).
+   */
   void save(UserSession session);
+
+  /**
+   * Stores the activity of a touched session only if it is still open in the store; {@code false}
+   * when it was ended meanwhile (logout race, S2). The default saves.
+   */
+  default boolean touchIfOpen(UserSession touched) {
+    save(touched);
+    return true;
+  }
 }

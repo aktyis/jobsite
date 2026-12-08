@@ -8,7 +8,9 @@ import org.jobsite.identityaccess.application.command.support.Mappings;
 import org.jobsite.identityaccess.domain.model.AccessEventType;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.model.RawPassword;
+import org.jobsite.identityaccess.domain.model.SessionEndReason;
 import org.jobsite.identityaccess.domain.model.UserAccount;
+import org.jobsite.identityaccess.domain.model.UserSession;
 
 /** {@link ChangePasswordCommand} (AC-BC01-13, 33): current password, then the current policy. */
 public final class ChangePasswordHandler implements CommandHandler<ChangePasswordCommand, Void> {
@@ -44,6 +46,14 @@ public final class ChangePasswordHandler implements CommandHandler<ChangePasswor
     Result<Void> set = kit.idp().setPassword(account.value().id(), next);
     if (set.isFailure()) {
       return set;
+    }
+    for (UserSession session : kit.sessions().findOpenOf(account.value().id())) {
+      boolean keep =
+          c.currentSessionRef() != null
+              && session.id().value().toString().equals(c.currentSessionRef().trim());
+      if (!keep && session.end(SessionEndReason.REVOKED, kit.now())) {
+        kit.sessions().save(session);
+      }
     }
     kit.accessLog().success(AccessEventType.PASSWORD_CHANGED, account.value().id(), null);
     return Result.success();

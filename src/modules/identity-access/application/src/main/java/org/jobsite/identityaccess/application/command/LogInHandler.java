@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.application.command.support.IdentityToolkit;
 import org.jobsite.identityaccess.application.command.support.LoginFailures;
 import org.jobsite.identityaccess.application.command.support.Mappings;
@@ -21,8 +22,10 @@ import org.jobsite.identityaccess.domain.model.UserAccount;
 
 /**
  * {@link LogInCommand} (UC2, AC-BC01-08, 09, 12, 19, 20): unknown login name and wrong password
- * give the same error (INV-BC01-08). The password is checked first, then the account state. A wrong
- * password counts towards the lockout in an independent unit (INV-BC01-07).
+ * give the same error and comparable timing (INV-BC01-08). The password is always checked; a lock
+ * in force answers {@code ACCOUNT_LOCKED} whatever the password (P3-BC01-CR-B3); otherwise a wrong
+ * password counts towards the lockout in an independent unit (INV-BC01-07), then the account state
+ * is checked.
  */
 public final class LogInHandler implements CommandHandler<LogInCommand, LogInOutcome> {
 
@@ -46,15 +49,28 @@ public final class LogInHandler implements CommandHandler<LogInCommand, LogInOut
   @Override
   public Result<LogInOutcome> handle(LogInCommand c) {
     Optional<UserAccount> found = kit.findByLoginName(c.loginName());
+    RawPassword password = new RawPassword(c.password());
     if (found.isEmpty()) {
+      // comparable timing for unknown login names (S1, INV-BC01-08): the IdP still hashes
+      kit.idp().verifyPassword(UserAccountId.newId(kit.ids()), password);
       return Result.failure(IdentityAccessErrors.invalidCredentials());
     }
     UserAccount account = found.get();
-    Result<Void> password = kit.idp().verifyPassword(account.id(), new RawPassword(c.password()));
-    if (password.isFailure()) {
-      if (Mappings.isOutage(password.error())) {
-        return Result.failure(IdentityAccessErrors.providerUnavailable());
-      }
+    Result<Void> checked = kit.idp().verifyPassword(account.id(), password);
+    if (checked.isFailure() && Mappings.isOutage(checked.error())) {
+      return Result.failure(IdentityAccessErrors.providerUnavailable());
+    }
+    if (account.isLocked(kit.now())) {
+      // P3-BC01-CR-B3: a lock answers the same whatever the password (no oracle, not counted)
+      failures.logOnly(
+          AccessEventType.LOGIN_FAILED,
+          account.id(),
+          c.sourceIp(),
+          c.userAgent(),
+          IdentityAccessErrors.ACCOUNT_LOCKED);
+      return Result.failure(IdentityAccessErrors.accountLocked());
+    }
+    if (checked.isFailure()) {
       failures.count(
           AccessEventType.LOGIN_FAILED,
           account.id(),

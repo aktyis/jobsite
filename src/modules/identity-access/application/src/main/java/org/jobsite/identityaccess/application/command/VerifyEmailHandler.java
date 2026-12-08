@@ -44,7 +44,9 @@ public final class VerifyEmailHandler implements CommandHandler<VerifyEmailComma
       return Result.failure(IdentityAccessErrors.emailTokenInvalid());
     }
     challenge.get().consume(kit.now());
-    kit.otpChallenges().save(challenge.get());
+    if (!kit.otpChallenges().consumeIfOpen(challenge.get(), kit.now())) {
+      return Result.failure(IdentityAccessErrors.emailTokenInvalid());
+    }
     account.get().markEmailVerified();
     kit.accounts().save(account.get());
     kit.accessLog().success(AccessEventType.EMAIL_VERIFIED, account.get().id(), null);

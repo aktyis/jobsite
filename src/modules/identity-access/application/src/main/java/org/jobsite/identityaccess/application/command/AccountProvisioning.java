@@ -79,11 +79,26 @@ final class AccountProvisioning {
     UserAccount account = created.value();
     Result<Void> added = kit.accounts().add(account);
     if (added.isFailure()) {
+      deleteOrphan(kit, id);
       return Result.failure(added.error());
     }
     OtpCode code = otp.issue(id, OtpPurpose.PASSWORD_RESET);
     kit.sender().sendPasswordResetCode(account.mobile(), code, account.preferredLanguage());
     kit.accessLog().success(AccessEventType.STAFF_ACCOUNT_CREATED, id, actor);
     return Result.success(id);
+  }
+
+  /**
+   * Best effort after a lost uniqueness race (arch S-2): removes the IdP user just created so no
+   * orphan stays in a remote IdP. The command still fails and rolls back, so an exception here
+   * (e.g. a local IdP sharing the aborted transaction) is logged, never thrown.
+   */
+  static void deleteOrphan(IdentityToolkit kit, UserAccountId id) {
+    try {
+      kit.idp().deleteUser(id);
+    } catch (RuntimeException e) {
+      System.getLogger(AccountProvisioning.class.getName())
+          .log(System.Logger.Level.DEBUG, "orphan IdP user cleanup skipped", e);
+    }
   }
 }

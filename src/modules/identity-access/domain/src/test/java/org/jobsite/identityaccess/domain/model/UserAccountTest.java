@@ -150,14 +150,56 @@ class UserAccountTest {
   }
 
   @Test
-  @DisplayName("failures on a pending or disabled account are not counted")
-  void failuresIgnoredOutsideActive() {
+  @DisplayName(
+      "P3-BC01-CR-B3 failures on a pending account count; at the threshold it is locked but stays PENDING_ACTIVATION")
+  void pendingFailuresCount() {
     UserAccount p = pending();
-    assertThat(p.recordFailedLogin(LOCKOUT, T0)).isFalse();
-    assertThat(p.failedLoginCount()).isZero();
+    for (int i = 0; i < 4; i++) {
+      assertThat(p.recordFailedLogin(LOCKOUT, T0)).isFalse();
+    }
+    assertThat(p.failedLoginCount()).isEqualTo(4);
+    assertThat(p.isLocked(T0)).isFalse();
+    assertThat(p.recordFailedLogin(LOCKOUT, T0)).isTrue();
+    assertThat(p.status()).isEqualTo(AccountStatus.PENDING_ACTIVATION);
+    assertThat(p.isLocked(T0)).isFalse();
+    assertThat(p.lockedUntil()).isEqualTo(T0.plus(Duration.ofMinutes(15)));
+    assertThat(p.recordFailedLogin(LOCKOUT, T0.plusSeconds(1))).isFalse();
+    assertThat(p.failedLoginCount()).isEqualTo(5);
+    assertThat(p.recordFailedLogin(LOCKOUT, T0.plus(Duration.ofMinutes(16)))).isFalse();
+    assertThat(p.failedLoginCount()).isEqualTo(1);
+    assertThat(p.lockedUntil()).isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "P3-BC01-CR-B3 a lock earned while pending gates login after activation; a disabled LOCKED account answers with its status")
+  void lockCarriesOverActivationNotDisable() {
+    UserAccount p = pending();
+    for (int i = 0; i < 5; i++) {
+      p.recordFailedLogin(LOCKOUT, T0);
+    }
+    assertThat(p.activate(T0.plusSeconds(1)).isSuccess()).isTrue();
+    assertThat(p.isLocked(T0.plusSeconds(1))).isTrue();
+    assertThat(p.isLocked(T0.plus(Duration.ofMinutes(15)))).isFalse();
+    UserAccount locked = withStatusLockedUntil(T0.plus(Duration.ofMinutes(15)));
+    assertThat(locked.isLocked(T0)).isTrue();
+    locked.disable();
+    assertThat(locked.isLocked(T0)).isFalse();
+    assertThat(locked.canLogIn(T0).error().code()).isEqualTo("IDENTITY_ACCESS_ACCOUNT_DISABLED");
+  }
+
+  @Test
+  @DisplayName("P3-BC01-CR-B3 failures on a disabled account count; purged accounts are ignored")
+  void disabledFailuresCount() {
     UserAccount d = withStatus(AccountStatus.DISABLED);
+    assertThat(d.recordFailedLogin(LOCKOUT, T0)).isFalse();
+    assertThat(d.failedLoginCount()).isEqualTo(1);
     d.recordSuccessfulLogin(T0);
     assertThat(d.status()).isEqualTo(AccountStatus.DISABLED);
+    assertThat(d.failedLoginCount()).isEqualTo(1);
+    UserAccount purged = withStatus(AccountStatus.PURGE_PENDING);
+    assertThat(purged.recordFailedLogin(LOCKOUT, T0)).isFalse();
+    assertThat(purged.failedLoginCount()).isZero();
   }
 
   private static UserAccount withStatusLockedUntil(Instant until) {

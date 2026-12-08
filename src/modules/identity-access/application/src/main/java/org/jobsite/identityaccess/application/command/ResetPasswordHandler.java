@@ -5,12 +5,16 @@ import java.util.Optional;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.identityaccess.application.command.support.IdentityToolkit;
+import org.jobsite.identityaccess.application.command.support.OtpAttempts;
 import org.jobsite.identityaccess.domain.model.AccessEventType;
+import org.jobsite.identityaccess.domain.model.AccountStatus;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.model.OtpChallenge;
 import org.jobsite.identityaccess.domain.model.OtpPurpose;
 import org.jobsite.identityaccess.domain.model.RawPassword;
+import org.jobsite.identityaccess.domain.model.SessionEndReason;
 import org.jobsite.identityaccess.domain.model.UserAccount;
+import org.jobsite.identityaccess.domain.model.UserSession;
 
 /**
  * {@link ResetPasswordCommand} (AC-BC01-17, 18, 33): the new password must satisfy the current
@@ -41,15 +45,17 @@ public final class ResetPasswordHandler implements CommandHandler<ResetPasswordC
     Optional<OtpChallenge> open =
         found.flatMap(a -> kit.otpChallenges().findOpen(a.id(), OtpPurpose.PASSWORD_RESET));
     if (open.isEmpty()) {
+      kit.hasher().hash(c.code() == null ? "" : c.code()); // comparable timing (S1, INV-BC01-08)
       return Result.failure(IdentityAccessErrors.resetCodeInvalid());
     }
     UserAccount account = found.get();
     OtpChallenge challenge = open.get();
+    int attemptsBefore = challenge.attemptCount();
     Result<Void> verified = challenge.verify(c.code(), kit.hasher()::matches, kit.now());
     if (verified.isFailure()) {
       kit.independent()
           .run(() -> {
-            kit.otpChallenges().save(challenge);
+            OtpAttempts.recordWrong(kit, challenge, attemptsBefore, verified);
             kit.accessLog()
                 .failure(
                     AccessEventType.OTP_FAILED,
@@ -58,11 +64,27 @@ public final class ResetPasswordHandler implements CommandHandler<ResetPasswordC
           });
       return Result.failure(IdentityAccessErrors.resetCodeInvalid());
     }
+    if (!kit.otpChallenges().consumeIfOpen(challenge, kit.now())) {
+      return Result.failure(IdentityAccessErrors.resetCodeInvalid());
+    }
     Result<Void> set = kit.idp().setPassword(account.id(), password);
     if (set.isFailure()) {
       return set;
     }
-    kit.otpChallenges().save(challenge);
+    // S4: a reset answers a compromised account: end every session and lift a lock.
+    Result<Void> revoked = kit.idp().revokeSessions(account.id());
+    if (revoked.isFailure()) {
+      return revoked;
+    }
+    for (UserSession session : kit.sessions().findOpenOf(account.id())) {
+      if (session.end(SessionEndReason.REVOKED, kit.now())) {
+        kit.sessions().save(session);
+      }
+    }
+    if (account.status() == AccountStatus.ACTIVE || account.status() == AccountStatus.LOCKED) {
+      account.unlock();
+      kit.accounts().save(account);
+    }
     kit.accessLog().success(AccessEventType.PASSWORD_RESET_COMPLETED, account.id(), null);
     return Result.success();
   }

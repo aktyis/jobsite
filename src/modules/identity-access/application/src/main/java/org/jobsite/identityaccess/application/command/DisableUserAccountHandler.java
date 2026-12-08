@@ -64,7 +64,12 @@ public final class DisableUserAccountHandler
             null,
             null,
             AccessOutcome.SUCCESS,
-            c.reasonCode());
+            reasonCodeOf(c.reasonCode()));
     return Result.success();
+  }
+
+  /** Arch N-8: only an error-code shaped reason ({@code [A-Z0-9_]{1,64}}) reaches the log. */
+  static String reasonCodeOf(String reason) {
+    return reason != null && reason.matches("[A-Z0-9_]{1,64}") ? reason : null;
   }
 }

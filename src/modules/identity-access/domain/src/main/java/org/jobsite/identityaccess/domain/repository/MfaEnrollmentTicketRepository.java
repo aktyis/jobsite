@@ -10,4 +10,10 @@ public interface MfaEnrollmentTicketRepository {
   Optional<MfaEnrollmentTicket> findById(UUID ticketId);
 
   void save(MfaEnrollmentTicket ticket);
+
+  /** Consumes the ticket only if it is unused in the store (single use). The default saves. */
+  default boolean consumeIfOpen(MfaEnrollmentTicket consumed) {
+    save(consumed);
+    return true;
+  }
 }

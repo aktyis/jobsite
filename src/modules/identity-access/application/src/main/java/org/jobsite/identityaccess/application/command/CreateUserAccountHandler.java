@@ -75,6 +75,7 @@ public final class CreateUserAccountHandler
     UserAccount account = created.value();
     Result<Void> added = kit.accounts().add(account);
     if (added.isFailure()) {
+      AccountProvisioning.deleteOrphan(kit, id);
       return Result.failure(added.error());
     }
     OtpCode code = otp.issue(id, OtpPurpose.ACCOUNT_ACTIVATION);

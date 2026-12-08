@@ -8,6 +8,7 @@ import org.jobsite.identityaccess.application.command.support.Mappings;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
 import org.jobsite.identityaccess.domain.model.MfaEnrollment;
 import org.jobsite.identityaccess.domain.model.MfaEnrollmentTicket;
+import org.jobsite.identityaccess.domain.model.UserAccount;
 
 /** {@link BeginFirstLoginMfaEnrollmentCommand} (AC-BC01-12): the ticket stays usable. */
 public final class BeginFirstLoginMfaEnrollmentHandler
@@ -29,6 +30,12 @@ public final class BeginFirstLoginMfaEnrollmentHandler
     Result<MfaEnrollmentTicket> ticket = Tickets.usable(kit, c.mfaEnrollmentToken());
     if (ticket.isFailure()) {
       return Result.failure(ticket.error());
+    }
+    if (kit.accounts()
+        .findById(ticket.value().userAccountId())
+        .map(UserAccount::mfaEnabled)
+        .orElse(true)) {
+      return Result.failure(IdentityAccessErrors.mfaEnrollmentTokenInvalid());
     }
     Result<MfaEnrollment> enrollment =
         kit.idp().beginTotpEnrollment(ticket.value().userAccountId());

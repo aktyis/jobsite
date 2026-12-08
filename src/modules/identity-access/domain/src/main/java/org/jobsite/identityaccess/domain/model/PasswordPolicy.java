@@ -20,6 +20,12 @@ public record PasswordPolicy(
     boolean requireDigit,
     boolean requireSymbol) {
 
+  /** Longest accepted password in characters. */
+  public static final int MAX_CHARS = 64;
+
+  /** Longest accepted password in UTF-8 bytes (bcrypt reads at most 72). */
+  public static final int MAX_UTF8_BYTES = 72;
+
   public PasswordPolicy {
     if (minLength < 8) {
       throw new IllegalArgumentException("minLength must be >= 8, was " + minLength);
@@ -59,6 +65,11 @@ public record PasswordPolicy(
     }
     if (requireSymbol && !symbol) {
       failed.add(PasswordRule.SYMBOL);
+    }
+    if (chars.length > MAX_CHARS
+        || new String(chars).getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+            > MAX_UTF8_BYTES) {
+      failed.add(PasswordRule.MAX_LENGTH);
     }
     return List.copyOf(failed);
   }

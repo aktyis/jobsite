@@ -13,6 +13,8 @@ import org.jobsite.identityaccess.domain.model.UserAccount;
  */
 public final class LoginFailures {
 
+  private static final System.Logger LOG = System.getLogger(LoginFailures.class.getName());
+
   private final IdentityToolkit kit;
 
   public LoginFailures(IdentityToolkit kit) {
@@ -33,36 +35,52 @@ public final class LoginFailures {
                     type, account, null, sourceIp, userAgent, AccessOutcome.FAILURE, detailCode));
   }
 
-  /** Counts a failed attempt; may lock the account and publish {@code AccountLocked} once. */
+  /**
+   * Counts a failed attempt; may lock the account and publish {@code AccountLocked} once. The
+   * account row is locked for the unit ({@code FOR UPDATE}), so parallel failures are all counted
+   * (P3-BC01-CR-B2). A storage failure is logged and never reaches the caller, who answers the same
+   * error as for any wrong credential.
+   */
   public void count(
       AccessEventType type,
       UserAccountId accountId,
       String sourceIp,
       String userAgent,
       String detailCode) {
-    kit.independent()
-        .run(() -> {
-          kit.accessLog()
-              .append(
-                  type, accountId, null, sourceIp, userAgent, AccessOutcome.FAILURE, detailCode);
-          UserAccount account = kit.accounts().findById(accountId).orElse(null);
-          if (account == null) {
-            return;
-          }
-          boolean locked = account.recordFailedLogin(kit.settings().lockout(), kit.now());
-          kit.accounts().save(account);
-          if (locked) {
-            kit.accessLog()
-                .append(
-                    AccessEventType.ACCOUNT_LOCKED,
-                    accountId,
-                    null,
-                    sourceIp,
-                    userAgent,
-                    AccessOutcome.SUCCESS,
-                    null);
-            DomainEventTranslator.publish(account, kit.events());
-          }
-        });
+    try {
+      kit.independent().run(() -> countLocked(type, accountId, sourceIp, userAgent, detailCode));
+    } catch (RuntimeException e) {
+      LOG.log(
+          System.Logger.Level.ERROR,
+          "failed login of " + accountId + " not counted: " + e.getClass().getName());
+    }
+  }
+
+  private void countLocked(
+      AccessEventType type,
+      UserAccountId accountId,
+      String sourceIp,
+      String userAgent,
+      String detailCode) {
+    kit.accessLog()
+        .append(type, accountId, null, sourceIp, userAgent, AccessOutcome.FAILURE, detailCode);
+    UserAccount account = kit.accounts().lockById(accountId).orElse(null);
+    if (account == null) {
+      return;
+    }
+    boolean locked = account.recordFailedLogin(kit.settings().lockout(), kit.now());
+    kit.accounts().save(account);
+    if (locked) {
+      kit.accessLog()
+          .append(
+              AccessEventType.ACCOUNT_LOCKED,
+              accountId,
+              null,
+              sourceIp,
+              userAgent,
+              AccessOutcome.SUCCESS,
+              null);
+      DomainEventTranslator.publish(account, kit.events());
+    }
   }
 }

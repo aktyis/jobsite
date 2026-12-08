@@ -294,4 +294,15 @@ class PoliciesTest {
     assertThat(SecuritySettingKey.byKey("identity-access.nope")).isEmpty();
     assertThat(SecuritySettingKey.values()).hasSize(17);
   }
+
+  @Test
+  @DisplayName("S6 a password over 64 characters or 72 UTF-8 bytes fails MAX_LENGTH")
+  void maxLength() {
+    PasswordPolicy policy = new PasswordPolicy(8, false, false, false, false);
+    assertThat(policy.failedRules(pw("a".repeat(64)))).isEmpty();
+    assertThat(policy.failedRules(pw("a".repeat(65)))).containsExactly(PasswordRule.MAX_LENGTH);
+    assertThat(policy.failedRules(pw("\u0628".repeat(36)))).isEmpty();
+    assertThat(policy.failedRules(pw("\u0628".repeat(37))))
+        .containsExactly(PasswordRule.MAX_LENGTH);
+  }
 }

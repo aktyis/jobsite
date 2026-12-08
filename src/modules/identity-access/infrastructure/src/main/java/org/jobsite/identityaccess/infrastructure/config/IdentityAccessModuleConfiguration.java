@@ -36,11 +36,11 @@ import org.jobsite.identityaccess.infrastructure.adapter.SecureRandomOtpCodeGene
 import org.jobsite.identityaccess.infrastructure.messaging.IdentityPurgeScheduler;
 import org.jobsite.identityaccess.infrastructure.persistence.AccessLogPartitionMaintainer;
 import org.jobsite.identityaccess.infrastructure.persistence.JdbcAccessLogRepository;
+import org.jobsite.identityaccess.infrastructure.persistence.JdbcMfaEnrollmentTicketRepository;
+import org.jobsite.identityaccess.infrastructure.persistence.JdbcOtpChallengeRepository;
 import org.jobsite.identityaccess.infrastructure.persistence.JdbcSecuritySettingRepository;
-import org.jobsite.identityaccess.infrastructure.persistence.JpaMfaEnrollmentTicketRepository;
-import org.jobsite.identityaccess.infrastructure.persistence.JpaOtpChallengeRepository;
+import org.jobsite.identityaccess.infrastructure.persistence.JdbcUserSessionRepository;
 import org.jobsite.identityaccess.infrastructure.persistence.JpaUserAccountRepository;
-import org.jobsite.identityaccess.infrastructure.persistence.JpaUserSessionRepository;
 import org.jobsite.identityaccess.infrastructure.persistence.TransactionalIndependentUnit;
 import org.jobsite.identityaccess.infrastructure.persistence.UserAccountJpaEntity;
 import org.springframework.beans.factory.ObjectProvider;
@@ -97,19 +97,18 @@ public class IdentityAccessModuleConfiguration {
   }
 
   @Bean
-  OtpChallengeRepository identityAccessOtpChallengeRepository(EntityManagerFactory emf) {
-    return new JpaOtpChallengeRepository(emf);
+  OtpChallengeRepository identityAccessOtpChallengeRepository(JdbcClient jdbc) {
+    return new JdbcOtpChallengeRepository(jdbc);
   }
 
   @Bean
-  UserSessionRepository identityAccessUserSessionRepository(EntityManagerFactory emf) {
-    return new JpaUserSessionRepository(emf);
+  UserSessionRepository identityAccessUserSessionRepository(JdbcClient jdbc) {
+    return new JdbcUserSessionRepository(jdbc);
   }
 
   @Bean
-  MfaEnrollmentTicketRepository identityAccessMfaEnrollmentTicketRepository(
-      EntityManagerFactory emf) {
-    return new JpaMfaEnrollmentTicketRepository(emf);
+  MfaEnrollmentTicketRepository identityAccessMfaEnrollmentTicketRepository(JdbcClient jdbc) {
+    return new JdbcMfaEnrollmentTicketRepository(jdbc);
   }
 
   @Bean

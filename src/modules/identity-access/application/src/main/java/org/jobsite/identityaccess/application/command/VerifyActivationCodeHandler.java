@@ -6,6 +6,7 @@ import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.identityaccess.application.command.support.DomainEventTranslator;
 import org.jobsite.identityaccess.application.command.support.IdentityToolkit;
+import org.jobsite.identityaccess.application.command.support.OtpAttempts;
 import org.jobsite.identityaccess.domain.model.AccessEventType;
 import org.jobsite.identityaccess.domain.model.AccountStatus;
 import org.jobsite.identityaccess.domain.model.IdentityAccessErrors;
@@ -48,21 +49,24 @@ public final class VerifyActivationCodeHandler
       return Result.failure(IdentityAccessErrors.otpInvalid());
     }
     OtpChallenge challenge = open.get();
+    int attemptsBefore = challenge.attemptCount();
     Result<Void> verified = challenge.verify(c.code(), kit.hasher()::matches, kit.now());
     if (verified.isFailure()) {
-      kit.independent()
+      return kit.independent()
           .run(() -> {
-            kit.otpChallenges().save(challenge);
+            Result<Void> stored = OtpAttempts.recordWrong(kit, challenge, attemptsBefore, verified);
             kit.accessLog()
-                .failure(AccessEventType.OTP_FAILED, account.id(), verified.error().code());
+                .failure(AccessEventType.OTP_FAILED, account.id(), stored.error().code());
+            return stored;
           });
-      return verified;
+    }
+    if (!kit.otpChallenges().consumeIfOpen(challenge, kit.now())) {
+      return Result.failure(IdentityAccessErrors.otpInvalid());
     }
     Result<Void> activated = account.activate(kit.now());
     if (activated.isFailure()) {
       return activated;
     }
-    kit.otpChallenges().save(challenge);
     kit.accounts().save(account);
     DomainEventTranslator.publish(account, kit.events());
     kit.accessLog().success(AccessEventType.OTP_VERIFIED, account.id(), null);

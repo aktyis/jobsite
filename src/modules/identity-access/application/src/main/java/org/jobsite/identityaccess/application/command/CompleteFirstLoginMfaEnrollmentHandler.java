@@ -38,7 +38,7 @@ public final class CompleteFirstLoginMfaEnrollmentHandler
       return Result.failure(ticket.error());
     }
     Result<UserAccount> account = kit.find(ticket.value().userAccountId());
-    if (account.isFailure()) {
+    if (account.isFailure() || account.value().mfaEnabled()) {
       return Result.failure(IdentityAccessErrors.mfaEnrollmentTokenInvalid());
     }
     Result<Void> allowed = account.value().canLogIn(kit.now());
@@ -50,13 +50,15 @@ public final class CompleteFirstLoginMfaEnrollmentHandler
       return Result.failure(
           Mappings.idpError(confirmed.error(), IdentityAccessErrors.mfaCodeInvalid()));
     }
+    ticket.value().consume(kit.now());
+    if (!kit.mfaTickets().consumeIfOpen(ticket.value())) {
+      return Result.failure(IdentityAccessErrors.mfaEnrollmentTokenInvalid());
+    }
     account.value().enableMfa();
     Result<IssuedTokens> tokens = sessions.start(account.value(), true, null, null);
     if (tokens.isFailure()) {
       return tokens;
     }
-    ticket.value().consume(kit.now());
-    kit.mfaTickets().save(ticket.value());
     kit.accessLog().success(AccessEventType.MFA_ENABLED, account.value().id(), null);
     return tokens;
   }

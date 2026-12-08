@@ -72,11 +72,10 @@ public final class VerifyMfaCodeHandler
           IdentityAccessErrors.MFA_CODE_INVALID);
       return Result.failure(IdentityAccessErrors.mfaCodeInvalid());
     }
-    Result<IssuedTokens> tokens = sessions.start(account, true, null, null);
-    if (tokens.isSuccess()) {
-      challenge.get().consume(kit.now());
-      kit.otpChallenges().save(challenge.get());
+    challenge.get().consume(kit.now());
+    if (!kit.otpChallenges().consumeIfOpen(challenge.get(), kit.now())) {
+      return Result.failure(IdentityAccessErrors.mfaCodeInvalid());
     }
-    return tokens;
+    return sessions.start(account, true, null, null);
   }
 }

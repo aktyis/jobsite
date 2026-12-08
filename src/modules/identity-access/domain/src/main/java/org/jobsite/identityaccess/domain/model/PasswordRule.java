@@ -6,5 +6,7 @@ public enum PasswordRule {
   UPPER,
   LOWER,
   DIGIT,
-  SYMBOL
+  SYMBOL,
+  /** At most 64 characters and 72 UTF-8 bytes (bcrypt input limit). */
+  MAX_LENGTH
 }

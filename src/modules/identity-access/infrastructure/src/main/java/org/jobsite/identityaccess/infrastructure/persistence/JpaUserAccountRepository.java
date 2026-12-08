@@ -2,6 +2,8 @@ package org.jobsite.identityaccess.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,6 +27,7 @@ import org.jobsite.identityaccess.domain.model.MobileNumber;
 import org.jobsite.identityaccess.domain.model.UserAccount;
 import org.jobsite.identityaccess.domain.repository.UserAccountRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 
 /**
@@ -102,11 +105,20 @@ public class JpaUserAccountRepository implements UserAccountRepository {
 
   @Override
   public Optional<UserAccount> claimById(UserAccountId id) {
+    return locked(id, " FOR UPDATE SKIP LOCKED");
+  }
+
+  @Override
+  public Optional<UserAccount> lockById(UserAccountId id) {
+    return locked(id, " FOR UPDATE");
+  }
+
+  private Optional<UserAccount> locked(UserAccountId id, String lockClause) {
     @SuppressWarnings("unchecked")
     List<UserAccountJpaEntity> rows =
         em.createNativeQuery(
                 "SELECT * FROM identity_access.user_account WHERE user_account_id = :id"
-                    + " FOR UPDATE SKIP LOCKED",
+                    + lockClause,
                 UserAccountJpaEntity.class)
             .setParameter("id", id.value())
             .getResultList();
@@ -118,17 +130,30 @@ public class JpaUserAccountRepository implements UserAccountRepository {
     return Optional.of(toDomain(e));
   }
 
+  /**
+   * Writes the account. When the role set changes, the account version is force-incremented, so two
+   * concurrent role changes cannot both pass INV-BC01-12 (review S9); the loser gets {@link
+   * ObjectOptimisticLockingFailureException} (409 {@code COMMON_CONCURRENT_MODIFICATION}).
+   */
   @Override
   public void save(UserAccount account) {
     UserAccountJpaEntity e = em.find(UserAccountJpaEntity.class, account.id().value());
-    if (e == null) {
-      e = new UserAccountJpaEntity(account.id().value());
-      copy(account, e);
-      em.persist(e);
-    } else {
-      copy(account, e);
+    try {
+      if (e == null) {
+        e = new UserAccountJpaEntity(account.id().value());
+        copy(account, e);
+        em.persist(e);
+      } else {
+        copy(account, e);
+        if (!rolesOf(e.userAccountId).equals(account.roles())) {
+          em.lock(e, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        }
+      }
+      em.flush();
+    } catch (OptimisticLockException ex) {
+      throw new ObjectOptimisticLockingFailureException(
+          UserAccountJpaEntity.class, account.id(), ex);
     }
-    em.flush();
     syncRoles(account);
   }
 
