@@ -181,11 +181,13 @@
       "folder": "identity-access",
       "type": "Generic",
       "wave": 1,
-      "status": "REVIEW",
+      "status": "DONE",
       "slices": [],
       "testsLocked": "2026-12-07",
-      "note": "GATE all PASS at a854dbc; code + arch review dispatched 2026-12-08",
-      "mutation": "749/926 (80%)"
+      "note": "Open for wave gate: P3-BC01-S5 (re-enrollment proof), locked-test items I08/I11; Phase 4: P3-BC01-KC, S8, R5",
+      "mutation": "848/1004 (84%)",
+      "doneAt": "2026-12-08",
+      "reviews": "code APPROVE (loop 2), arch APPROVE (loop 1)"
     },
     {
       "bc": "BC-02",
