@@ -4,6 +4,7 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -58,17 +59,28 @@ public final class TotpSupport {
 
   /** Whether {@code code} is the code of {@code secret} now (one step of tolerance). */
   public boolean matches(String secret, String code) {
+    return matchingStep(secret, code) >= 0;
+  }
+
+  /**
+   * The time step {@code code} matches now (one step of tolerance), or {@code -1}; the comparison
+   * is constant-time (N1). Callers store the step to refuse a replay (S5).
+   */
+  public long matchingStep(String secret, String code) {
     if (secret == null || code == null || !code.matches("\\d{6}")) {
-      return false;
+      return -1;
     }
     long step = clock.instant().getEpochSecond() / 30;
     byte[] bytes = unbase32(secret);
+    byte[] given = code.getBytes(StandardCharsets.US_ASCII);
+    long found = -1;
     for (long s = step - 1; s <= step + 1; s++) {
-      if (code(bytes, s).equals(code)) {
-        return true;
+      if (MessageDigest.isEqual(code(bytes, s).getBytes(StandardCharsets.US_ASCII), given)
+          && found < 0) {
+        found = s;
       }
     }
-    return false;
+    return found;
   }
 
   static String code(byte[] key, long counter) {

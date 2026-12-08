@@ -167,14 +167,18 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
 
   // ---------------------------------------------------------------- TOTP
 
+  /**
+   * Stores a new secret as pending; a confirmed secret stays active until the new one is confirmed
+   * (S5).
+   */
   @Override
   public Result<MfaEnrollment> beginTotpEnrollment(UserAccountId id) {
     String secret = totp.newSecret();
     jdbc.sql(
-            "INSERT INTO identity_access.local_credential (user_account_id, totp_secret_enc,"
+            "INSERT INTO identity_access.local_credential (user_account_id, totp_pending_enc,"
                 + " totp_confirmed, updated_at) VALUES (:id, :enc, false, :at)"
                 + " ON CONFLICT (user_account_id) DO UPDATE SET"
-                + " totp_secret_enc = EXCLUDED.totp_secret_enc, totp_confirmed = false,"
+                + " totp_pending_enc = EXCLUDED.totp_pending_enc,"
                 + " updated_at = EXCLUDED.updated_at")
         .param("id", id.value())
         .param("enc", totp.encrypt(secret))
@@ -183,39 +187,57 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
     return Result.success(new MfaEnrollment(TotpSupport.uri(id, secret), secret));
   }
 
+  /** Confirms the pending secret with its first code; it then replaces the active one. */
   @Override
   public Result<Void> confirmTotpEnrollment(UserAccountId id, String code) {
-    Optional<TotpState> state = totpState(id);
-    if (state.isEmpty() || !totp.matches(state.get().secret(), code)) {
+    Optional<String> pending =
+        jdbc.sql(
+                "SELECT totp_pending_enc FROM identity_access.local_credential"
+                    + " WHERE user_account_id = :id AND totp_pending_enc IS NOT NULL")
+            .param("id", id.value())
+            .query((rs, n) -> totp.decrypt(rs.getString(1)))
+            .optional();
+    long step = pending.map(secret -> totp.matchingStep(secret, code)).orElse(-1L);
+    if (step < 0) {
       return Result.failure(IdentityAccessErrors.mfaCodeInvalid());
     }
-    jdbc.sql(
-            "UPDATE identity_access.local_credential SET totp_confirmed = true, updated_at = :at"
-                + " WHERE user_account_id = :id")
-        .param("id", id.value())
-        .param("at", Timestamp.from(clock.instant()))
-        .update();
-    return Result.success();
+    int switched =
+        jdbc.sql(
+                "UPDATE identity_access.local_credential SET totp_secret_enc = totp_pending_enc,"
+                    + " totp_pending_enc = NULL, totp_confirmed = true, totp_last_step = :step,"
+                    + " updated_at = :at WHERE user_account_id = :id"
+                    + " AND totp_pending_enc IS NOT NULL")
+            .param("id", id.value())
+            .param("step", step)
+            .param("at", Timestamp.from(clock.instant()))
+            .update();
+    return switched == 1 ? Result.success() : Result.failure(IdentityAccessErrors.mfaCodeInvalid());
   }
 
+  /** The active, confirmed secret; a time step already accepted is refused (replay, S5). */
   @Override
   public Result<Void> verifyTotp(UserAccountId id, String code) {
-    Optional<TotpState> state = totpState(id);
-    if (state.isEmpty() || !state.get().confirmed() || !totp.matches(state.get().secret(), code)) {
+    Optional<String> active =
+        jdbc.sql(
+                "SELECT totp_secret_enc FROM identity_access.local_credential"
+                    + " WHERE user_account_id = :id AND totp_secret_enc IS NOT NULL"
+                    + " AND totp_confirmed")
+            .param("id", id.value())
+            .query((rs, n) -> totp.decrypt(rs.getString(1)))
+            .optional();
+    long step = active.map(secret -> totp.matchingStep(secret, code)).orElse(-1L);
+    if (step < 0) {
       return Result.failure(IdentityAccessErrors.mfaCodeInvalid());
     }
-    return Result.success();
-  }
-
-  private record TotpState(String secret, boolean confirmed) {}
-
-  private Optional<TotpState> totpState(UserAccountId id) {
-    return jdbc.sql(
-            "SELECT totp_secret_enc, totp_confirmed FROM identity_access.local_credential"
-                + " WHERE user_account_id = :id AND totp_secret_enc IS NOT NULL")
-        .param("id", id.value())
-        .query((rs, n) -> new TotpState(totp.decrypt(rs.getString(1)), rs.getBoolean(2)))
-        .optional();
+    int accepted =
+        jdbc.sql(
+                "UPDATE identity_access.local_credential SET totp_last_step = :step"
+                    + " WHERE user_account_id = :id"
+                    + " AND (totp_last_step IS NULL OR totp_last_step < :step)")
+            .param("id", id.value())
+            .param("step", step)
+            .update();
+    return accepted == 1 ? Result.success() : Result.failure(IdentityAccessErrors.mfaCodeInvalid());
   }
 
   // ---------------------------------------------------------------- lifecycle
