@@ -74,8 +74,19 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
   private <T> Result<T> call(Supplier<Result<T>> action) {
     try {
       return action.get();
+    } catch (UnknownUserException e) {
+      return Result.failure(IdentityAccessErrors.accountNotFound());
     } catch (RestClientException | IllegalStateException e) {
       return Result.failure(IdentityAccessErrors.providerUnavailable());
+    }
+  }
+
+  /** The user is missing in Keycloak: not an outage, so never retried as one (S7b). */
+  private static final class UnknownUserException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    UnknownUserException() {
+      super("unknown user", null, false, false);
     }
   }
 
@@ -116,7 +127,7 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
   }
 
   private Map<String, Object> requireUser(UserAccountId id, String token) {
-    return user(id, token).orElseThrow(() -> new IllegalStateException("unknown user"));
+    return user(id, token).orElseThrow(UnknownUserException::new);
   }
 
   private void update(String kcId, Map<String, Object> representation, String token) {
@@ -314,7 +325,12 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
   private Result<Void> setEnabled(UserAccountId id, boolean enabled) {
     return call(() -> {
       String token = adminToken();
-      Map<String, Object> user = requireUser(id, token);
+      Optional<Map<String, Object>> found = user(id, token);
+      if (found.isEmpty()) {
+        // S7b: disabling a missing user is done; enabling one is ACCOUNT_NOT_FOUND
+        return enabled ? Result.failure(IdentityAccessErrors.accountNotFound()) : Result.success();
+      }
+      Map<String, Object> user = found.get();
       Map<String, Object> rep = new HashMap<>(user);
       rep.put("enabled", enabled);
       update(String.valueOf(user.get("id")), rep, token);

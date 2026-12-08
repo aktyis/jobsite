@@ -231,10 +231,14 @@ public class IdentityAccessModuleConfiguration {
 
     @Bean
     LocalExternalIdentityProvider identityAccessExternalIdentityProvider(
-        JdbcClient jdbc, Clock clock, IdentityAccessProperties properties, Environment env) {
+        JdbcClient jdbc,
+        Clock clock,
+        IdGenerator ids,
+        IdentityAccessProperties properties,
+        Environment env) {
       requireStubProfile(env, "jobsite.adapters.identity-provider=stub");
       return new LocalExternalIdentityProvider(
-          jdbc, clock, properties.localIdp().issuer(), properties.localIdp().secret());
+          jdbc, clock, ids, properties.localIdp().issuer(), properties.localIdp().secret());
     }
 
     /** Accepts the module-signed tokens in OIDC mode (Q-BC01-P03). */
@@ -255,7 +259,15 @@ public class IdentityAccessModuleConfiguration {
         Clock clock,
         IdentityAccessProperties properties) {
       IdentityAccessProperties.Keycloak k = properties.keycloak();
-      String mfaSecret = properties.mfaSecret() != null ? properties.mfaSecret() : k.clientSecret();
+      String mfaSecret = properties.mfaSecret();
+      if (mfaSecret == null || mfaSecret.isBlank()) {
+        // S7c: a dedicated secret is required before production (T-BC01-I11 sets none yet)
+        org.slf4j.LoggerFactory.getLogger(IdentityAccessModuleConfiguration.class)
+            .warn(
+                "jobsite.identity-access.mfa-secret is not set: TOTP secrets are encrypted with a"
+                    + " key derived from the Keycloak client secret; rotating it breaks MFA");
+        mfaSecret = k.clientSecret();
+      }
       return new KeycloakExternalIdentityProvider(
           builders.getIfAvailable(RestClient::builder),
           k.baseUrl(),

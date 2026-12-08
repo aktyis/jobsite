@@ -21,19 +21,29 @@ public class LoggingMessageSender implements IdentityMessageSender {
 
   @Override
   public Result<Void> sendActivationCode(MobileNumber to, OtpCode code, Language language) {
-    LOG.info("[stub SMS] activation code for {} ({}): {}", to.value(), language, code.value());
+    LOG.info(
+        "[stub SMS] activation code for {} ({}): {}", mask(to.value()), language, code.value());
     return Result.success();
   }
 
   @Override
   public Result<Void> sendPasswordResetCode(MobileNumber to, OtpCode code, Language language) {
-    LOG.info("[stub SMS] password reset code for {} ({}): {}", to.value(), language, code.value());
+    LOG.info(
+        "[stub SMS] password reset code for {} ({}): {}", mask(to.value()), language, code.value());
     return Result.success();
   }
 
   @Override
   public Result<Void> sendEmailVerificationLink(EmailAddress to, URI link, Language language) {
-    LOG.info("[stub email] verification link for {} ({}): {}", to.value(), language, link);
+    LOG.info("[stub email] verification link for {} ({}): {}", mask(to.value()), language, link);
     return Result.success();
+  }
+
+  /** Arch S-1: only the first 4 and last 3 characters of a mobile or email reach the log. */
+  static String mask(String contact) {
+    if (contact == null || contact.length() <= 7) {
+      return "***";
+    }
+    return contact.substring(0, 4) + "***" + contact.substring(contact.length() - 3);
   }
 }

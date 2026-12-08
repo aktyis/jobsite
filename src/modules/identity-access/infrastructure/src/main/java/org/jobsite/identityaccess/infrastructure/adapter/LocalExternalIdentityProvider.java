@@ -10,9 +10,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
@@ -28,6 +28,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -53,6 +54,7 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
 
   private final JdbcClient jdbc;
   private final Clock clock;
+  private final IdGenerator ids;
   private final String issuer;
   private final SecretKey signingKey;
   private final TotpSupport totp;
@@ -60,9 +62,11 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
   private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(10);
   private final String dummyHash;
 
-  public LocalExternalIdentityProvider(JdbcClient jdbc, Clock clock, String issuer, String secret) {
+  public LocalExternalIdentityProvider(
+      JdbcClient jdbc, Clock clock, IdGenerator ids, String issuer, String secret) {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.ids = Objects.requireNonNull(ids, "ids");
     this.issuer = Objects.requireNonNull(issuer, "issuer");
     Objects.requireNonNull(secret, "secret");
     this.signingKey = new SecretKeySpec(TotpSupport.derive(secret, "jwt-hs256"), "HmacSHA256");
@@ -77,8 +81,13 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
         NimbusJwtDecoder.withSecretKey(signingKey).macAlgorithm(MacAlgorithm.HS256).build();
     JwtTimestampValidator timestamps = new JwtTimestampValidator();
     timestamps.setClock(clock);
+    // N5: only access tokens of this audience; an ID token is not a bearer token
+    JwtClaimValidator<List<String>> audience =
+        new JwtClaimValidator<>("aud", aud -> aud != null && aud.contains(AUDIENCE));
+    JwtClaimValidator<String> bearer = new JwtClaimValidator<>("typ", "Bearer"::equals);
     decoder.setJwtValidator(
-        new DelegatingOAuth2TokenValidator<>(timestamps, new JwtIssuerValidator(issuer)));
+        new DelegatingOAuth2TokenValidator<>(
+            timestamps, new JwtIssuerValidator(issuer), audience, bearer));
     return decoder;
   }
 
@@ -139,7 +148,7 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
             .audience(List.of(AUDIENCE))
             .issuedAt(now)
             .expiresAt(expiresAt)
-            .id(UUID.randomUUID().toString())
+            .id(ids.newUuid().toString())
             .claim("sid", sessionId.value().toString())
             .claim("realm_access", Map.of("roles", roleNames))
             .claim("amr", amr)
@@ -152,7 +161,7 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
             .audience(List.of(AUDIENCE))
             .issuedAt(now)
             .expiresAt(expiresAt)
-            .id(UUID.randomUUID().toString())
+            .id(ids.newUuid().toString())
             .claim("sid", sessionId.value().toString())
             .claim("amr", amr)
             .claim("typ", "ID")

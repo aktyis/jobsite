@@ -39,7 +39,11 @@ public record AccessLogEntry(
     Objects.requireNonNull(eventType, "eventType");
     Objects.requireNonNull(outcome, "outcome");
     if (userAgent != null && userAgent.length() > MAX_USER_AGENT) {
-      userAgent = userAgent.substring(0, MAX_USER_AGENT);
+      int cut =
+          Character.isHighSurrogate(userAgent.charAt(MAX_USER_AGENT - 1))
+              ? MAX_USER_AGENT - 1
+              : MAX_USER_AGENT; // N8: never split a surrogate pair
+      userAgent = userAgent.substring(0, cut);
     }
   }
 }
