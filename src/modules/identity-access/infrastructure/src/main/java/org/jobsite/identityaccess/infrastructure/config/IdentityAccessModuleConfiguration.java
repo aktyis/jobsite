@@ -33,6 +33,7 @@ import org.jobsite.identityaccess.infrastructure.adapter.KeycloakExternalIdentit
 import org.jobsite.identityaccess.infrastructure.adapter.LocalExternalIdentityProvider;
 import org.jobsite.identityaccess.infrastructure.adapter.LoggingMessageSender;
 import org.jobsite.identityaccess.infrastructure.adapter.SecureRandomOtpCodeGenerator;
+import org.jobsite.identityaccess.infrastructure.messaging.AccessLogRetentionScheduler;
 import org.jobsite.identityaccess.infrastructure.messaging.IdentityPurgeScheduler;
 import org.jobsite.identityaccess.infrastructure.persistence.AccessLogPartitionMaintainer;
 import org.jobsite.identityaccess.infrastructure.persistence.JdbcAccessLogRepository;
@@ -121,9 +122,16 @@ public class IdentityAccessModuleConfiguration {
     return new JdbcSecuritySettingRepository(jdbc);
   }
 
-  @Bean(initMethod = "ensurePartitions")
+  @Bean
   AccessLogPartitionMaintainer identityAccessPartitionMaintainer(JdbcClient jdbc, Clock clock) {
     return new AccessLogPartitionMaintainer(jdbc, clock);
+  }
+
+  /** P3-BC01-B2: runs once at startup, then daily (UTC). */
+  @Bean(initMethod = "run")
+  AccessLogRetentionScheduler identityAccessLogRetentionScheduler(
+      AccessLogPartitionMaintainer maintainer, SecuritySettingRepository settings) {
+    return new AccessLogRetentionScheduler(maintainer, settings);
   }
 
   @Bean
