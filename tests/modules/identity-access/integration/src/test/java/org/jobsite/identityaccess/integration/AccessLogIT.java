@@ -80,6 +80,7 @@ class AccessLogIT extends IdentityAccessIntegrationTest {
     String plan =
         new TransactionTemplate(transactions)
             .execute(s -> {
+              jdbc.sql("ANALYZE identity_access.access_log_entry").update();
               jdbc.sql("SET LOCAL enable_seqscan = off").update();
               return String.join(
                   "\n",
