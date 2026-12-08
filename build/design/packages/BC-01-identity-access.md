@@ -11,8 +11,13 @@
 | Wave | 1 |
 | Tactical Design § | §15 (plus §2, §2.1, §3, §6.1 `jobSeekerId = userAccountId`, §7.1 `EmployerMembership`, §13.1 BO routing `ResetPassword`/`UnlockAccount`, §16.1) |
 | Stories | US-06, US-29 (activation part), US-53 (recovery part), US-60, US-62, US-63, US-64, US-65, US-66; partial: US-02, US-05; deferred: US-61 (G-EV-07) |
-| Status | **REVISED (G2 errata, 2026-12-03)** |
-| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata) |
+| Status | **REVISED (G-W1 errata, 2026-12-08)** |
+| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata), 2026-12-08 (G-W1 errata) |
+
+**Revision log (2026-12-08, G-W1 errata)**
+- MFA re-enrollment needs proof of the current factor (G-W1-BC01-REENROLL, resolves P3-BC01-S5). `EnrollMfaCommand` gains `String currentCode`; `POST /users/me/mfa-enrollments` takes `MfaEnrollmentStartRequest(currentCode)`. When `mfaEnabled` is true the current TOTP code is required and verified (with replay protection) before a pending secret is created. A missing, wrong or replayed code fails `IDENTITY_ACCESS_MFA_CODE_INVALID` (400). A wrong or replayed code counts toward lockout as on `VerifyMfaCode`. The confirmed factor stays unchanged and `MFA_FAILED` is logged. A first enrollment (`mfaEnabled` false) needs no code. The first-login enrollment flow and the admin recovery path (BC-14 → `IdentityProvider`, e.g. `unlockAccount`, `triggerPasswordReset`, `disableUserAccount`) are unchanged; a user who lost the authenticator goes through admin recovery, not self-service. New INV-BC01-22, AC-BC01-43, tests T-BC01-A39, T-BC01-I14. The command record and the REST DTO are module-local (`application`, `api/dto`), so this needs no change to `contracts.api` (`IdentityProvider` has no MFA method).
+- `LogIn` and `VerifyMfaCode` return `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (kind `UNAVAILABLE`, HTTP 503) when the IdP is down. An outage never counts toward lockout (INV-BC01-07 wording; P3-BC01-MUT-T2b). New AC-BC01-44, test T-BC01-A40.
+- Accepted deviations recorded (P3-BC01-DEV, architect S-3): `OtpPurpose` gains `MFA_LOGIN` (the MFA challenge behind `mfaChallengeToken`); both schedulers (`IdentityPurgeScheduler`, `AccessLogRetentionScheduler`) live in `org.jobsite.identityaccess.infrastructure.messaging`; `MfaEnrollmentTicket` is an entity owned by the account, not an `AggregateRoot` (Foundations §6.2 named exception, P3-BC01-B1).
 
 **Revision log (2026-12-03, G2 errata)**
 - `AccountType` moved from `contracts.api` to `org.jobsite.identityaccess.contracts.events`, so the #45 subscribers (BC-04, BC-05, BC-10) can read it without importing `contracts.api` in `application` (R10). `CreateUserAccountRequest` (api) imports it from `events` (same-module api → events). Javadoc: `STAFF` is never published in #45; subscribers filter by equality (CX-01; §8.1, §9.3).
@@ -215,7 +220,7 @@ stateDiagram-v2
     PURGED --> [*]
 ```
 
-`LOCKED → ACTIVE` on expiry is evaluated lazily at the next login (`LockoutPolicy.isLocked(now)`), no scheduler. `PURGE_PENDING → PURGED` is driven by `IdentityPurgeScheduler` (every minute, §7).
+`LOCKED → ACTIVE` on expiry is evaluated lazily at the next login (`LockoutPolicy.isLocked(now)`), no scheduler. `PURGE_PENDING → PURGED` is driven by `IdentityPurgeScheduler` (every minute, §7; package `infrastructure.messaging`, P3-BC01-DEV).
 
 **`OtpChallenge`** (root, table `otp_challenge`)
 
@@ -223,7 +228,7 @@ stateDiagram-v2
 |---|---|---|
 | `id` | `OtpChallengeId(UUID value)` | |
 | `userAccountId` | `UserAccountId` | |
-| `purpose` | `OtpPurpose` enum `ACCOUNT_ACTIVATION, PASSWORD_RESET, EMAIL_VERIFICATION` | |
+| `purpose` | `OtpPurpose` enum `ACCOUNT_ACTIVATION, PASSWORD_RESET, EMAIL_VERIFICATION, MFA_LOGIN` | `MFA_LOGIN` (P3-BC01-DEV): the short-lived challenge behind `LogIn`'s `mfaChallengeToken`, consumed by `VerifyMfaCode`; module-local, never in an event |
 | `secretHash` | `String` | bcrypt of code / token; plain value never stored |
 | `issuedAt`, `expiresAt` | `Instant` | TTL from `OtpPolicy` |
 | `attemptCount`, `maxAttempts` | `int` | |
@@ -242,7 +247,7 @@ stateDiagram-v2
 
 **`UserSession`** (table `user_session`): `SessionId(UUID)`, `userAccountId`, `createdAt`, `lastSeenAt`, `idleExpiresAt`, `mfaVerified: boolean`, `endedAt?`, `endReason?: SessionEndReason {LOGOUT, IDLE_TIMEOUT, REVOKED}`. Token carries `sid` claim; the session record is authoritative for idle timeout, so the policy is adapter-independent.
 
-**`MfaEnrollmentTicket`** (table `mfa_enrollment_ticket`): `ticketId UUID`, `userAccountId`, `tokenHash`, `issuedAt`, `expiresAt` (10 min), `consumedAt?`. Issued by `LogIn` when a user with an administrative role has no MFA enrolled (first staff login, G-XQ-13); only usable on the first-login enrollment endpoints.
+**`MfaEnrollmentTicket`** (entity owned by `UserAccount`, not an `AggregateRoot`; written in the account's transaction under the Foundations §6.2 named exception, P3-BC01-B1 / P3-BC01-DEV; table `mfa_enrollment_ticket`): `ticketId UUID`, `userAccountId`, `tokenHash`, `issuedAt`, `expiresAt` (10 min), `consumedAt?`. Issued by `LogIn` when a user with an administrative role has no MFA enrolled (first staff login, G-XQ-13); only usable on the first-login enrollment endpoints.
 
 **`AccessLogEntry`** (append-only, table `access_log_entry`): `AccessLogEntryId(UUID)`, `occurredAt: Instant`, `eventType: AccessEventType`, `userAccountId?: UserAccountId`, `actorId?: UserAccountId` (admin or owner who acted; null for SYSTEM), `sourceIp?: InetAddress`, `userAgent?: String(≤256)`, `outcome: {SUCCESS, FAILURE}`, `detailCode?: String` (an error code, never free text).
 `AccessEventType`: `LOGIN_SUCCEEDED, LOGIN_FAILED, LOGOUT, SESSION_EXPIRED, ACCOUNT_LOCKED, ACCOUNT_UNLOCKED, ACCOUNT_DISABLED, ACCOUNT_ENABLED, PERMISSION_DENIED, OTP_VERIFIED, OTP_FAILED, PASSWORD_CHANGED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET_COMPLETED, PASSWORD_RESET_TRIGGERED_BY_ADMIN, MFA_ENABLED, MFA_FAILED, ROLE_ASSIGNED, ROLE_REVOKED, EMAIL_VERIFIED, STAFF_ACCOUNT_CREATED, UNACTIVATED_ACCOUNT_DELETED, ACCOUNT_PURGE_STARTED, ACCOUNT_PURGED`.
@@ -280,7 +285,7 @@ Default setting values: §11 key table (BC01-Q04 resolution).
 | INV-BC01-04 | `PENDING_ACTIVATION → ACTIVE` only via a correct, unexpired, unconsumed `ACCOUNT_ACTIVATION` challenge; on success `UserAccountActivated` (#45) is written to the outbox in the same transaction. | `UserAccount.activate`, `OtpChallenge.verify` | US-06 AC2, US-29 AC2, Q-GAP-01 |
 | INV-BC01-05 | An OTP challenge is single use, expires at `expiresAt`, and is invalidated after `maxAttempts` wrong codes or when a newer challenge of the same purpose is issued. Only one OPEN challenge per (account, purpose). | `OtpChallenge` | US-06 AC3, US-29 AC2, US-65 AC2 |
 | INV-BC01-06 | Code resends respect `resendMinInterval` and `maxResendsPerHour`. | `OtpResendPolicy` | US-06 AC3, US-29 AC2 |
-| INV-BC01-07 | After `maxFailedAttempts` consecutive failed logins the account is `LOCKED` until `lockedUntil`; a correct password is refused while locked; `AccountLocked` (#43) is published once per lock. | `UserAccount.recordFailedLogin`, `LockoutPolicy` | US-65 AC3, NFR-26 |
+| INV-BC01-07 | After `maxFailedAttempts` consecutive failed logins the account is `LOCKED` until `lockedUntil`; a correct password is refused while locked; `AccountLocked` (#43) is published once per lock. An IdP outage (`IDENTITY_ACCESS_PROVIDER_UNAVAILABLE`) is not a failed attempt and never counts toward lockout (P3-BC01-MUT-T2b). | `UserAccount.recordFailedLogin`, `LockoutPolicy` | US-65 AC3, NFR-26 |
 | INV-BC01-08 | Responses to login failure, reset request and resend never reveal whether an account exists for a login name (same code, same status, same body). | `AccountEnumerationGuard` (application) | US-65 AC4 |
 | INV-BC01-09 | A user holding any administrative role cannot get a full session without TOTP enrolled and verified; without enrollment, `LogIn` returns only an `MfaEnrollmentTicket`. | `MfaPolicy`, `LogInHandler` | US-62 AC3, NFR-22, G-XQ-14 |
 | INV-BC01-10 | A session whose `idleExpiresAt < now` is rejected (`IDENTITY_ACCESS_SESSION_EXPIRED`) and ended with `IDLE_TIMEOUT`. Activity or explicit extension moves `idleExpiresAt = now + idleTimeout`. | `UserSession`, `SessionPolicy`, `IdentitySessionFilter` | US-64 AC1, AC2 |
@@ -295,6 +300,7 @@ Default setting values: §11 key table (BC01-Q04 resolution).
 | INV-BC01-19 | `deleteUnactivatedAccount` removes only `PENDING_ACTIVATION` accounts (row, roles, OTPs, IdP user); on any other status it fails `IDENTITY_ACCESS_INVALID_TRANSITION`; an unknown id succeeds (idempotent compensation). | `DeleteUnactivatedAccountHandler` | XR-13a |
 | INV-BC01-20 | `grantEmployerRole` / `revokeEmployerRole` accept only `EMPLOYER_OWNER` / `EMPLOYER_RECRUITER` on an `ACTIVE` `EMPLOYER` account, and only from a SYSTEM or employer caller via BC-05 (never from a REST endpoint). | `RoleAssignmentPolicy`, handler | XR-13b, G-XQ-13 |
 | INV-BC01-21 | `ContactLookup.findContact` returns contact data for every status except `PURGED` (so NTF can snapshot during `PURGE_PENDING`). | `ContactLookupService` | G-EV-06, Q-GAP-05 |
+| INV-BC01-22 | A user whose MFA is enabled can start TOTP re-enrollment only with a valid, unreplayed current TOTP code. Without it no pending secret is created and the confirmed factor stays active. A wrong or replayed code counts as a failed MFA attempt (INV-BC01-07). The admin recovery path is the only way to replace a lost factor. | `EnrollMfaHandler`, `ExternalIdentityProvider.verifyTotp` (last-step replay guard) | G-W1-BC01-REENROLL, US-62 AC3, NFR-22 |
 
 ---
 
@@ -311,7 +317,8 @@ Default setting values: §11 key table (BC01-Q04 resolution).
 | `RoleAssignmentPolicy` | Specification | `Result<Void> canAssign(AccountType t, Set<Role> current, Role r, CallerKind caller)` | INV-BC01-12, INV-BC01-20 → `IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE` |
 | `AccountEnumerationGuard` | Application service | `<T> T uniform(Supplier<T> realPath, Supplier<T> decoyPath)` | Same response and comparable timing for known/unknown login names (INV-BC01-08) |
 | `SecuritySettingsProvider` | Application service | `PasswordPolicy password()`, `LockoutPolicy lockout()`, `OtpPolicy otp()`, `SessionPolicy session()`, `PurgePolicy purge()`, `Duration accessLogRetention()` | Reads `security_setting`; updated by `ApplySecuritySetting` from #39 |
-| `IdentityPurgeScheduler` | Infrastructure (scheduled, every 60 s) | `void run()` | Selects `PURGE_PENDING` accounts with `purgeDueAt ≤ now` (batch 50) and sends one `CompleteIdentityPurge` per account (one transaction each) |
+| `IdentityPurgeScheduler` | Infrastructure (scheduled, every 60 s; `org.jobsite.identityaccess.infrastructure.messaging`, P3-BC01-DEV) | `void run()` | Selects `PURGE_PENDING` accounts with `purgeDueAt ≤ now` (batch 50) and sends one `CompleteIdentityPurge` per account (one transaction each) |
+| `AccessLogRetentionScheduler` | Infrastructure (scheduled, daily; `org.jobsite.identityaccess.infrastructure.messaging`, P3-BC01-DEV) | `void run()` | INV-BC01-13 / G-XQ-16 (P3-BC01-B2): creates the next monthly `access_log_entry` partitions ahead and drops partitions wholly older than `identity-access.access-log-retention-days`; DDL failures are logged at ERROR, not swallowed |
 | `BootstrapAdminInitializer` | Infrastructure (startup) | `void ensureBootstrapAdmin()` | If no account holds `ADMIN`, creates one STAFF account from `jobsite.identity-access.bootstrap-admin.email/mobile` and sends a set-password code (G-XQ-13); no-op otherwise |
 | `UserAccountFactory` | Factory | `UserAccount create(AccountType, LoginIdentity, Language, Role initialRole, Clock)` | Status `PENDING_ACTIVATION` (SEEKER/EMPLOYER) or `ACTIVE` (STAFF) |
 | `OtpChallengeFactory` | Factory | `IssuedChallenge issue(UserAccountId, OtpPurpose, OtpPolicy, OtpCodeGenerator, SecretHasher, Clock)` | returns challenge + plain code (code only passed to `IdentityMessageSender`) |
@@ -352,7 +359,7 @@ Not consumed, by decision: #48 `JobSeekerReactivated` and #51 `EmployerReactivat
 |---|---|
 | `AccountDeletionRequested` (#8) | `org.jobsite.identityaccess.application.subscriber.AccountDeletionRequestedSubscriber` → `StartIdentityPurgeHandler` |
 | `SystemSettingChanged` (#39) | `org.jobsite.identityaccess.application.subscriber.SystemSettingChangedSubscriber` → `ApplySecuritySettingHandler` |
-| (scheduled) | `org.jobsite.identityaccess.infrastructure.scheduling.IdentityPurgeScheduler` → `CompleteIdentityPurgeHandler` |
+| (scheduled) | `org.jobsite.identityaccess.infrastructure.messaging.IdentityPurgeScheduler` → `CompleteIdentityPurgeHandler` (package per P3-BC01-DEV; Foundations N01 allowed set) |
 
 ### §9.2 APIs called
 
@@ -417,13 +424,14 @@ Note: TD §15 lists "verify OTP" in `IdentityProvider`. After the #45 decision O
 | `ResendActivationCode` | `ResendActivationCodeCommand(String mobile)` | `Result<Void>` | `IDENTITY_ACCESS_OTP_RESEND_RATE_LIMITED` | – | GUEST |
 | `RequestEmailVerification` | `RequestEmailVerificationCommand(Actor actor)` | `Result<Void>` | `IDENTITY_ACCESS_OTP_RESEND_RATE_LIMITED` | – | any authenticated |
 | `VerifyEmail` | `VerifyEmailCommand(String token)` | `Result<Void>` | `IDENTITY_ACCESS_EMAIL_TOKEN_INVALID` | – | GUEST |
-| `LogIn` | `LogInCommand(String loginName, char[] password, String sourceIp, String userAgent)` | `Result<LogInOutcome>` (sealed: `Authenticated(IssuedTokens)`, `MfaRequired(String mfaChallengeToken)`, `MfaEnrollmentRequired(String mfaEnrollmentToken)`) | `IDENTITY_ACCESS_INVALID_CREDENTIALS`, `IDENTITY_ACCESS_ACCOUNT_NOT_ACTIVATED`, `IDENTITY_ACCESS_ACCOUNT_LOCKED`, `IDENTITY_ACCESS_ACCOUNT_DISABLED` | `AccountLocked` #43 (on threshold) | GUEST |
-| `VerifyMfaCode` | `VerifyMfaCodeCommand(String mfaChallengeToken, String code)` | `Result<IssuedTokens>` | `IDENTITY_ACCESS_MFA_CODE_INVALID` (counts as failed login) | `AccountLocked` #43 (on threshold) | GUEST |
+| `LogIn` | `LogInCommand(String loginName, char[] password, String sourceIp, String userAgent)` | `Result<LogInOutcome>` (sealed: `Authenticated(IssuedTokens)`, `MfaRequired(String mfaChallengeToken)`, `MfaEnrollmentRequired(String mfaEnrollmentToken)`) | `IDENTITY_ACCESS_INVALID_CREDENTIALS`, `IDENTITY_ACCESS_ACCOUNT_NOT_ACTIVATED`, `IDENTITY_ACCESS_ACCOUNT_LOCKED`, `IDENTITY_ACCESS_ACCOUNT_DISABLED`, `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (IdP down; not counted toward lockout, P3-BC01-MUT-T2b) | `AccountLocked` #43 (on threshold) | GUEST |
+| `VerifyMfaCode` | `VerifyMfaCodeCommand(String mfaChallengeToken, String code)` | `Result<IssuedTokens>` | `IDENTITY_ACCESS_MFA_CODE_INVALID` (counts as failed login), `IDENTITY_ACCESS_ACCOUNT_LOCKED`, `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (IdP down; not counted toward lockout, P3-BC01-MUT-T2b) | `AccountLocked` #43 (on threshold) | GUEST |
 | `BeginFirstLoginMfaEnrollment` | `(String mfaEnrollmentToken)` | `Result<MfaEnrollmentView(otpauthUri, secretForManualEntry)>` | `IDENTITY_ACCESS_MFA_ENROLLMENT_TOKEN_INVALID` | – | GUEST (token holder) |
 | `CompleteFirstLoginMfaEnrollment` | `(String mfaEnrollmentToken, String code)` | `Result<IssuedTokens>` (`mfaVerified=true`) | `IDENTITY_ACCESS_MFA_ENROLLMENT_TOKEN_INVALID`, `IDENTITY_ACCESS_MFA_CODE_INVALID` | – | GUEST (token holder) |
 | `LogOut` | `LogOutCommand(SessionId)` | `Result<Void>` | – | – | authenticated |
 | `ExtendSession` | `ExtendSessionCommand(SessionId)` | `Result<SessionView>` | `IDENTITY_ACCESS_SESSION_EXPIRED` | – | authenticated |
-| `EnrollMfa` / `ConfirmMfaEnrollment` | `EnrollMfaCommand(Actor)` / `ConfirmMfaEnrollmentCommand(Actor, String code)` | `Result<MfaEnrollmentView>` / `Result<Void>` | `IDENTITY_ACCESS_MFA_CODE_INVALID` | – | authenticated |
+| `EnrollMfa` | `EnrollMfaCommand(Actor actor, String currentCode)` (`currentCode` required when `mfaEnabled`, i.e. re-enrollment; ignored for a first enrollment; G-W1-BC01-REENROLL) | `Result<MfaEnrollmentView>` | `IDENTITY_ACCESS_MFA_CODE_INVALID` (current code missing, wrong or replayed; a wrong or replayed code counts as a failed MFA attempt, INV-BC01-07/22; `MFA_FAILED` logged; no pending secret created), `IDENTITY_ACCESS_ACCOUNT_LOCKED` (locked, or locked by this attempt), `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (not counted) | `AccountLocked` #43 (on threshold) | authenticated |
+| `ConfirmMfaEnrollment` | `ConfirmMfaEnrollmentCommand(Actor, String code)` | `Result<Void>` | `IDENTITY_ACCESS_MFA_CODE_INVALID` | – | authenticated |
 | `ChangePassword` | `ChangePasswordCommand(Actor, char[] current, char[] next)` | `Result<Void>` | `IDENTITY_ACCESS_INVALID_CREDENTIALS`, `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` | – | authenticated |
 | `RequestPasswordReset` | `RequestPasswordResetCommand(String loginName)` | `Result<Void>` (always ok) | – | – | GUEST |
 | `ResetPassword` | `ResetPasswordCommand(String loginName, String code, char[] newPassword)` | `Result<Void>` | `IDENTITY_ACCESS_RESET_CODE_INVALID`, `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` | – | GUEST |
@@ -498,8 +506,8 @@ All under `/api/v1`, JSON camelCase, errors RFC 7807 with `code`. Missing/invali
 
 | Method | Path | Role | Request DTO | Response DTO | Success | Errors (status → code) |
 |---|---|---|---|---|---|---|
-| POST | `/sessions` | GUEST | `LogInRequest(loginName, password)` | `LogInResponse(accessToken, idToken, expiresAt, mfaRequired, mfaChallengeToken, mfaEnrollmentRequired, mfaEnrollmentToken)` | 201 | 401 `IDENTITY_ACCESS_INVALID_CREDENTIALS`; 403 `IDENTITY_ACCESS_ACCOUNT_NOT_ACTIVATED`; 403 `IDENTITY_ACCESS_ACCOUNT_DISABLED`; 423 `IDENTITY_ACCESS_ACCOUNT_LOCKED` |
-| POST | `/sessions/mfa-verifications` | GUEST | `MfaVerificationRequest(mfaChallengeToken, code)` | `LogInResponse` | 201 | 401 `IDENTITY_ACCESS_MFA_CODE_INVALID`; 423 `IDENTITY_ACCESS_ACCOUNT_LOCKED` |
+| POST | `/sessions` | GUEST | `LogInRequest(loginName, password)` | `LogInResponse(accessToken, idToken, expiresAt, mfaRequired, mfaChallengeToken, mfaEnrollmentRequired, mfaEnrollmentToken)` | 201 | 401 `IDENTITY_ACCESS_INVALID_CREDENTIALS`; 403 `IDENTITY_ACCESS_ACCOUNT_NOT_ACTIVATED`; 403 `IDENTITY_ACCESS_ACCOUNT_DISABLED`; 423 `IDENTITY_ACCESS_ACCOUNT_LOCKED`; 503 `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (P3-BC01-MUT-T2b) |
+| POST | `/sessions/mfa-verifications` | GUEST | `MfaVerificationRequest(mfaChallengeToken, code)` | `LogInResponse` | 201 | 401 `IDENTITY_ACCESS_MFA_CODE_INVALID`; 423 `IDENTITY_ACCESS_ACCOUNT_LOCKED`; 503 `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (P3-BC01-MUT-T2b) |
 | POST | `/sessions/mfa-enrollments` | GUEST (enrollment token) | `FirstLoginEnrollmentRequest(mfaEnrollmentToken)` | `MfaEnrollmentResponse(otpauthUri, secretForManualEntry)` | 201 | 401 `IDENTITY_ACCESS_MFA_ENROLLMENT_TOKEN_INVALID` |
 | POST | `/sessions/mfa-enrollments/confirmations` | GUEST (enrollment token) | `FirstLoginEnrollmentConfirmation(mfaEnrollmentToken, code)` | `LogInResponse` | 201 | 401 `IDENTITY_ACCESS_MFA_ENROLLMENT_TOKEN_INVALID`; 400 `IDENTITY_ACCESS_MFA_CODE_INVALID` |
 | GET | `/sessions/current` | authenticated | – | `SessionResponse(userAccountId, roles, idleExpiresAt, warnAt)` | 200 | 401 `IDENTITY_ACCESS_SESSION_EXPIRED` |
@@ -512,7 +520,7 @@ All under `/api/v1`, JSON camelCase, errors RFC 7807 with `code`. Missing/invali
 | POST | `/password-reset-requests` | GUEST | `PasswordResetRequest(loginName)` | – | 202 (always) | – |
 | POST | `/password-resets` | GUEST | `PasswordResetConfirmation(loginName, code, newPassword)` | – | 204 | 400 `IDENTITY_ACCESS_RESET_CODE_INVALID`; 422 `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` |
 | PUT | `/users/me/password` | authenticated | `ChangePasswordRequest(currentPassword, newPassword)` | – | 204 | 401 `IDENTITY_ACCESS_INVALID_CREDENTIALS`; 422 `IDENTITY_ACCESS_PASSWORD_POLICY_VIOLATION` |
-| POST | `/users/me/mfa-enrollments` | authenticated | – | `MfaEnrollmentResponse(otpauthUri, secretForManualEntry)` | 201 | – |
+| POST | `/users/me/mfa-enrollments` | authenticated | `MfaEnrollmentStartRequest(currentCode)`. `currentCode` is required when MFA is already enabled (re-enrollment, G-W1-BC01-REENROLL). For a first enrollment the body may be empty or omitted; `currentCode` is ignored. | `MfaEnrollmentResponse(otpauthUri, secretForManualEntry)` | 201 | 400 `IDENTITY_ACCESS_MFA_CODE_INVALID` (missing, wrong or replayed current code; mapped locally to 400 as on the confirmation endpoint); 423 `IDENTITY_ACCESS_ACCOUNT_LOCKED`; 503 `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` |
 | POST | `/users/me/mfa-enrollments/confirmations` | authenticated | `MfaConfirmationRequest(code)` | – | 204 | 400 `IDENTITY_ACCESS_MFA_CODE_INVALID` |
 | GET | `/password-policy` | GUEST | – | `PasswordPolicyResponse(minLength, requireUpper, requireLower, requireDigit, requireSymbol)` | 200 | – |
 | GET | `/admin/access-log-entries` | ADMIN | query `userAccountId, eventType, from, to, sourceIp, page, size` | `Page<AccessLogEntryResponse>` | 200 | 400 `IDENTITY_ACCESS_INVALID_QUERY`; 403 `COMMON_FORBIDDEN` / `COMMON_MFA_REQUIRED` |
@@ -601,6 +609,8 @@ Test doubles: `FakeExternalIdentityProvider`, `RecordingMessageSender`, `FixedOt
 | T-BC01-A36 | `ApplySecuritySetting(identity-access.deletion-contact-grace-minutes, 5)` then `StartIdentityPurge` | `purgeDueAt = now + 5m`; earlier PURGE_PENDING accounts keep their due time | AC-40 |
 | T-BC01-A37 | `ApplySecuritySetting("cv-job-analysis.low-confidence-threshold", 60)`; `("identity-access.password-min-length", "abc")` | ignored; `SETTING_INVALID` logged, value stays 8 | AC-40 |
 | T-BC01-A38 | `BootstrapAdminInitializer` with no ADMIN; run again | one STAFF ADMIN created + set-password SMS; second run no-op | AC-41 |
+| T-BC01-A39 | User with MFA enabled (confirmed secret S1), lockout threshold 5 (G-W1-BC01-REENROLL): `EnrollMfa(actor, null)`; `EnrollMfa(actor, wrong)`; `EnrollMfa(actor, valid code of S1)`; the same code again (replay); then 4 more wrong codes. Separately, a user with MFA not enabled: `EnrollMfa(actor, null)` | null → `MFA_CODE_INVALID`, failure count unchanged, no pending secret. Wrong → `MFA_CODE_INVALID`, failure count +1, `MFA_FAILED` logged, `verifyTotp` with S1 still ok. Valid → `MfaEnrollmentView`; pending secret created, S1 still active until `ConfirmMfaEnrollment`. Replay → `MFA_CODE_INVALID`. The 5th counted failure → `ACCOUNT_LOCKED`, one `AccountLocked` #43. First enrollment → `MfaEnrollmentView` with no code needed | AC-43, INV-22, INV-07 |
+| T-BC01-A40 | `FakeExternalIdentityProvider` returns UNAVAILABLE on `verifyPassword` / `verifyTotp` (P3-BC01-MUT-T2b): `LogIn` ×6 with threshold 5; `VerifyMfaCode` ×6 with a valid challenge token | every call → `PROVIDER_UNAVAILABLE`; `failedLoginCount` unchanged; account not LOCKED; no `AccountLocked` #43; no `MFA_CODE_INVALID`; after the IdP recovers, a correct login succeeds | AC-44, INV-07 |
 
 Saga Catalog tags (G2): T-BC01-A23, A24 and A35 together carry `T-SAGA-AccountDeletion-19` in `@DisplayName` (one combined test: #8 at `t0`, repeated #8 at `t0 + 30 min`, scheduler at `t0 + 59 min` → still `PURGE_PENDING`, no ack; at `t0 + 60 min` → `PURGED`, exactly one #46(IAM); the repeated #8 does not restart the grace period).
 
@@ -621,6 +631,7 @@ Saga Catalog tags (G2): T-BC01-A23, A24 and A35 together carry `T-SAGA-AccountDe
 | T-BC01-I11 | Keycloak adapter contract test (Testcontainers Keycloak, optional profile) | `createUser`, `verifyPassword`, `disableUser`, `deleteUser`, TOTP enrollment behave as port contract | BC01-Q02 |
 | T-BC01-I12 | OIDC mode: user token issued with {EMPLOYER_RECRUITER}; `revokeEmployerRole`; next request to a probe controller reading `CurrentUser.actor()` | actor roles = {} on the next request without re-login | AC-28, AC-32 |
 | T-BC01-I13 | Two scheduler instances run concurrently over 3 due accounts | each account purged once (`for update skip locked`); 3 ack rows | AC-30 |
+| T-BC01-I14 | MockMvc, user with MFA enabled (G-W1-BC01-REENROLL; P3-BC01-MUT-T2b): `POST /users/me/mfa-enrollments` with no body; with `{currentCode: wrong}`; with a valid current code. `POST /sessions` and `POST /sessions/mfa-verifications` while the IdP stub is down | 400 `IDENTITY_ACCESS_MFA_CODE_INVALID` ×2 (problem+json with `code`); 201 `MfaEnrollmentResponse`; 503 `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` ×2, no `LOGIN_FAILED` counted toward lockout | AC-43, AC-44 |
 
 ---
 
@@ -686,6 +697,8 @@ Tests: T-BC01-U03, U13, A05, A06, A07, I03.
 | AC-BC01-40 | A `SystemSettingChanged` (#39) for an `identity-access.*` key updates the matching policy for subsequent operations; keys of other modules are ignored; an invalid value is rejected and the previous value kept. | US-55 AC1, US-63, G-XQ-15 |
 | AC-BC01-41 | At startup, if no account holds `ADMIN`, exactly one bootstrap ADMIN STAFF account is created from configuration; otherwise nothing happens. | G-XQ-13 |
 | AC-BC01-42 | Activation and reset codes are sent by SMS only; email verification is sent by email only; no code is ever carried in an event. | Q-DOM-04, G-XQ-43 |
+| AC-BC01-43 | A user whose MFA is enabled can start TOTP re-enrollment only by giving a valid current TOTP code. A missing, wrong or replayed code returns 400 `IDENTITY_ACCESS_MFA_CODE_INVALID` and leaves the confirmed factor unchanged. Wrong and replayed codes count toward lockout. A first enrollment needs no code. The admin recovery path is unchanged. | G-W1-BC01-REENROLL, US-62 AC3, NFR-22 |
+| AC-BC01-44 | When the identity provider is unavailable, `LogIn` and `VerifyMfaCode` return 503 `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE`, and the attempt never counts toward lockout. | P3-BC01-MUT-T2b, US-65 AC3 |
 
 ---
 
@@ -741,7 +754,7 @@ No question remains open for BC-01.
 | US-61 AC3 | **deferred (G-EV-07)** | |
 | US-62 AC1 | AC-BC01-09 | |
 | US-62 AC2 | AC-BC01-10, AC-BC01-42 | blocking email features for unverified addresses is BC-15's use of `emailVerified` |
-| US-62 AC3 | AC-BC01-11, AC-BC01-12, AC-BC01-37 | |
+| US-62 AC3 | AC-BC01-11, AC-BC01-12, AC-BC01-37, AC-BC01-43 | AC-43: re-enrollment proof (G-W1) |
 | US-62 AC4 | AC-BC01-09 | |
 | US-63 AC1 | AC-BC01-03, AC-BC01-13 | |
 | US-63 AC2 | AC-BC01-14 (rules) | strength indicator: gap: front-end (G-XQ-36) |
@@ -757,7 +770,7 @@ No question remains open for BC-01.
 | US-66 AC2 | AC-BC01-22, AC-BC01-23 | |
 | US-66 AC3 | AC-BC01-24 | |
 
-Additional (non-story) ACs: AC-BC01-30, AC-BC01-39 (TD §16.1 / US-16 AC3 / G-EV-06), AC-BC01-31 (Q-GAP-05), AC-BC01-32 (DoD-5), AC-BC01-34, AC-BC01-35 (XR-13), AC-BC01-36 (US-52 AC4 via BC-14, G-XQ-11), AC-BC01-37, AC-BC01-41 (G-XQ-13), AC-BC01-38 (G-XQ-25), AC-BC01-40 (US-55 AC1, G-XQ-15), AC-BC01-42 (Q-DOM-04).
+Additional (non-story) ACs: AC-BC01-30, AC-BC01-39 (TD §16.1 / US-16 AC3 / G-EV-06), AC-BC01-31 (Q-GAP-05), AC-BC01-32 (DoD-5), AC-BC01-34, AC-BC01-35 (XR-13), AC-BC01-36 (US-52 AC4 via BC-14, G-XQ-11), AC-BC01-37, AC-BC01-41 (G-XQ-13), AC-BC01-38 (G-XQ-25), AC-BC01-40 (US-55 AC1, G-XQ-15), AC-BC01-42 (Q-DOM-04), AC-BC01-44 (P3-BC01-MUT-T2b).
 
 ---
 

@@ -11,8 +11,13 @@
 | Wave | 1 |
 | Tactical Design § | §15 (plus §2, §2.1, §3 `DocumentId`, `Language`; §4.1/§4.5 CVA use of `TextExtractor`, `Translator`; §16.1) |
 | Stories | partial: US-09, US-18, US-34 (storage part); supports US-04 / US-24 (public company logo/images via BC-12) |
-| Status | **REVISED DRAFT (G0 decisions applied, 2026-11-30)** |
-| Date | 2026-11-28 (draft), 2026-11-30 (revision) |
+| Status | **REVISED (G-W1 errata, 2026-12-08)** |
+| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-08 (G-W1 errata) |
+
+**Revision log (2026-12-08, G-W1 errata)**
+- §14.1 step 3 now reads "all documents of the owner": blobs of undeleted documents are deleted, and the file name is erased on every row, including rows soft-deleted earlier. The text now matches INV-BC03-07 (P3-BC03-S1 / P3-BC03-B2 / P3-BC03-B2-impl). `StoredDocumentRepository.findAllByOwner` replaces `findUndeletedByOwner` on this path.
+- §10 `ExtractText` lists `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE` (kind `UNAVAILABLE`, 503) for a failed blob read, as `StoreDocument` / `DeleteDocument` / `PurgeSeekerDocuments` do (P3-BC03-MUT-T2).
+- No contract change.
 
 **Revision log (2026-11-30)**
 - Deleted the local `SeekerDataPurged` copy; DLS publishes the BC-04 record `SeekerDataPurged(JobSeekerId, PurgeContext.DLS, Instant)` (XR-01, G-XQ-01). Purge command and payload use typed `JobSeekerId` (XR-23, G-XQ-44).
@@ -294,7 +299,7 @@ Consumers whose ports lack a `DocumentPurpose` add it (XR-38, BC-04/05 adapters)
 | `DeleteDocument` | `DocumentId` | `Result<Void>` | `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE` | – | internal |
 | `IssueSignedUrl` | `(DocumentId, Duration ttl)` | `Result<SignedUrlView>` | `DOCUMENT_LANGUAGE_NOT_FOUND` | – | internal |
 | Query `GetPublicUrl` | `DocumentId` | `Result<URI>` | `DOCUMENT_LANGUAGE_NOT_FOUND`, `DOCUMENT_LANGUAGE_NOT_PUBLIC` | – | internal (BC-12, BC-05) |
-| `ExtractText` | `DocumentId` | `Result<ExtractedTextView>` | `DOCUMENT_LANGUAGE_NOT_FOUND`, `DOCUMENT_LANGUAGE_EXTRACTION_FAILED`, `DOCUMENT_LANGUAGE_UNSUPPORTED_FORMAT` | – | internal (BC-09) |
+| `ExtractText` | `DocumentId` | `Result<ExtractedTextView>` | `DOCUMENT_LANGUAGE_NOT_FOUND`, `DOCUMENT_LANGUAGE_EXTRACTION_FAILED`, `DOCUMENT_LANGUAGE_UNSUPPORTED_FORMAT`, `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE` (blob read failed; P3-BC03-MUT-T2) | – | internal (BC-09) |
 | `TranslateText` | `(String text ≤ 20,000 chars, Language source, Language target)` | `Result<TranslatedTextView>` (stub: source text, `translated=false`) | `DOCUMENT_LANGUAGE_TEXT_TOO_LONG`, `DOCUMENT_LANGUAGE_SAME_LANGUAGE` | – | internal (BC-09, BC-12) |
 | `PurgeSeekerDocuments` | `PurgeSeekerDocumentsCommand(JobSeekerId jobSeekerId, UUID causationEventId)` | `Result<Integer>` (count) | `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE` (retry) | `SeekerDataPurged` #46 | internal (subscriber) |
 | Query `GetUploadPolicy` | `DocumentPurpose` | `UploadPolicyView` | – | – | any (incl. GUEST via REST) |
@@ -403,9 +408,9 @@ DLS has no user-facing command that emits an event; the slice starts at the inbo
 1. **Entry.** Outbox relay delivers envelope `AccountDeletionRequested{jobSeekerId, requestedAt}` → `AccountDeletionRequestedSubscriber.on(envelope)`.
 2. **Inbox.** `inbox.tryRegister(eventId)` in the handler transaction; duplicate → return.
 3. **Handler.** `PurgeSeekerDocumentsHandler.handle(new PurgeSeekerDocumentsCommand(jobSeekerId, eventId))` (one transaction, K-41):
-   - `documents = repository.findUndeletedByOwner(OwnerRef(JOB_SEEKER, jobSeekerId.value()))`.
-   - For each: `blobStorage.delete(doc.storageKey())` — any failure → `Result.failure(STORAGE_UNAVAILABLE)` → transaction rolls back, event retried.
-4. **Aggregate.** `doc.markPurged(clock)` → `deletedAt = now`, `originalFilename = null`.
+   - `documents = repository.findAllByOwner(OwnerRef(JOB_SEEKER, jobSeekerId.value()))`: all documents of the owner, including ones soft-deleted earlier (P3-BC03-B2-impl).
+   - For each **undeleted** document: `blobStorage.delete(doc.storageKey())`. Any failure → `Result.failure(STORAGE_UNAVAILABLE)` → the transaction rolls back and the event is retried. Blobs of documents deleted earlier are already gone.
+4. **Aggregate.** `doc.markPurged(clock)` on every row that is still undeleted or still has a file name → `deletedAt = now` (kept if already set), `originalFilename = null`. File names are erased on every row (INV-BC03-07, P3-BC03-S1).
 5. **Repository.** `repository.saveAll(documents)`.
 6. **Outbox.** `EventPublisher.publish(new SeekerDataPurged(jobSeekerId, PurgeContext.DLS, now))` (BC-04 record; envelope `aggregateType "JobSeeker"`, `aggregateId = jobSeekerId`, `causationId = eventId`) — same transaction as steps 2–5.
 7. Relay delivers to BC-04 `AccountDeletion` process manager.

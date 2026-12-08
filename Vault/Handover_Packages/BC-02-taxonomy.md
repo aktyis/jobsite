@@ -11,8 +11,14 @@
 | Wave | 1 |
 | Tactical Design § | §11 (plus §2, §2.1, §3 shared kernel, §13.1 BO routing `PublishTaxonomyRelease`, §17, §19 D7, §20 Q7) |
 | Stories | US-56; partial: US-37 |
-| Status | **REVISED (G2 errata, 2026-12-03)** |
-| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata) |
+| Status | **REVISED (G-W1 errata, 2026-12-08)** |
+| Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata), 2026-12-08 (G-W1 errata) |
+
+**Revision log (2026-12-08, G-W1 errata)**
+- A RETIRED item is final: `ProposeRename`, `ProposeSynonymChange` and `ProposeReferenceItemChange` (reorder or attribute change) of a RETIRED item fail `TAXONOMY_ITEM_ALREADY_RETIRED` (kind `INVALID_STATE`, HTTP 409, Foundations §9.1), the code `ProposeRetire` already returns; a CSV row that would rename or change the synonyms of a RETIRED item is a row error with the same code (G-W1-BC02-RETIRED, resolves P3-BC02-S1). INV-BC02-04, §7, §10, §12 updated; new AC-BC02-20, tests T-BC02-U21, T-BC02-I14.
+- Reference items have no replacement link: a `ProposeRetire` of a `REFERENCE_ITEM` with a non-blank `replacedBy` is rejected with the existing `TAXONOMY_REPLACEMENT_INVALID` (HTTP 422, as on the other retire failures), whatever the value, even an ACTIVE item of the same list (G-W1-BC02-REPLACEDBY, replaces P3-BC02-MUT-D2 "accepted and ignored"). INV-BC02-04, §7, §10, §12 updated; new AC-BC02-21, tests T-BC02-U22, T-BC02-I14.
+- §10 publish row lists the re-check codes `TAXONOMY_PARENT_NOT_FOUND` and `TAXONOMY_REPLACEMENT_INVALID` (both already in §7) (P3-BC02-MUT-D1).
+- No contract change: `contracts.api` / `contracts.events` types are unchanged; `RetireRequest` and the command records keep their fields.
 
 **Revision log (2026-12-03, G2 errata)**
 - New reference list `LANGUAGE_LEVEL` (ordered, `order` = rank): `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE`. Added to `ReferenceListKey`, §5.4, `V3`, and seeded in **all environments** in baseline release 1 (`V4`, §11 table). It is the provider for BC-07 `TaxonomyCodeChecker` (language requirement `levelCode`) and BC-09 `LanguageProficiencyView.levelCode` (CX-04, G2 §N). New AC-BC02-19, tests T-BC02-U20, T-BC02-I12; T-BC02-I01/I09 updated.
@@ -190,7 +196,7 @@ There is no "delete" transition anywhere (retire, never delete). A release is im
 | INV-BC02-01 | Item codes follow Foundations K-11 (trimmed, ≤ 64 chars, `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`), are unique per item type (per list for reference items) and immutable. | kernel `SkillCode.of` / `OccupationCode.of` / `TrainingProgramCode.of`, `ReferenceCode.of` (same pattern) + PK; `TaxonomyChangeSet.propose` checks published items and other proposals | US-56 AC1; TD §11.1; G-XQ-23 |
 | INV-BC02-02 | Both labels (`ar`, `en`) are required and non-blank for every item. | `LocalizedText` (kernel) + `ProposalData` constructors | US-56 AC1; US-37 AC1; TD §2 rule 9 |
 | INV-BC02-03 | A synonym (language + normalized term) belongs to at most one ACTIVE skill. | `SynonymUniquenessChecker` (at propose and at publish) + partial unique index | TD §11.1 (FR-82) |
-| INV-BC02-04 | Items are retired, never deleted; a retired item keeps its code and labels. `replacedBy`, if given, must be an ACTIVE item of the same type (after the release) and not the item itself. | aggregates (`retire`), `ReplacementSpecification` | US-56 AC2; TD §11.1 |
+| INV-BC02-04 | Items are retired, never deleted; a retired item keeps its code and labels. RETIRED is final: a RETIRED item accepts no further change (rename, synonym change, reorder or attribute change, retire) → `TAXONOMY_ITEM_ALREADY_RETIRED` (G-W1-BC02-RETIRED). `replacedBy`, if given, must be an ACTIVE item of the same type (after the release) and not the item itself; for a `REFERENCE_ITEM` `replacedBy` must be absent (reference items have no replacement link) → `TAXONOMY_REPLACEMENT_INVALID` (G-W1-BC02-REPLACEDBY). | aggregates (`retire`, `rename`, `changeSynonyms`, `changeItem`), `ReplacementSpecification`, `TaxonomyChangeSet.propose` | US-56 AC2; TD §11.1; G-W1 |
 | INV-BC02-05 | Search and list operations of `TaxonomyReader` exclude RETIRED items by default; lookup by code returns RETIRED items with `status` and `replacedBy`, so consumers can flag, not break. | `TaxonomyReader` implementation | US-56 AC2 |
 | INV-BC02-06 | An occupation's parent must exist (published or added in the same change set) and must not create a cycle. | `OccupationHierarchySpecification` | TD §11.1 |
 | INV-BC02-07 | Reference item codes are unique within a list; in an ordered list `order` values are distinct among ACTIVE items (total order for "at least" comparisons). | `ReferenceList` | TD §11.1, §3 `EducationLevel` |
@@ -212,7 +218,8 @@ There is no "delete" transition anywhere (retire, never delete). A release is im
 | `TermNormalizer` | Domain service (pure) | `String normalize(String term, Language lang)` | Trim, collapse spaces, lower-case (EN); AR: strip diacritics (tashkeel) and tatweel, unify alef forms (أ إ آ → ا), ى → ي, ة → ه. Used for synonym uniqueness and search. |
 | `SynonymUniquenessChecker` | Domain service | `Result<Void> check(SkillCode owner, Set<LocalizedTerm> synonyms, SynonymIndex activeIndex, TaxonomyChangeSet draft)` | INV-BC02-03 → `TAXONOMY_SYNONYM_CONFLICT` |
 | `OccupationHierarchySpecification` | Specification | `Result<Void> isSatisfiedBy(OccupationCode code, OccupationCode parent, OccupationGraph graph)` | INV-BC02-06 → `TAXONOMY_PARENT_NOT_FOUND`, `TAXONOMY_HIERARCHY_CYCLE` |
-| `ReplacementSpecification` | Specification | `Result<Void> isSatisfiedBy(TaxonomyItemType type, String code, String replacedBy, ItemLookup lookup)` | INV-BC02-04 → `TAXONOMY_REPLACEMENT_INVALID` |
+| `ReplacementSpecification` | Specification | `Result<Void> isSatisfiedBy(TaxonomyItemType type, String code, String replacedBy, ItemLookup lookup)` | INV-BC02-04 → `TAXONOMY_REPLACEMENT_INVALID`; for `type = REFERENCE_ITEM` any non-blank `replacedBy` fails (G-W1-BC02-REPLACEDBY) |
+| Retired-item guard | Aggregate rule (`Skill`, `Occupation`, `TrainingProgram`, `ReferenceList.changeItem`) + `TaxonomyChangeSet.propose` | `rename` / `changeSynonyms` / `changeItem` / `retire` on a RETIRED item | INV-BC02-04 → `TAXONOMY_ITEM_ALREADY_RETIRED` (kind `INVALID_STATE`, 409; G-W1-BC02-RETIRED). Checked at propose time against the published state; `ReleaseApplier` repeats it at publish. |
 | `ReferenceAttributeSpecification` | Specification | `Result<Void> isSatisfiedBy(ReferenceListKey key, Map<String,String> attributes)` | INV-BC02-15 → `TAXONOMY_ATTRIBUTE_INVALID` |
 | `ReleaseVersionPolicy` | Policy | `TaxonomyVersion next(Optional<TaxonomyVersion> current)` | `current.next()`, or `new TaxonomyVersion(1)` if none |
 | `ReleaseApplier` | Domain service | `List<ReleaseChange> apply(TaxonomyChangeSet draft, TaxonomyVersion version, ItemRepositories repos)` | Applies proposals to item aggregates in proposal order; re-checks all invariants against the post-release state; maps each proposal to one `ReleaseChange` |
@@ -324,13 +331,13 @@ All admin commands carry `Actor actor` (Foundations §8.2). Code-format failures
 | `ProposeAddOccupation` | `(String code, String labelAr, String labelEn, String parentCode, URI externalRef, Actor actor)` | `Result<ProposedChangeId>` | + `TAXONOMY_PARENT_NOT_FOUND`, `TAXONOMY_HIERARCHY_CYCLE` | – | ADMIN |
 | `ProposeAddTrainingProgram` | `(String code, String labelAr, String labelEn, String provider, Actor actor)` | `Result<ProposedChangeId>` | as add skill (no synonyms) | – | ADMIN |
 | `ProposeAddReferenceItem` | `(ReferenceListKey key, String code, String labelAr, String labelEn, int order, Map<String,String> attributes, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_INVALID_CODE`, `TAXONOMY_CODE_ALREADY_EXISTS`, `TAXONOMY_ORDER_INVALID`, `TAXONOMY_ATTRIBUTE_INVALID` | – | ADMIN |
-| `ProposeRename` | `ProposeRenameCommand(TaxonomyItemType type, String code, String labelAr, String labelEn, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_LABEL_REQUIRED`, `TAXONOMY_CHANGE_CONFLICT` | – | ADMIN |
-| `ProposeSynonymChange` | `(SkillCode code, List<TermView> synonyms, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_SYNONYM_CONFLICT` | – | ADMIN |
-| `ProposeRetire` | `ProposeRetireCommand(TaxonomyItemType type, String code, String replacedBy, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ITEM_ALREADY_RETIRED`, `TAXONOMY_REPLACEMENT_INVALID` | – | ADMIN |
-| `ProposeReferenceItemChange` | `(ReferenceListKey key, String code, Integer order, Map<String,String> attributes, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ORDER_INVALID`, `TAXONOMY_ATTRIBUTE_INVALID` | – | ADMIN |
+| `ProposeRename` | `ProposeRenameCommand(TaxonomyItemType type, String code, String labelAr, String labelEn, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ITEM_ALREADY_RETIRED` (item is RETIRED, G-W1), `TAXONOMY_LABEL_REQUIRED`, `TAXONOMY_CHANGE_CONFLICT` | – | ADMIN |
+| `ProposeSynonymChange` | `(SkillCode code, List<TermView> synonyms, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ITEM_ALREADY_RETIRED` (skill is RETIRED, G-W1), `TAXONOMY_SYNONYM_CONFLICT` | – | ADMIN |
+| `ProposeRetire` | `ProposeRetireCommand(TaxonomyItemType type, String code, String replacedBy, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ITEM_ALREADY_RETIRED`, `TAXONOMY_REPLACEMENT_INVALID` (incl. any non-blank `replacedBy` when `type = REFERENCE_ITEM`, G-W1) | – | ADMIN |
+| `ProposeReferenceItemChange` | `(ReferenceListKey key, String code, Integer order, Map<String,String> attributes, Actor actor)` | `Result<ProposedChangeId>` | `TAXONOMY_ITEM_NOT_FOUND`, `TAXONOMY_ITEM_ALREADY_RETIRED` (item is RETIRED: no reorder, no attribute change, G-W1), `TAXONOMY_ORDER_INVALID`, `TAXONOMY_ATTRIBUTE_INVALID` | – | ADMIN |
 | `WithdrawProposal` | `(ProposedChangeId id, Actor actor)` | `Result<Void>` | `TAXONOMY_PROPOSAL_NOT_FOUND` | – | ADMIN |
-| `ImportTaxonomyCsv` | `ImportTaxonomyCsvCommand(TaxonomyItemType type, ReferenceListKey key /* for REFERENCE_ITEM */, InputStream csv, Actor actor)` | `Result<ImportReport(int proposed)>` | `TAXONOMY_CSV_INVALID` (with `rowErrors[]{row, code, errorCode}`), `TAXONOMY_CSV_TOO_LARGE` | – | ADMIN |
-| `PublishTaxonomyRelease` | `PublishTaxonomyReleaseCommand(Actor actor)` | `Result<TaxonomyVersion>` | `TAXONOMY_CHANGE_SET_EMPTY`, `TAXONOMY_SYNONYM_CONFLICT` / `TAXONOMY_HIERARCHY_CYCLE` / `TAXONOMY_ATTRIBUTE_INVALID` (re-check), `TAXONOMY_CONCURRENT_PUBLISH`, `TAXONOMY_FORBIDDEN` | `TaxonomyUpdated` #36 | ADMIN (also via BC-14 `publishRelease(AdminId)`) |
+| `ImportTaxonomyCsv` | `ImportTaxonomyCsvCommand(TaxonomyItemType type, ReferenceListKey key /* for REFERENCE_ITEM */, InputStream csv, Actor actor)` | `Result<ImportReport(int proposed)>` | `TAXONOMY_CSV_INVALID` (with `rowErrors[]{row, code, errorCode}`; a row that would rename / change synonyms of a RETIRED item has `errorCode = TAXONOMY_ITEM_ALREADY_RETIRED`, G-W1), `TAXONOMY_CSV_TOO_LARGE` | – | ADMIN |
+| `PublishTaxonomyRelease` | `PublishTaxonomyReleaseCommand(Actor actor)` | `Result<TaxonomyVersion>` | `TAXONOMY_CHANGE_SET_EMPTY`, `TAXONOMY_SYNONYM_CONFLICT` / `TAXONOMY_HIERARCHY_CYCLE` / `TAXONOMY_PARENT_NOT_FOUND` / `TAXONOMY_REPLACEMENT_INVALID` / `TAXONOMY_ATTRIBUTE_INVALID` (re-check; parent / replacement added P3-BC02-MUT-D1), `TAXONOMY_CONCURRENT_PUBLISH`, `TAXONOMY_FORBIDDEN` | `TaxonomyUpdated` #36 | ADMIN (also via BC-14 `publishRelease(AdminId)`) |
 | Query `ExportTaxonomyCsv` | `(TaxonomyItemType type, ReferenceListKey key, boolean includeRetired)` | CSV stream (current published state) | – | – | ADMIN |
 | Query `SearchSkills` / `SearchOccupations` / `SearchTrainingPrograms` | `(String q, Language lang, int limit, boolean includeRetired)` | `List<…View>` | `TAXONOMY_INVALID_QUERY` | – | any (incl. GUEST) |
 | Query `GetItem` | `(TaxonomyItemType, String code)` | `Result<…View>` | `TAXONOMY_ITEM_NOT_FOUND` | – | any |
@@ -423,10 +430,10 @@ All under `/api/v1`. Read endpoints are public (GUEST and all roles); admin endp
 | POST | `/taxonomy-change-sets/current/occupations` | ADMIN | `AddOccupationRequest(code, labelAr, labelEn, parentCode, externalRef)` | `ProposalResponse` | 201 | + 422 `TAXONOMY_PARENT_NOT_FOUND` / `TAXONOMY_HIERARCHY_CYCLE` |
 | POST | `/taxonomy-change-sets/current/training-programs` | ADMIN | `AddTrainingProgramRequest(code, labelAr, labelEn, provider)` | `ProposalResponse` | 201 | 400; 409 |
 | POST | `/taxonomy-change-sets/current/reference-lists/{listKey}/items` | ADMIN | `AddReferenceItemRequest(code, labelAr, labelEn, order, attributes)` | `ProposalResponse` | 201 | 404; 409; 422 `TAXONOMY_ORDER_INVALID` / `TAXONOMY_ATTRIBUTE_INVALID` |
-| POST | `/taxonomy-change-sets/current/renames` | ADMIN | `RenameRequest(itemType, code, labelAr, labelEn)` | `ProposalResponse` | 201 | 404; 400; 409 |
-| POST | `/taxonomy-change-sets/current/synonym-changes` | ADMIN | `SynonymChangeRequest(skillCode, synonyms[])` | `ProposalResponse` | 201 | 404; 409 |
-| POST | `/taxonomy-change-sets/current/retirements` | ADMIN | `RetireRequest(itemType, code, replacedBy)` | `ProposalResponse` | 201 | 404; 409 `TAXONOMY_ITEM_ALREADY_RETIRED`; 422 `TAXONOMY_REPLACEMENT_INVALID` |
-| POST | `/taxonomy-change-sets/current/reference-item-changes` | ADMIN | `ReferenceItemChangeRequest(listKey, code, order, attributes)` | `ProposalResponse` | 201 | 404; 422 |
+| POST | `/taxonomy-change-sets/current/renames` | ADMIN | `RenameRequest(itemType, code, labelAr, labelEn)` | `ProposalResponse` | 201 | 404; 400; 409 `TAXONOMY_ITEM_ALREADY_RETIRED` (G-W1) / `TAXONOMY_CHANGE_CONFLICT` |
+| POST | `/taxonomy-change-sets/current/synonym-changes` | ADMIN | `SynonymChangeRequest(skillCode, synonyms[])` | `ProposalResponse` | 201 | 404; 409 `TAXONOMY_ITEM_ALREADY_RETIRED` (G-W1) / `TAXONOMY_SYNONYM_CONFLICT` |
+| POST | `/taxonomy-change-sets/current/retirements` | ADMIN | `RetireRequest(itemType, code, replacedBy)` | `ProposalResponse` | 201 | 404; 409 `TAXONOMY_ITEM_ALREADY_RETIRED`; 422 `TAXONOMY_REPLACEMENT_INVALID` (also: `itemType = REFERENCE_ITEM` with a non-blank `replacedBy`, G-W1) |
+| POST | `/taxonomy-change-sets/current/reference-item-changes` | ADMIN | `ReferenceItemChangeRequest(listKey, code, order, attributes)` | `ProposalResponse` | 201 | 404; 409 `TAXONOMY_ITEM_ALREADY_RETIRED` (G-W1); 422 `TAXONOMY_ORDER_INVALID` / `TAXONOMY_ATTRIBUTE_INVALID` |
 | DELETE | `/taxonomy-change-sets/current/proposals/{proposalId}` | ADMIN | – | – | 204 | 404 `TAXONOMY_PROPOSAL_NOT_FOUND` |
 | POST | `/taxonomy-imports?itemType&listKey` (multipart `file`) | ADMIN | CSV | `ImportReportResponse(proposed)` | 201 | 400 `TAXONOMY_CSV_INVALID` (body has `rowErrors[]`); 413 `TAXONOMY_CSV_TOO_LARGE` |
 | GET | `/taxonomy-exports?itemType&listKey&includeRetired` | ADMIN | – | `text/csv` | 200 | 400 |
@@ -460,6 +467,8 @@ All under `/api/v1`. Read endpoints are public (GUEST and all roles); admin endp
 | T-BC02-U18 | `GOVERNORATE` list | add item without `region`; with `region=SINAI`; with `region=GAZA`; `INDUSTRY` item with `region=GAZA` | `ATTRIBUTE_INVALID`; `ATTRIBUTE_INVALID`; ok; `ATTRIBUTE_INVALID` | INV-15, AC-16 |
 | T-BC02-U20 | `ReferenceList(LANGUAGE_LEVEL, ordered=true)` with the 5 baseline items | add item `C2` with order 3; add `FLUENT` again; add item with `region=GAZA` | `ORDER_INVALID`; `CODE_ALREADY_EXISTS`; `ATTRIBUTE_INVALID` | INV-07, INV-15, AC-19 |
 | T-BC02-U19 | contract mapping | map domain `ReleaseChange(REFERENCE_ITEM, "GOVERNORATE:PS-NBS", RENAMED)` to `TaxonomyChange` | same enum names and code; `TaxonomyUpdated.aggregateId()` = `"taxonomy"` | AC-15 |
+| T-BC02-U21 | published RETIRED skill S9, RETIRED occupation O9, RETIRED `EDUCATION_LEVEL` item `DIPLOMA` (G-W1) | propose rename S9; rename O9; synonym change S9; `ProposeReferenceItemChange(EDUCATION_LEVEL, DIPLOMA, order 9, null)`; same with only attributes; CSV import row renaming S9 | `TAXONOMY_ITEM_ALREADY_RETIRED` ×5 and nothing proposed; import → `TAXONOMY_CSV_INVALID` with rowError `{row, S9, TAXONOMY_ITEM_ALREADY_RETIRED}`; change set unchanged | INV-04, AC-20 |
+| T-BC02-U22 | published ACTIVE `EDUCATION_LEVEL` items `DIPLOMA`, `BACHELOR` (G-W1) | `ProposeRetire(REFERENCE_ITEM, "EDUCATION_LEVEL:DIPLOMA", "BACHELOR")`; with `"UNKNOWN"`; with `replacedBy` null / blank | `TAXONOMY_REPLACEMENT_INVALID` ×2, nothing proposed; null / blank → ok (proposal created) | INV-04, AC-21 |
 
 ### §13.2 Application
 
@@ -498,6 +507,7 @@ Doubles: in-memory repositories, `RecordingOutbox`, fixed `Clock`, `Actor` fixtu
 | T-BC02-I13 | Relay serialises a #36 with `TaxonomyVersion(5)`; MockMvc `GET` of a skill and of release 5 | outbox payload `"taxonomyVersion":5` (JSON number, not an object); REST `lastChangedInVersion` and `version` are numbers; deserialising `{"taxonomyVersion":0}` fails K-12 validation | AC-15, CX-02 |
 | T-BC02-I10 | Relay delivers releases 5 and 6 published back-to-back | both envelopes have `aggregateId = "taxonomy"`; consumer test double receives 5 before 6 | AC-15 |
 | T-BC02-I11 | MockMvc admin endpoint with stub header `roles=ADMIN;mfa=false` / `roles=JOB_SEEKER` | 403 `COMMON_MFA_REQUIRED` / 403 `COMMON_FORBIDDEN` | AC-10 |
+| T-BC02-I14 | MockMvc (ADMIN, MFA) after a release retiring skill S9 and `EDUCATION_LEVEL:DIPLOMA` (G-W1): `POST …/renames` (S9), `POST …/synonym-changes` (S9), `POST …/reference-item-changes` (DIPLOMA, new order); `POST …/retirements {itemType: REFERENCE_ITEM, code: "EDUCATION_LEVEL:BACHELOR", replacedBy: "MASTER"}` | 409 `TAXONOMY_ITEM_ALREADY_RETIRED` ×3; 422 `TAXONOMY_REPLACEMENT_INVALID`; problem+json with `code` and `correlationId`; no proposal stored | AC-20, AC-21 |
 
 ---
 
@@ -539,6 +549,8 @@ Tests: T-BC02-U13, U16, U19, A02, A03, I02, I03, I10.
 | AC-BC02-17 | `referenceList(LOCALITY)` is a flat list (no parent) loadable through CSV import and published like any other reference item. | G-XQ-24 |
 | AC-BC02-18 | A fresh installation already contains baseline release 1 with the 16 governorates (no #36 emitted for it). | G-XQ-24 |
 | AC-BC02-19 | `referenceList(LANGUAGE_LEVEL)` returns the ordered list `BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE` (order = rank 1…5) in every environment from baseline release 1; it is the only source of valid language-level codes for BC-07 and BC-09. | CX-04, G2 §N |
+| AC-BC02-20 | A RETIRED item cannot be renamed, have its synonyms changed, be reordered or have its attributes changed (directly or by CSV import); each attempt fails `TAXONOMY_ITEM_ALREADY_RETIRED` (409) and proposes nothing. | G-W1-BC02-RETIRED, US-56 AC2 |
+| AC-BC02-21 | Retiring a reference-list item with a `replacedBy` value fails `TAXONOMY_REPLACEMENT_INVALID` (422) and proposes nothing; retiring it without `replacedBy` succeeds. | G-W1-BC02-REPLACEDBY |
 
 ---
 
@@ -571,7 +583,7 @@ No question remains open for BC-02.
 | US-56 AC3 | AC-BC02-05, AC-BC02-06, AC-BC02-07, AC-BC02-15 | "matching data updated" = CVA reacts to #36 (BC-09); BO audit BC02-Q02 |
 | US-56 AC4 | AC-BC02-08, AC-BC02-09 | |
 
-Additional (design) ACs: AC-BC02-10 (DoD-5), AC-BC02-11, AC-BC02-12, AC-BC02-13 (TD §11.1), AC-BC02-14 (D7), AC-BC02-15 (XR-24, CX-02 wire format), AC-BC02-18 (G-XQ-24), AC-BC02-19 (CX-04; serves US-37 AC1 language requirements via BC-07).
+Additional (design) ACs: AC-BC02-10 (DoD-5), AC-BC02-11, AC-BC02-12, AC-BC02-13 (TD §11.1), AC-BC02-14 (D7), AC-BC02-15 (XR-24, CX-02 wire format), AC-BC02-18 (G-XQ-24), AC-BC02-19 (CX-04; serves US-37 AC1 language requirements via BC-07), AC-BC02-20 and AC-BC02-21 (G-W1; AC-20 also serves US-56 AC2).
 
 ---
 
