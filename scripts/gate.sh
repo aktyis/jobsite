@@ -171,7 +171,7 @@ gate_locked() {
   locked_list="$(mktemp)"; found_list="$(mktemp)"
   echo "$entries" | awk '{print $2}' | LC_ALL=C sort -u >"$locked_list"
   for root in $(grep -E '^# lock-root ' "$LOCK_FILE" | awk '{print $3}'); do
-    (cd "$ROOT" && find "$root" -type f ! -name '.DS_Store') >>"$found_list"
+    (cd "$ROOT" && find "$root" \( -type d \( -name bin -o -name build -o -name out \) -prune \) -o -type f ! -name '.DS_Store' -print) >>"$found_list"
   done
   while IFS= read -r file; do
     [ -n "$file" ] || continue
@@ -196,7 +196,7 @@ gate_lock() {
   [ -z "$root" ] && { say "unknown target $target"; return 2; }
   [ -d "$ROOT/$root" ] || { say "no folder $root"; return 2; }
   local files=() f
-  while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(cd "$ROOT" && find "$root" -type f ! -name '.DS_Store' | sort)
+  while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(cd "$ROOT" && find "$root" \( -type d \( -name bin -o -name build -o -name out \) -prune \) -o -type f ! -name '.DS_Store' -print | sort)
   local java=()
   for f in "${files[@]}"; do [[ "$f" == *.java ]] && java+=("$ROOT/$f"); done
   if [ ${#java[@]} -gt 0 ]; then
