@@ -127,6 +127,16 @@ public final class UserAccount extends AggregateRoot<UserAccountId> {
     return (status == AccountStatus.LOCKED || status == AccountStatus.ACTIVE) && lockInForce(now);
   }
 
+  /**
+   * A lock in force on a PENDING_ACTIVATION or DISABLED account (P3-BC01-CR-R1): login answers
+   * {@code INVALID_CREDENTIALS} whatever the password, like an unknown name, so the status never
+   * confirms a guessed password.
+   */
+  public boolean isLockedSilently(Instant now) {
+    return (status == AccountStatus.PENDING_ACTIVATION || status == AccountStatus.DISABLED)
+        && lockInForce(now);
+  }
+
   private boolean lockInForce(Instant now) {
     return lockedUntil != null && LockoutPolicy.isLocked(lockedUntil, now);
   }
@@ -213,7 +223,10 @@ public final class UserAccount extends AggregateRoot<UserAccountId> {
     return switch (status) {
       case DISABLED -> Result.success(false);
       case ACTIVE, LOCKED -> {
+        // the admin decision supersedes a failed-login lock: DISABLED answers for itself (AC-36)
         status = AccountStatus.DISABLED;
+        failedLoginCount = 0;
+        lockedUntil = null;
         yield Result.success(true);
       }
       case PENDING_ACTIVATION, PURGE_PENDING, PURGED ->

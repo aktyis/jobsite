@@ -38,6 +38,8 @@ public interface UserAccountRepository {
   /**
    * The account by id, locked for the rest of this transaction ({@code FOR UPDATE}, waiting for a
    * concurrent holder): failure counting serialises on it (P3-BC01-CR-B2). The default reads it.
+   * Production adapters must override it (arch N-9): the default is not atomic and exists only for
+   * single-threaded test doubles.
    */
   default Optional<UserAccount> lockById(UserAccountId id) {
     return findById(id);

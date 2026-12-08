@@ -22,7 +22,9 @@ public interface UserSessionRepository {
 
   /**
    * Stores the activity of a touched session only if it is still open in the store; {@code false}
-   * when it was ended meanwhile (logout race, S2). The default saves.
+   * when it was ended meanwhile (logout race, S2). The default saves. Production adapters must
+   * override it (arch N-9): the default is not atomic and exists only for single-threaded test
+   * doubles.
    */
   default boolean touchIfOpen(UserSession touched) {
     save(touched);

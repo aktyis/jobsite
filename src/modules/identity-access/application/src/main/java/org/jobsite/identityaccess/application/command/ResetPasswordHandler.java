@@ -81,9 +81,11 @@ public final class ResetPasswordHandler implements CommandHandler<ResetPasswordC
         kit.sessions().save(session);
       }
     }
-    if (account.status() == AccountStatus.ACTIVE || account.status() == AccountStatus.LOCKED) {
-      account.unlock();
-      kit.accounts().save(account);
+    // R4: re-read under the row lock, so a parallel failed login cannot turn this into a 409
+    UserAccount current = kit.accounts().lockById(account.id()).orElse(account);
+    if (current.status() == AccountStatus.ACTIVE || current.status() == AccountStatus.LOCKED) {
+      current.unlock();
+      kit.accounts().save(current);
     }
     kit.accessLog().success(AccessEventType.PASSWORD_RESET_COMPLETED, account.id(), null);
     return Result.success();

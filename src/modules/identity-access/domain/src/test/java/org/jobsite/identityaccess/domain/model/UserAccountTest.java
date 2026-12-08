@@ -163,6 +163,11 @@ class UserAccountTest {
     assertThat(p.status()).isEqualTo(AccountStatus.PENDING_ACTIVATION);
     assertThat(p.isLocked(T0)).isFalse();
     assertThat(p.lockedUntil()).isEqualTo(T0.plus(Duration.ofMinutes(15)));
+    assertThat(p.isLockedSilently(T0)).isTrue();
+    assertThat(p.isLockedSilently(T0.plus(Duration.ofMinutes(15)))).isFalse();
+    assertThat(active().isLockedSilently(T0)).isFalse();
+    assertThat(withStatusLockedUntil(T0.plus(Duration.ofMinutes(15))).isLockedSilently(T0))
+        .isFalse();
     assertThat(p.recordFailedLogin(LOCKOUT, T0.plusSeconds(1))).isFalse();
     assertThat(p.failedLoginCount()).isEqualTo(5);
     assertThat(p.recordFailedLogin(LOCKOUT, T0.plus(Duration.ofMinutes(16)))).isFalse();
@@ -185,6 +190,9 @@ class UserAccountTest {
     assertThat(locked.isLocked(T0)).isTrue();
     locked.disable();
     assertThat(locked.isLocked(T0)).isFalse();
+    assertThat(locked.isLockedSilently(T0)).isFalse();
+    assertThat(locked.lockedUntil()).isNull();
+    assertThat(locked.failedLoginCount()).isZero();
     assertThat(locked.canLogIn(T0).error().code()).isEqualTo("IDENTITY_ACCESS_ACCOUNT_DISABLED");
   }
 

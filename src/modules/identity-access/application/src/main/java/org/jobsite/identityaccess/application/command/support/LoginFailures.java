@@ -40,6 +40,9 @@ public final class LoginFailures {
    * account row is locked for the unit ({@code FOR UPDATE}), so parallel failures are all counted
    * (P3-BC01-CR-B2). A storage failure is logged and never reaches the caller, who answers the same
    * error as for any wrong credential.
+   *
+   * <p>Arch N-10: the caller's transaction must not have written or locked the account row before
+   * this call; the {@code REQUIRES_NEW} unit would wait for it forever (self-deadlock).
    */
   public void count(
       AccessEventType type,

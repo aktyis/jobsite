@@ -204,9 +204,9 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
                 "SELECT totp_pending_enc FROM identity_access.local_credential"
                     + " WHERE user_account_id = :id AND totp_pending_enc IS NOT NULL")
             .param("id", id.value())
-            .query((rs, n) -> totp.decrypt(rs.getString(1)))
+            .query(String.class)
             .optional();
-    long step = pending.map(secret -> totp.matchingStep(secret, code)).orElse(-1L);
+    long step = pending.map(enc -> totp.matchingStep(totp.decrypt(enc), code)).orElse(-1L);
     if (step < 0) {
       return Result.failure(IdentityAccessErrors.mfaCodeInvalid());
     }
@@ -215,8 +215,9 @@ public class LocalExternalIdentityProvider implements ExternalIdentityProvider {
                 "UPDATE identity_access.local_credential SET totp_secret_enc = totp_pending_enc,"
                     + " totp_pending_enc = NULL, totp_confirmed = true, totp_last_step = :step,"
                     + " updated_at = :at WHERE user_account_id = :id"
-                    + " AND totp_pending_enc IS NOT NULL")
+                    + " AND totp_pending_enc = :checked") // R3: only the secret checked
             .param("id", id.value())
+            .param("checked", pending.get())
             .param("step", step)
             .param("at", Timestamp.from(clock.instant()))
             .update();

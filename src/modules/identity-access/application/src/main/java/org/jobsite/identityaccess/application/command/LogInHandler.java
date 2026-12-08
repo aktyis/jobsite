@@ -53,6 +53,13 @@ public final class LogInHandler implements CommandHandler<LogInCommand, LogInOut
     if (found.isEmpty()) {
       // comparable timing for unknown login names (S1, INV-BC01-08): the IdP still hashes
       kit.idp().verifyPassword(UserAccountId.newId(kit.ids()), password);
+      // P3-BC01-CR-R2: an unknown name is logged too (user null), in an independent unit
+      failures.logOnly(
+          AccessEventType.LOGIN_FAILED,
+          null,
+          c.sourceIp(),
+          c.userAgent(),
+          IdentityAccessErrors.INVALID_CREDENTIALS);
       return Result.failure(IdentityAccessErrors.invalidCredentials());
     }
     UserAccount account = found.get();
@@ -69,6 +76,16 @@ public final class LogInHandler implements CommandHandler<LogInCommand, LogInOut
           c.userAgent(),
           IdentityAccessErrors.ACCOUNT_LOCKED);
       return Result.failure(IdentityAccessErrors.accountLocked());
+    }
+    if (account.isLockedSilently(kit.now())) {
+      // P3-BC01-CR-R1: same answer as an unknown name, whatever the password; not counted
+      failures.logOnly(
+          AccessEventType.LOGIN_FAILED,
+          account.id(),
+          c.sourceIp(),
+          c.userAgent(),
+          IdentityAccessErrors.INVALID_CREDENTIALS);
+      return Result.failure(IdentityAccessErrors.invalidCredentials());
     }
     if (checked.isFailure()) {
       failures.count(

@@ -60,6 +60,7 @@ class LogInHandlerTest {
   private final List<UserAccountId> verified = new ArrayList<>();
   private final List<UserAccountId> counted = new ArrayList<>();
   private UserAccount stored;
+  private int independentRuns;
 
   @Test
   @DisplayName(
@@ -120,6 +121,44 @@ class LogInHandlerTest {
         .isEqualTo(IdentityAccessErrors.INVALID_CREDENTIALS);
     assertThat(verified).hasSize(1);
     assertThat(counted).isEmpty();
+    assertThat(independentRuns).isEqualTo(1);
+    assertThat(log)
+        .singleElement()
+        .satisfies(e -> {
+          assertThat(e.userAccountId()).isNull();
+          assertThat(e.eventType().name()).isEqualTo("LOGIN_FAILED");
+          assertThat(e.detailCode()).isEqualTo(IdentityAccessErrors.INVALID_CREDENTIALS);
+        });
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0}, password {1}")
+  @org.junit.jupiter.params.provider.CsvSource({
+    "PENDING_ACTIVATION, Passw0rd",
+    "PENDING_ACTIVATION, Wrong0pass",
+    "DISABLED, Passw0rd",
+    "DISABLED, Wrong0pass"
+  })
+  @DisplayName(
+      "P3-BC01-CR-R1 a lock in force on a pending or disabled account answers INVALID_CREDENTIALS whatever the password, hashes, not counted")
+  void silentLock(AccountStatus status, String password) {
+    stored = account(status, NOW.plus(Duration.ofMinutes(10)));
+
+    assertThat(handler().handle(login(password)).error().code())
+        .isEqualTo(IdentityAccessErrors.INVALID_CREDENTIALS);
+    assertThat(verified).containsExactly(stored.id());
+    assertThat(counted).isEmpty();
+    assertThat(log)
+        .singleElement()
+        .satisfies(e -> assertThat(e.userAccountId()).isEqualTo(stored.id()));
+  }
+
+  @Test
+  @DisplayName("P3-BC01-CR-R1 once the lock expired a disabled account is password-first again")
+  void silentLockExpired() {
+    stored = account(AccountStatus.DISABLED, NOW.minusSeconds(1));
+
+    assertThat(handler().handle(login(RIGHT)).error().code())
+        .isEqualTo("IDENTITY_ACCESS_ACCOUNT_DISABLED");
   }
 
   private static LogInCommand login(String password) {
@@ -184,6 +223,7 @@ class LogInHandlerTest {
         new IndependentUnit() {
           @Override
           public <T> T run(Supplier<T> work) {
+            independentRuns++;
             return work.get();
           }
         };
