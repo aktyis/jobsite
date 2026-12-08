@@ -39,11 +39,15 @@ public class LoggingMessageSender implements IdentityMessageSender {
     return Result.success();
   }
 
-  /** Arch S-1: only the first 4 and last 3 characters of a mobile or email reach the log. */
+  /** Arch S-1: an email keeps only its domain, a mobile only its last 3 digits. */
   static String mask(String contact) {
-    if (contact == null || contact.length() <= 7) {
+    if (contact == null) {
       return "***";
     }
-    return contact.substring(0, 4) + "***" + contact.substring(contact.length() - 3);
+    int at = contact.indexOf('@');
+    if (at >= 0) {
+      return "***" + contact.substring(at);
+    }
+    return contact.length() <= 3 ? "***" : "***" + contact.substring(contact.length() - 3);
   }
 }
