@@ -37,7 +37,7 @@ class AccessLogIT extends IdentityAccessIntegrationTest {
     jdbc.sql(
             "INSERT INTO identity_access.access_log_entry (entry_id, occurred_at, event_type, user_account_id,"
                 + " source_ip, outcome)"
-                + " SELECT gen_random_uuid(), :end - make_interval(mins => g), CASE WHEN g % 3 = 0 THEN"
+                + " SELECT gen_random_uuid(), CAST(:end AS timestamptz) - make_interval(mins => g), CASE WHEN g % 3 = 0 THEN"
                 + " 'LOGIN_FAILED' ELSE 'LOGIN_SUCCEEDED' END, :user, CAST(:ip AS inet),"
                 + " CASE WHEN g % 3 = 0 THEN 'FAILURE' ELSE 'SUCCESS' END"
                 + " FROM generate_series(0, :n - 1) AS g")
