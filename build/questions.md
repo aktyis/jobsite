@@ -384,3 +384,9 @@ Sources: `build/reviews/contracts.arch.md` (CX-##), `build/design/Saga_Catalog.m
 | G-W1-BC02-REPLACEDBY | BC-02: a `replacedBy` on a reference-list item retire is rejected (new error code, package erratum), replacing P3-BC02-MUT-D2's "accepted and ignored". | human |
 | G-W1-BC01-REENROLL | BC-01: MFA re-enrollment requires proof with the current TOTP code (admin recovery path unchanged); package §12 erratum (resolves P3-BC01-S5). | human |
 | G-W1-BC01-I08-I11 | Unlock locked BC-01 tests I08 (also assert the COMMON_MFA_REQUIRED denial row) and I11 (MFA secret for the Keycloak variant) to strengthen them; test-auditor check, then re-lock. | human |
+
+## Q. Wave 2 planning questions (2026-12-08)
+
+| ID | Decision | By |
+|---|---|---|
+| Q-BC06-PL-01…18 | All DEFAULTABLE; the planner's proposed defaults in `build/plan/BC-06.slices.md` "Questions" are accepted as written. Notably PL-16: the CMS adapter targets the Strapi v4 REST shape (Foundations §7.3 allows Strapi or Directus; reversible, Phase 1 runs on fixtures); PL-17: OWASP Java HTML Sanitizer, Caffeine, WireMock (test) added to the version catalog. | orchestrator default |
