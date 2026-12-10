@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -37,6 +38,7 @@ import org.jobsite.employer.contracts.api.VerificationOfficerCommands;
 import org.jobsite.identityaccess.contracts.events.AccountType;
 import org.jobsite.identityaccess.contracts.events.UserAccountActivated;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +53,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * Base of the BC-05 integration tests (Foundations §10.5): one shared context ({@link
  * EmployerTestApplication}, profile {@code it}, stub security with {@code X-Stub-User}), Flyway per
  * module schema on the singleton PostgreSQL container, MockMvc with the real filter chain. The
- * schedulers are pushed out to 10 minutes so tests drive {@link VerificationAutoCheckWorker} and
+ * schedulers are pushed out to 24 hours so tests drive {@link VerificationAutoCheckWorker} and
  * {@link VerificationStatusReconciler} themselves. Tests isolate themselves with fresh company IDs.
  */
 @SpringBootTest(
@@ -65,8 +67,8 @@ import org.springframework.test.web.servlet.MockMvc;
       "jobsite.messaging.relay-poll-interval=50ms",
       "jobsite.messaging.inbox-poll-interval=50ms",
       "jobsite.adapters.government-registry=stub",
-      "jobsite.employer.verification.auto-check-delay=PT10M",
-      "jobsite.employer.verification.reconcile-interval=PT10M",
+      "jobsite.employer.verification.auto-check-delay=PT24H",
+      "jobsite.employer.verification.reconcile-interval=PT24H",
       "jobsite.employer.verification.auto-check-batch=20",
       "jobsite.employer.verification.registry-timeout=PT3S",
       "jobsite.employer.verification.claim-lease=PT60S",
@@ -113,6 +115,19 @@ public abstract class EmployerIntegrationTest {
   @Autowired protected ObjectMapper objectMapper;
 
   protected final EnvelopeFactory envelopes = new EnvelopeFactory();
+
+  /**
+   * Requests left AUTO_CHECK_PENDING by earlier tests are leased far into the future, so a worker
+   * run (batch 20) always reaches the current test's request (test audit N-2).
+   */
+  @BeforeEach
+  void parkLeftoverRequests() {
+    jdbc.sql(
+            "UPDATE employer.verification_request SET claimed_until = :u"
+                + " WHERE state = 'AUTO_CHECK_PENDING'")
+        .param("u", Timestamp.from(clock.instant().plus(Duration.ofDays(3650))))
+        .update();
+  }
 
   @AfterEach
   void resetFakes() {

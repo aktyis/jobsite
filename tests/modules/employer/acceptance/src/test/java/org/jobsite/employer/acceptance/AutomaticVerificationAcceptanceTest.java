@@ -12,6 +12,7 @@ import org.jobsite.buildingblocks.testing.TestActors;
 import org.jobsite.employer.acceptance.support.Codes;
 import org.jobsite.employer.acceptance.support.EmployerHarness;
 import org.jobsite.employer.acceptance.support.EmployerHarness.Registered;
+import org.jobsite.employer.application.EmployerSettings;
 import org.jobsite.employer.application.command.RegisterEmployerCommand;
 import org.jobsite.employer.application.query.GetVerificationStatusQuery;
 import org.jobsite.employer.application.query.VerificationStatusDto;
@@ -24,6 +25,7 @@ import org.jobsite.employer.domain.model.VerificationMethod;
 import org.jobsite.employer.domain.model.VerificationRequestId;
 import org.jobsite.employer.domain.model.VerificationState;
 import org.jobsite.employer.domain.model.VerificationStatus;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -35,7 +37,17 @@ import org.junit.jupiter.api.Test;
 @Tag("BC-05")
 class AutomaticVerificationAcceptanceTest {
 
+  private static final EmployerSettings SHORT_TIMEOUT =
+      new EmployerSettings(
+          Duration.ofMillis(300), 20, Duration.ofSeconds(60), Duration.ofMinutes(5));
+
   private final EmployerHarness h = new EmployerHarness();
+
+  /** T-SAGA-EmployerVerification-02 for every case of this class (test audit S-5). */
+  @AfterEach
+  void registryNeverReachedInsideAUnit() {
+    assertThat(h.unitWatch.violations()).isEmpty();
+  }
 
   @Test
   @DisplayName(
@@ -194,24 +206,50 @@ class AutomaticVerificationAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC05-A29 T-SAGA-EmployerVerification-04 Q-BC05-P10b registry MATCH but the VAT check sleeps 4 s: VAT UNAVAILABLE after the 3 s timeout, MANUAL_REVIEW, #21b; the run does not wait for the 4 s")
+      "T-BC05-A29 package §9.2 the registry timeout defaults to 3 s (EmployerSettings.defaults(); the IT context pins registry-timeout=PT3S)")
+  void registryTimeoutDefault() {
+    assertThat(EmployerSettings.defaults().registryTimeout()).isEqualTo(Duration.ofSeconds(3));
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC05-A29 T-SAGA-EmployerVerification-04 Q-BC05-P10b registry MATCH but the VAT check outlasts the timeout (scaled: timeout 300 ms, VAT 1 s): VAT UNAVAILABLE once the timeout passed, MANUAL_REVIEW, #21b; the run waits for the timeout but not for the slow check")
   void vatTimeout() {
-    Registered r = h.givenOpenRequest("C-4001");
-    h.registry.allMatch().delayVat(Duration.ofSeconds(4));
+    EmployerHarness fast = new EmployerHarness(SHORT_TIMEOUT);
+    Registered r = fast.givenOpenRequest("C-4001");
+    fast.registry.allMatch().delayVat(Duration.ofSeconds(1));
 
     long start = System.nanoTime();
-    h.worker.runOnce();
+    fast.worker.runOnce();
     Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
-    assertThat(elapsed).isLessThan(Duration.ofMillis(3900));
-    VerificationCaseView v = h.openCase(r.employerId());
+    assertThat(elapsed)
+        .isGreaterThanOrEqualTo(SHORT_TIMEOUT.registryTimeout())
+        .isLessThan(Duration.ofMillis(900));
+    VerificationCaseView v = fast.openCase(r.employerId());
     assertThat(v.state()).isEqualTo("MANUAL_REVIEW");
     assertThat(v.autoCheckResult())
         .containsEntry("vatNumber", "UNAVAILABLE")
         .containsEntry("registrationNumber", "MATCH")
         .containsEntry("mobile", "MATCH");
-    assertThat(h.events(EmployerVerificationFailed.class, r.employerId()))
+    assertThat(fast.events(EmployerVerificationFailed.class, r.employerId()))
         .containsExactly(new EmployerVerificationFailed(r.employerId(), "REGISTRY_UNAVAILABLE"));
+    assertThat(fast.unitWatch.violations()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC05-A29 a VAT check that answers within the timeout (100 ms of 300 ms) counts: all MATCH -> VERIFIED (AUTO)")
+  void vatWithinTimeout() {
+    EmployerHarness fast = new EmployerHarness(SHORT_TIMEOUT);
+    Registered r = fast.givenOpenRequest("C-4002");
+    fast.registry.allMatch().delayVat(Duration.ofMillis(100));
+
+    fast.worker.runOnce();
+
+    assertThat(fast.latestRequest(r.employerId()).state()).isEqualTo(VerificationState.VERIFIED);
+    assertThat(fast.events(EmployerVerified.class, r.employerId())).hasSize(1);
+    assertThat(fast.unitWatch.violations()).isEmpty();
   }
 
   @Test
@@ -221,7 +259,8 @@ class AutomaticVerificationAcceptanceTest {
     Registered r = h.givenOpenRequest("C-5001");
     h.verificationRequests.unreachable(r.employerId());
 
-    Throwable ignored = catchThrowable(h.worker::runOnce);
+    // The worker may propagate or log the crash; either is fine (A32 asserts the state after it).
+    Throwable unused = catchThrowable(h.worker::runOnce);
 
     h.verificationRequests.reachable(r.employerId());
     assertThat(h.registry.calls("reg")).hasSize(1);
@@ -238,7 +277,6 @@ class AutomaticVerificationAcceptanceTest {
     assertThat(h.registry.calls("reg")).hasSize(2);
     assertThat(h.openCase(r.employerId()).state()).isEqualTo("MANUAL_REVIEW");
     assertThat(h.events(EmployerVerificationFailed.class, r.employerId())).hasSize(1);
-    assertThat(ignored == null || ignored instanceof RuntimeException).isTrue();
   }
 
   @Test

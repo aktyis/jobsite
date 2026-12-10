@@ -13,7 +13,7 @@ public final class WatchingExecutor implements Executor {
   private final NoUnitWatch watch;
   private final ExecutorService delegate =
       Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "employer-registry-test");
+        Thread t = new Thread(r, NoUnitWatch.REGISTRY_THREAD);
         t.setDaemon(true);
         return t;
       });

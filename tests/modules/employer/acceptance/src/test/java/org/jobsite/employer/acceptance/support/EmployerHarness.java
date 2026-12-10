@@ -101,37 +101,17 @@ public final class EmployerHarness {
   public final FakeDocumentStore documents = new FakeDocumentStore(clock);
   public final FakeTaxonomyReader taxonomy = new FakeTaxonomyReader();
 
-  public final EmployerDependencies deps =
-      new EmployerDependencies(
-          employers,
-          verificationRequests,
-          iam,
-          registry,
-          documents,
-          taxonomy,
-          registryExecutor,
-          EmployerSettings.defaults(),
-          clock,
-          ids,
-          events);
-
-  public final InMemoryBus bus = InMemoryBus.of(EmployerApplicationModule.handlers(deps));
-  public final EmployerMembershipReader membershipReader =
-      EmployerApplicationModule.membershipReader(bus);
-  public final EmployerPublicProfileReader publicProfileReader =
-      EmployerApplicationModule.publicProfileReader(bus);
-  public final VerificationOfficerCommands officer =
-      EmployerApplicationModule.verificationOfficerCommands(bus);
-  public final EmployerVerificationReader verificationReader =
-      EmployerApplicationModule.verificationReader(bus, bus);
-  public final EmployerAdminCommands adminCommands = EmployerApplicationModule.adminCommands(bus);
-  public final EmployerAdminReader adminReader = EmployerApplicationModule.adminReader(bus);
-  public final VerificationAutoCheckWorker worker =
-      EmployerApplicationModule.autoCheckWorker(deps, bus, bus);
-  public final VerificationStatusReconciler reconciler =
-      EmployerApplicationModule.reconciler(deps, bus, bus);
-  public final EmployerVerificationProcess verificationProcess =
-      EmployerApplicationModule.verificationProcess(bus);
+  public final EmployerDependencies deps;
+  public final InMemoryBus bus;
+  public final EmployerMembershipReader membershipReader;
+  public final EmployerPublicProfileReader publicProfileReader;
+  public final VerificationOfficerCommands officer;
+  public final EmployerVerificationReader verificationReader;
+  public final EmployerAdminCommands adminCommands;
+  public final EmployerAdminReader adminReader;
+  public final VerificationAutoCheckWorker worker;
+  public final VerificationStatusReconciler reconciler;
+  public final EmployerVerificationProcess verificationProcess;
 
   /** Envelopes of incoming events, ids far from the module's own sequence. */
   public final EnvelopeFactory envelopes =
@@ -141,6 +121,34 @@ public final class EmployerHarness {
   private final AtomicLong users = new AtomicLong(0xB0001L);
 
   public EmployerHarness() {
+    this(EmployerSettings.defaults());
+  }
+
+  /** The module with other settings (e.g. a short registry timeout, T-BC05-A29). */
+  public EmployerHarness(EmployerSettings settings) {
+    deps =
+        new EmployerDependencies(
+            employers,
+            verificationRequests,
+            iam,
+            registry,
+            documents,
+            taxonomy,
+            registryExecutor,
+            settings,
+            clock,
+            ids,
+            events);
+    bus = InMemoryBus.of(EmployerApplicationModule.handlers(deps));
+    membershipReader = EmployerApplicationModule.membershipReader(bus);
+    publicProfileReader = EmployerApplicationModule.publicProfileReader(bus);
+    officer = EmployerApplicationModule.verificationOfficerCommands(bus);
+    verificationReader = EmployerApplicationModule.verificationReader(bus, bus);
+    adminCommands = EmployerApplicationModule.adminCommands(bus);
+    adminReader = EmployerApplicationModule.adminReader(bus);
+    worker = EmployerApplicationModule.autoCheckWorker(deps, bus, bus);
+    reconciler = EmployerApplicationModule.reconciler(deps, bus, bus);
+    verificationProcess = EmployerApplicationModule.verificationProcess(bus);
     unitWatch.watch(bus::insideUnit);
   }
 

@@ -57,7 +57,7 @@ public final class FakeGovernmentRegistry implements GovernmentRegistry {
 
   @Override
   public CheckOutcome checkRegistrationNumber(RegistrationNumber n) {
-    watch.check("checkRegistrationNumber");
+    watch.checkRegistryCall("checkRegistrationNumber");
     synchronized (this) {
       calls.add("reg:" + n.value());
       if (failure != null) {
@@ -69,7 +69,7 @@ public final class FakeGovernmentRegistry implements GovernmentRegistry {
 
   @Override
   public CheckOutcome checkVatNumber(VatNumber n) {
-    watch.check("checkVatNumber");
+    watch.checkRegistryCall("checkVatNumber");
     Duration delay;
     CheckOutcome answer;
     synchronized (this) {
@@ -93,7 +93,7 @@ public final class FakeGovernmentRegistry implements GovernmentRegistry {
 
   @Override
   public CheckOutcome checkMobile(CompanyId companyId, MobileNumber m) {
-    watch.check("checkMobile");
+    watch.checkRegistryCall("checkMobile");
     synchronized (this) {
       calls.add("mobile:" + companyId.value() + ":" + m.value());
       if (failure != null) {

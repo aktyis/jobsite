@@ -1,17 +1,23 @@
 package org.jobsite.employer.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.ByteArrayInputStream;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.jobsite.buildingblocks.domain.Error;
+import org.jobsite.buildingblocks.sharedkernel.DocumentId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.employer.application.command.AddMemberCommand;
+import org.jobsite.employer.application.command.UploadCompanyDocumentCommand;
+import org.jobsite.employer.domain.model.CompanyDocumentType;
 import org.jobsite.employer.domain.model.MembershipRole;
 import org.jobsite.employer.integration.support.EmployerIntegrationTest;
 import org.jobsite.employer.integration.support.FakeUpstreamTaxonomyReader;
@@ -268,5 +274,216 @@ class RestEndpointsIT extends EmployerIntegrationTest {
                 .content(
                     "{\"userAccountId\":\"" + UUID.randomUUID() + "\",\"role\":\"RECRUITER\"}"));
     assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(201);
+  }
+
+  private DocumentId givenDocument(Registered r) {
+    return assertSuccess(
+        commands.send(
+            new UploadCompanyDocumentCommand(
+                r.employerId(),
+                CompanyDocumentType.REGISTRATION_CERTIFICATE,
+                "Certificate",
+                "application/pdf",
+                64,
+                new ByteArrayInputStream(new byte[64]),
+                r.ownerActor())));
+  }
+
+  private static MockMultipartFile pdf() {
+    return new MockMultipartFile("file", "c.pdf", "application/pdf", new byte[64]);
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC05-21 AC-BC05-02 OWNER on the document paths: multipart POST with type + displayName -> 201 CompanyDocumentView; GET …/url -> 200 {url, expiresAt}; DELETE -> 204")
+  void ownerDocumentPaths() throws Exception {
+    Registered r = registerActive(newCompanyId());
+    String base = BASE + "/" + r.employerId().value() + "/documents";
+
+    MockHttpServletResponse created =
+        call(
+            multipart(base)
+                .file(pdf())
+                .param("type", "VAT_CERTIFICATE")
+                .param("displayName", "VAT certificate")
+                .header(STUB_HEADER, owner(r)));
+    assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+    assertThat(body(created).path("type").asText()).isEqualTo("VAT_CERTIFICATE");
+    assertThat(body(created).path("displayName").asText()).isEqualTo("VAT certificate");
+    String id = body(created).path("documentId").asText();
+
+    MockHttpServletResponse url = call(get(base + "/" + id + "/url").header(STUB_HEADER, owner(r)));
+    assertThat(url.getStatus()).as(url.getContentAsString()).isEqualTo(200);
+    assertThat(body(url).path("url").asText()).contains(id);
+    assertThat(body(url).path("expiresAt").asText()).isNotBlank();
+
+    assertThat(call(delete(base + "/" + id).header(STUB_HEADER, owner(r))).getStatus())
+        .isEqualTo(204);
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC05-22 Q-BC05-P14 every /documents path refuses RECRUITER and JOB_SEEKER with 403 (GET …/url _FORBIDDEN; POST/PUT/DELETE _NOT_OWNER for the RECRUITER) and the guest with 401; nothing is stored or deleted")
+  void documentPathsRefuseNonOwners() throws Exception {
+    Registered r = registerActive(newCompanyId());
+    DocumentId doc = givenDocument(r);
+    String recruiter = stubUser(recruiterOf(r), "EMPLOYER_RECRUITER", false);
+    String seeker = stubUser(new UserAccountId(UUID.randomUUID()), "JOB_SEEKER", false);
+    String base = BASE + "/" + r.employerId().value() + "/documents";
+    String one = base + "/" + doc.value();
+    dls.reset();
+
+    assertProblem(
+        call(get(one + "/url").header(STUB_HEADER, recruiter)), 403, "EMPLOYER_FORBIDDEN");
+    assertProblem(
+        call(
+            multipart(base)
+                .file(pdf())
+                .param("type", "OTHER")
+                .param("displayName", "x")
+                .header(STUB_HEADER, recruiter)),
+        403,
+        "EMPLOYER_NOT_OWNER");
+    assertProblem(
+        call(multipart(HttpMethod.PUT, one).file(pdf()).header(STUB_HEADER, recruiter)),
+        403,
+        "EMPLOYER_NOT_OWNER");
+    assertProblem(call(delete(one).header(STUB_HEADER, recruiter)), 403, "EMPLOYER_NOT_OWNER");
+
+    assertThat(call(get(one + "/url").header(STUB_HEADER, seeker)).getStatus()).isEqualTo(403);
+    assertThat(
+            call(multipart(base)
+                    .file(pdf())
+                    .param("type", "OTHER")
+                    .param("displayName", "x")
+                    .header(STUB_HEADER, seeker))
+                .getStatus())
+        .isEqualTo(403);
+    assertThat(
+            call(multipart(HttpMethod.PUT, one).file(pdf()).header(STUB_HEADER, seeker))
+                .getStatus())
+        .isEqualTo(403);
+    assertThat(call(delete(one).header(STUB_HEADER, seeker)).getStatus()).isEqualTo(403);
+
+    assertThat(call(get(one + "/url")).getStatus()).isEqualTo(401);
+    assertThat(
+            call(multipart(base).file(pdf()).param("type", "OTHER").param("displayName", "x"))
+                .getStatus())
+        .isEqualTo(401);
+    assertThat(call(multipart(HttpMethod.PUT, one).file(pdf())).getStatus()).isEqualTo(401);
+    assertThat(call(delete(one)).getStatus()).isEqualTo(401);
+
+    assertThat(dls.requests()).isEmpty();
+    assertThat(dls.deleted()).isEmpty();
+    assertThat(dls.signedTtls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "B-1 INV-04 INV-12 the OWNER of employer B on employer A over REST: PUT profile, PUT step-2, PUT logo, POST images, POST documents, DELETE document, POST members, DELETE member, POST verification-requests -> 403 EMPLOYER_NOT_OWNER; A unchanged")
+  void ownerOfAnotherEmployerRefused() throws Exception {
+    Registered a = registerActive(newCompanyId());
+    DocumentId doc = givenDocument(a);
+    UserAccountId recruiter = recruiterOf(a);
+    Registered b = registerActive(newCompanyId());
+    String other = owner(b);
+    String base = BASE + "/" + a.employerId().value();
+    String profile =
+        "{\"name\":\"Hijacked\",\"industryCode\":\""
+            + FakeUpstreamTaxonomyReader.INDUSTRY
+            + "\",\"companySizeCode\":\""
+            + FakeUpstreamTaxonomyReader.SIZE
+            + "\"}";
+    String step2 =
+        "{\"website\":\"https://evil.test\",\"industryCode\":\""
+            + FakeUpstreamTaxonomyReader.INDUSTRY
+            + "\",\"companySizeCode\":\""
+            + FakeUpstreamTaxonomyReader.SIZE
+            + "\",\"address\":{\"governorate\":\"Gaza\",\"locality\":\"Rimal\",\"line\":\"1\"},"
+            + "\"description\":{\"text\":\"x\",\"language\":\"en\"}}";
+    long outboxBefore =
+        count(
+            "SELECT count(*) FROM employer.outbox WHERE aggregate_id = ?",
+            a.employerId().value().toString());
+    dls.reset();
+    iam.reset();
+
+    List<RequestBuilder> writes =
+        List.of(
+            put(base + "/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(profile)
+                .header(STUB_HEADER, other),
+            put(base + "/registration/step-2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(step2)
+                .header(STUB_HEADER, other),
+            multipart(HttpMethod.PUT, base + "/logo")
+                .file(new MockMultipartFile("file", "l.png", "image/png", new byte[64]))
+                .header(STUB_HEADER, other),
+            multipart(base + "/images")
+                .file(new MockMultipartFile("file", "i.png", "image/png", new byte[64]))
+                .header(STUB_HEADER, other),
+            multipart(base + "/documents")
+                .file(pdf())
+                .param("type", "OTHER")
+                .param("displayName", "x")
+                .header(STUB_HEADER, other),
+            delete(base + "/documents/" + doc.value()).header(STUB_HEADER, other),
+            post(base + "/members")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userAccountId\":\"" + UUID.randomUUID() + "\",\"role\":\"OWNER\"}")
+                .header(STUB_HEADER, other),
+            delete(base + "/members/" + recruiter.value()).header(STUB_HEADER, other),
+            post(base + "/verification-requests").header(STUB_HEADER, other));
+    for (RequestBuilder w : writes) {
+      assertProblem(call(w), 403, "EMPLOYER_NOT_OWNER");
+    }
+
+    assertThat(employerColumn(a.employerId(), "name")).isEqualTo("Acme " + a.companyId());
+    assertThat(employerColumn(a.employerId(), "logo_document_id")).isNull();
+    assertThat(
+            count(
+                "SELECT count(*) FROM employer.employer_membership WHERE employer_id = ?",
+                a.employerId().value()))
+        .isEqualTo(2);
+    assertThat(
+            count(
+                "SELECT count(*) FROM employer.company_document WHERE employer_id = ?",
+                a.employerId().value()))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM employer.outbox WHERE aggregate_id = ?",
+                a.employerId().value().toString()))
+        .isEqualTo(outboxBefore);
+    assertThat(dls.requests()).isEmpty();
+    assertThat(dls.deleted()).isEmpty();
+    assertThat(iam.calls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "package §12 POST verification-requests by the OWNER of an UNVERIFIED employer -> 202 {verificationStatus PENDING, requestState AUTO_CHECK_PENDING}; DELETE members: the only OWNER -> 409 EMPLOYER_LAST_OWNER, a non-member -> 404 EMPLOYER_NOT_MEMBER")
+  void reverificationAndMemberDeleteStatuses() throws Exception {
+    Registered r = registerManualReview(newCompanyId());
+    assertSuccess(
+        officer.reject(r.employerId(), new UserAccountId(UUID.randomUUID()), "docs invalid"));
+    String base = BASE + "/" + r.employerId().value();
+
+    MockHttpServletResponse accepted =
+        call(post(base + "/verification-requests").header(STUB_HEADER, owner(r)));
+    assertThat(accepted.getStatus()).as(accepted.getContentAsString()).isEqualTo(202);
+    assertThat(body(accepted).path("verificationStatus").asText()).isEqualTo("PENDING");
+    assertThat(body(accepted).path("requestState").asText()).isEqualTo("AUTO_CHECK_PENDING");
+
+    assertProblem(
+        call(delete(base + "/members/" + r.owner().value()).header(STUB_HEADER, owner(r))),
+        409,
+        "EMPLOYER_LAST_OWNER");
+    assertProblem(
+        call(delete(base + "/members/" + UUID.randomUUID()).header(STUB_HEADER, owner(r))),
+        404,
+        "EMPLOYER_NOT_MEMBER");
   }
 }

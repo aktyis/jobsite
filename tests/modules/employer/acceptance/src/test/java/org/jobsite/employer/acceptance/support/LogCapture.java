@@ -3,6 +3,7 @@ package org.jobsite.employer.acceptance.support;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,23 @@ public final class LogCapture implements AutoCloseable {
     return List.copyOf(appender.list).stream()
         .map(e -> new Line(e.getLevel().toString(), e.getFormattedMessage()))
         .toList();
+  }
+
+  /**
+   * Every captured event as text: level, formatted message, arguments' rendering and the messages
+   * of an attached throwable chain (so personal data inside a logged exception is seen too).
+   */
+  public List<String> texts() {
+    return List.copyOf(appender.list).stream().map(LogCapture::text).toList();
+  }
+
+  private static String text(ILoggingEvent e) {
+    StringBuilder b = new StringBuilder(e.getLevel().toString()).append(' ');
+    b.append(e.getFormattedMessage());
+    for (IThrowableProxy t = e.getThrowableProxy(); t != null; t = t.getCause()) {
+      b.append(" | ").append(t.getClassName()).append(": ").append(t.getMessage());
+    }
+    return b.toString();
   }
 
   /** WARN (or higher) lines whose message contains {@code text}. */
