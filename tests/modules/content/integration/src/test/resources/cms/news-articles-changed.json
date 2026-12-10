@@ -1,0 +1,292 @@
+{
+  "data": [
+    {
+      "id": 120,
+      "attributes": {
+        "slug": "cms-fresh-article",
+        "kind": "NEWS",
+        "title": "Fresh from the CMS",
+        "summary": "Summary: Fresh from the CMS",
+        "body": "<p>Just published.</p>",
+        "categories": [
+          "platform"
+        ],
+        "tags": [
+          "new"
+        ],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-08T09:59:00.000Z",
+        "publishedAt": "2026-12-08T09:59:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 101,
+      "attributes": {
+        "slug": "vocational-training-week",
+        "kind": "NEWS",
+        "title": "Vocational training week opens",
+        "summary": "Summary: Vocational training week opens",
+        "body": "<p>Free courses for young people.</p>",
+        "categories": [
+          "training"
+        ],
+        "tags": [
+          "vocational"
+        ],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [
+          {
+            "id": 1,
+            "type": "IMAGE",
+            "url": "https://cdn.jobsite.example/media/fair.png",
+            "altText": "Fair hall",
+            "captionsUrl": null,
+            "transcript": null
+          }
+        ],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-07T08:00:00.000Z",
+        "publishedAt": "2026-12-07T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1101,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1101,
+      "attributes": {
+        "slug": "vocational-training-week",
+        "kind": "NEWS",
+        "title": "أسبوع التدريب المهني ينطلق",
+        "summary": "Summary: أسبوع التدريب المهني ينطلق",
+        "body": "<p>دورات مجانية للشباب.</p>",
+        "categories": [
+          "training"
+        ],
+        "tags": [
+          "vocational"
+        ],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [
+          {
+            "id": 1,
+            "type": "IMAGE",
+            "url": "https://cdn.jobsite.example/media/fair.png",
+            "altText": "Fair hall",
+            "captionsUrl": null,
+            "transcript": null
+          }
+        ],
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-07T08:00:00.000Z",
+        "publishedAt": "2026-12-07T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 101,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 103,
+      "attributes": {
+        "slug": "ict-jobs-fair",
+        "kind": "NEWS",
+        "title": "ICT jobs fair next month",
+        "summary": "Summary: ICT jobs fair next month",
+        "body": "<p>Meet software employers.</p>",
+        "categories": [
+          "events"
+        ],
+        "tags": [
+          "ict"
+        ],
+        "audienceRoles": [
+          "JOB_SEEKER"
+        ],
+        "sectorCodes": [
+          "ICT"
+        ],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-05T08:00:00.000Z",
+        "publishedAt": "2026-12-05T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 105,
+      "attributes": {
+        "slug": "employer-hiring-subsidy",
+        "kind": "NEWS",
+        "title": "Hiring subsidy for employers",
+        "summary": "Summary: Hiring subsidy for employers",
+        "body": "<p>Apply before the end of the quarter.</p>",
+        "categories": [
+          "employers"
+        ],
+        "tags": [
+          "subsidy"
+        ],
+        "audienceRoles": [
+          "EMPLOYER"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-03T08:00:00.000Z",
+        "publishedAt": "2026-12-03T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1105,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1105,
+      "attributes": {
+        "slug": "employer-hiring-subsidy",
+        "kind": "NEWS",
+        "title": "دعم التوظيف لأصحاب العمل",
+        "summary": "Summary: دعم التوظيف لأصحاب العمل",
+        "body": "<p>قدم قبل نهاية الربع.</p>",
+        "categories": [
+          "employers"
+        ],
+        "tags": [
+          "subsidy"
+        ],
+        "audienceRoles": [
+          "EMPLOYER"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-03T08:00:00.000Z",
+        "publishedAt": "2026-12-03T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 105,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 106,
+      "attributes": {
+        "slug": "interview-preparation",
+        "kind": "CAREER_ADVICE",
+        "title": "Preparing for an interview",
+        "summary": "Summary: Preparing for an interview",
+        "body": "<p>Practise with a mock interview.</p>",
+        "categories": [
+          "career"
+        ],
+        "tags": [
+          "interview"
+        ],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-02T08:00:00.000Z",
+        "publishedAt": "2026-12-02T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 107,
+      "attributes": {
+        "slug": "draft-cms-announcement",
+        "kind": "NEWS",
+        "title": "Training draft (not published)",
+        "summary": "Summary: Training draft (not published)",
+        "body": "<p>Draft training news.</p>",
+        "categories": [
+          "training"
+        ],
+        "tags": [
+          "vocational"
+        ],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-12-08T07:00:00.000Z",
+        "publishedAt": null,
+        "localizations": {
+          "data": []
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 8
+    }
+  }
+}

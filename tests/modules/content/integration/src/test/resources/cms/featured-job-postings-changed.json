@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "id": 511,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000f",
+        "displayOrder": 1,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 1
+    }
+  }
+}

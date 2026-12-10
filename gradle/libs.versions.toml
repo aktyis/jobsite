@@ -24,6 +24,9 @@ tika = "3.4.0"
 aws-sdk = "2.59.4"
 commons-csv = "1.14.1"
 jacoco = "0.8.13"
+# BC-06 (Q-BC06-PL-17): OWASP 20261110.1 released 2026-11-11, WireMock 3.13.2 released 2025-11-14 (both >= 2 weeks old at 2026-12-08).
+owasp-html-sanitizer = "20261110.1"
+wiremock = "3.13.2"
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
@@ -70,6 +73,9 @@ tika-parsers = { module = "org.apache.tika:tika-parsers-standard-package", versi
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 # S3BlobStorage / S3PresignedUrlIssuer (Q-BC03-PL-03); version from aws-sdk-bom (use platform(libs.aws.sdk.bom)).
 aws-sdk-s3 = { module = "software.amazon.awssdk:s3" }
+# BC-06 RichTextSanitizer (OwaspRichTextSanitizer) and ContentCache (CaffeineContentCache), Q-BC06-PL-04/17; Caffeine version from the Spring Boot BOM.
+owasp-html-sanitizer = { module = "com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer", version.ref = "owasp-html-sanitizer" }
+caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
 # TikaTesseractExtractionEngine (Q-BC03-PL-04) uses tika-core + tika-parsers above; the Tesseract binary comes from the OS (host Dockerfile).
 
 # Tests
@@ -80,6 +86,8 @@ opensearch-testcontainers = { module = "org.opensearch:opensearch-testcontainers
 testcontainers-minio = { module = "org.testcontainers:minio" }
 # System.Logger -> SLF4J bridge for log capture in acceptance tests (Q-BC03-PL-08); version from the Spring Boot BOM.
 slf4j-jdk-platform-logging = { module = "org.slf4j:slf4j-jdk-platform-logging" }
+# WireMock CMS for the BC-06 HeadlessCmsContentReader integration tests (Q-BC06-PL-16/17); standalone jar = shaded Jetty.
+wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj = { module = "org.assertj:assertj-core" }
