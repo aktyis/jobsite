@@ -1,7 +1,7 @@
 {
-  "project": "JobSite – AI-Driven Job Matching Platform (Phase 1)",
+  "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-10",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -69,7 +69,7 @@
           "batch": 4,
           "agents": [
             "architect: Foundations revision",
-            "planners: BC-01…BC-15 revisions"
+            "planners: BC-01\u2026BC-15 revisions"
           ],
           "status": "DONE"
         }
@@ -94,7 +94,7 @@
           "agent": "architect",
           "status": "DONE",
           "commit": "82a199a",
-          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); §J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
+          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); \u00a7J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
           "openQuestions": "P1-ARCH-Q1..Q9 (build/reviews/P1.arch-rules.md)"
         },
         {
@@ -102,7 +102,7 @@
           "agent": "test-designer",
           "status": "DONE",
           "verified": "2026-12-01 orchestrator: GATE red PASS (both source sets, buildingblocks symbols only); test-auditor APPROVE on re-review; KERNEL locked; 184 tests",
-          "decisions": "questions.md §K"
+          "decisions": "questions.md \u00a7K"
         },
         {
           "id": "1.4",
@@ -117,7 +117,7 @@
           "agent": "code-reviewer+architect",
           "status": "DONE",
           "verified": "2026-12-01 code-reviewer APPROVE + architect APPROVE on re-review (fix loop 1); gates all KERNEL/mutation KERNEL 96%/smoke PASS",
-          "decisions": "questions.md §L"
+          "decisions": "questions.md \u00a7L"
         }
       ],
       "gateResult": "G1 PASSED 2026-12-01"
@@ -148,7 +148,7 @@
           "what": "G2 errata: contract code + kernel (CX-02, replay prod) and package texts"
         }
       ],
-      "gateResult": "G2 PASSED 2026-12-03 (questions.md §N)",
+      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)",
       "contractsFrozen": "2026-12-03"
     },
     {
@@ -185,8 +185,8 @@
       "status": "DONE",
       "slices": [],
       "testsLocked": "2026-12-07",
-      "note": "Open for wave gate: P3-BC01-S5 (re-enrollment proof), locked-test items I08/I11; Phase 4: P3-BC01-KC, S8, R5",
-      "mutation": "848/1004 (84%)",
+      "note": "G-W1 follow-ups DONE 2026-12-10 (S5 re-enrollment proof, I08/I11 strengthened; 636f8f6). Phase 4: P3-BC01-KC (+ G-W1 CR-S1), S8, R5; Phase 5: P3-GW1-CR-S2",
+      "mutation": "867/1023 (84%)",
       "doneAt": "2026-12-08",
       "reviews": "code APPROVE (loop 2), arch APPROVE (loop 1)"
     },
@@ -199,9 +199,9 @@
       "status": "DONE",
       "slices": [],
       "testsLocked": "2026-12-03",
-      "mutation": "913/1022 (89%)",
+      "mutation": "937/1052 (89%)",
       "reviews": "code APPROVE, arch APPROVE",
-      "note": "Open for wave-1 gate: P3-BC02-S1 (retired items mutable), P3-BC02-MUT-D2 (replacedBy ignored); R1 SHOULD (log integrity violations) carried to Phase 4",
+      "note": "Open for wave-1 gate: P3-BC02-S1 (retired items mutable), P3-BC02-MUT-D2 (replacedBy ignored); R1 SHOULD (log integrity violations) carried to Phase 4; G-W1 follow-ups DONE 2026-12-10 (RETIRED final, no replacedBy on reference retire; 636f8f6)",
       "doneAt": "2026-12-07"
     },
     {
@@ -406,7 +406,7 @@
       "status": "TODO"
     }
   ],
-  "wavePlanStatus": "DRAFT – approve at G0",
+  "wavePlanStatus": "DRAFT \u2013 approve at G0",
   "openBlocking": [],
   "eventVersioning": "additive-only (Q-PROC-01, 2026-11-30)",
   "deferred": [
@@ -416,7 +416,7 @@
     "G0": {
       "status": "PASSED",
       "date": "2026-11-30",
-      "record": "build/questions.md §H, §I"
+      "record": "build/questions.md \u00a7H, \u00a7I"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
