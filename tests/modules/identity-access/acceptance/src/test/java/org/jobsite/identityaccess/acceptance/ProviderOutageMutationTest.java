@@ -62,7 +62,7 @@ class ProviderOutageMutationTest {
   void verifyMfaOutageNeverLocks() {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     Actor self = TestActors.jobSeeker(id);
-    assertSuccess(iam.bus.send(new EnrollMfaCommand(self)));
+    assertSuccess(iam.bus.send(new EnrollMfaCommand(self, null)));
     assertSuccess(iam.bus.send(new ConfirmMfaEnrollmentCommand(self, VALID_TOTP)));
     String challenge =
         ((LogInOutcome.MfaRequired) assertSuccess(iam.logIn(EMAIL, PASSWORD))).mfaChallengeToken();

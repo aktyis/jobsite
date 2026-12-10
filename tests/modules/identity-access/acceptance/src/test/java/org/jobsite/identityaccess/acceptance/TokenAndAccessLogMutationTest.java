@@ -112,7 +112,7 @@ class TokenAndAccessLogMutationTest {
   void challengeSecretsAreRandom() {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     Actor self = TestActors.jobSeeker(id);
-    assertSuccess(iam.bus.send(new EnrollMfaCommand(self)));
+    assertSuccess(iam.bus.send(new EnrollMfaCommand(self, null)));
     assertSuccess(iam.bus.send(new ConfirmMfaEnrollmentCommand(self, VALID_TOTP)));
 
     String first =

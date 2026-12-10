@@ -190,7 +190,7 @@ class AccessLogIT extends IdentityAccessIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC01-I08 AC-BC01-21 AC-BC01-22 a non-ADMIN calling GET /admin/access-log-entries gets 403 COMMON_FORBIDDEN and a PERMISSION_DENIED row is written for that user; ADMIN without MFA gets 403 COMMON_MFA_REQUIRED")
+      "T-BC01-I08 AC-BC01-21 AC-BC01-22 a non-ADMIN calling GET /admin/access-log-entries gets 403 COMMON_FORBIDDEN and a PERMISSION_DENIED row is written for that user; ADMIN without MFA gets 403 COMMON_MFA_REQUIRED and a PERMISSION_DENIED row is written for the admin too (G-W1-BC01-I08-I11)")
   void permissionDenied() throws Exception {
     Login seeker = givenActiveSeeker();
     Instant end = clock.instant().plusSeconds(60);
@@ -205,11 +205,18 @@ class AccessLogIT extends IdentityAccessIntegrationTest {
                       return r;
                     }))
             .andReturn();
+    // the admin account is shared by every test: count its denial rows from this source IP only
+    String noMfaIp = "198.51.100.45";
+    long adminDenialsBefore = adminDenialsFrom(noMfaIp);
     MvcResult noMfa =
         mvc.perform(
                 get("/api/v1/admin/access-log-entries" + range)
                     .header(
-                        STUB_HEADER, TestActors.ADMIN_ACCOUNT.value() + ";roles=ADMIN;mfa=false"))
+                        STUB_HEADER, TestActors.ADMIN_ACCOUNT.value() + ";roles=ADMIN;mfa=false")
+                    .with(r -> {
+                      r.setRemoteAddr(noMfaIp);
+                      return r;
+                    }))
             .andReturn();
 
     assertThat(forbidden.getResponse().getStatus()).isEqualTo(403);
@@ -233,6 +240,30 @@ class AccessLogIT extends IdentityAccessIntegrationTest {
     assertThat(row.get("occurred_at")).isNotNull();
     assertThat(row.get("ip")).isEqualTo("192.0.2.44");
     assertThat(row.get("outcome")).isEqualTo("FAILURE");
+    // COMMON_MFA_REQUIRED is a permission denial too (AC-BC01-22): one row for the admin
+    await(Duration.ofSeconds(5)).until(() -> adminDenialsFrom(noMfaIp) == adminDenialsBefore + 1);
+    Map<String, Object> adminRow =
+        jdbc.sql(
+                "SELECT outcome, detail_code FROM identity_access.access_log_entry"
+                    + " WHERE user_account_id = :u AND event_type = 'PERMISSION_DENIED'"
+                    + " AND host(source_ip) = :ip ORDER BY occurred_at DESC LIMIT 1")
+            .param("u", TestActors.ADMIN_ACCOUNT.value())
+            .param("ip", noMfaIp)
+            .query()
+            .singleRow();
+    assertThat(adminRow.get("outcome")).isEqualTo("FAILURE");
+    // Q-BC01-P04: the detail is the error code of the refusal
+    assertThat(adminRow.get("detail_code")).isEqualTo("COMMON_MFA_REQUIRED");
+  }
+
+  private long adminDenialsFrom(String ip) {
+    return jdbc.sql(
+            "SELECT count(*) FROM identity_access.access_log_entry WHERE user_account_id = :u"
+                + " AND event_type = 'PERMISSION_DENIED' AND host(source_ip) = :ip")
+        .param("u", TestActors.ADMIN_ACCOUNT.value())
+        .param("ip", ip)
+        .query(Long.class)
+        .single();
   }
 
   @Test

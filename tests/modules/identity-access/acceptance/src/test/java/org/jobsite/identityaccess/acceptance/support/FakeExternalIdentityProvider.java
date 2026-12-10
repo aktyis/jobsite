@@ -51,12 +51,37 @@ public final class FakeExternalIdentityProvider implements ExternalIdentityProvi
   private final List<UserAccountId> deleted = new ArrayList<>();
   private final List<UserAccountId> sessionRevocations = new ArrayList<>();
   private final List<Issued> issued = new ArrayList<>();
+  private final Map<UserAccountId, Integer> totpEnrollmentsBegun = new LinkedHashMap<>();
+  private final java.util.Set<UserAccountId> totpCodeUsed = new java.util.HashSet<>();
   private int createUserCalls;
   private boolean unavailable;
+  private boolean totpReplayGuard;
 
   /** Every following call fails with PROVIDER_UNAVAILABLE until switched back. */
   public synchronized void setUnavailable(boolean unavailable) {
     this.unavailable = unavailable;
+  }
+
+  /**
+   * Models the last-step replay guard of the real adapters (INV-BC01-22): once on, {@link
+   * #verifyTotp} accepts {@link #VALID_TOTP} only once per user; a second use is a replay and fails
+   * {@code IDENTITY_ACCESS_MFA_CODE_INVALID}. Off by default, so the older tests may reuse the
+   * code.
+   */
+  public synchronized void setTotpReplayGuard(boolean on) {
+    this.totpReplayGuard = on;
+    this.totpCodeUsed.clear();
+  }
+
+  /** How many pending TOTP secrets were created for {@code id} ({@link #beginTotpEnrollment}). */
+  public synchronized int totpEnrollmentsBegun(UserAccountId id) {
+    return totpEnrollmentsBegun.getOrDefault(id, 0);
+  }
+
+  /** Whether {@code id} has a confirmed TOTP factor. */
+  public synchronized boolean isTotpConfirmed(UserAccountId id) {
+    FakeUser user = users.get(id);
+    return user != null && user.totpConfirmed;
   }
 
   public synchronized boolean hasUser(UserAccountId id) {
@@ -174,6 +199,7 @@ public final class FakeExternalIdentityProvider implements ExternalIdentityProvi
     if (unavailable) {
       return unavailableResult();
     }
+    totpEnrollmentsBegun.merge(id, 1, Integer::sum);
     return Result.success(
         new MfaEnrollment(
             "otpauth://totp/JobSite:" + id + "?secret=" + TOTP_SECRET + "&issuer=JobSite",
@@ -200,6 +226,9 @@ public final class FakeExternalIdentityProvider implements ExternalIdentityProvi
     }
     FakeUser user = users.get(id);
     if (user == null || !user.totpConfirmed || !VALID_TOTP.equals(code)) {
+      return invalidTotp();
+    }
+    if (totpReplayGuard && !totpCodeUsed.add(id)) {
       return invalidTotp();
     }
     return Result.success();

@@ -223,7 +223,7 @@ class StaffAndMfaAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker("lina@example.ps", "+970599000111");
     Actor self = TestActors.jobSeeker(id);
 
-    MfaEnrollmentView view = assertSuccess(iam.bus.send(new EnrollMfaCommand(self)));
+    MfaEnrollmentView view = assertSuccess(iam.bus.send(new EnrollMfaCommand(self, null)));
     assertThat(view.otpauthUri()).startsWith("otpauth://totp/");
     assertFailure(
         iam.bus.send(new ConfirmMfaEnrollmentCommand(self, "000000")),

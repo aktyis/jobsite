@@ -25,7 +25,9 @@ import org.testcontainers.utility.MountableFile;
  * jobsite.adapters.identity-provider=keycloak}, on a Testcontainers Keycloak with realm {@code
  * jobsite} imported from {@code keycloak/jobsite-realm.json} (confidential client {@code
  * jobsite-iam}, service account with realm-management user rights, brute-force detection off per
- * BC01-Q02). Run with {@code ./gradlew :tests-identity-access-integration:keycloakTest}.
+ * BC01-Q02), with its own {@code jobsite.identity-access.mfa-secret} for the TOTP secrets
+ * (G-W1-BC01-I08-I11, code review S7c). Run with {@code ./gradlew
+ * :tests-identity-access-integration:keycloakTest}.
  */
 @Tag("keycloak")
 @Tag("BC-01")
@@ -40,6 +42,8 @@ import org.testcontainers.utility.MountableFile;
       "jobsite.identity-access.keycloak.realm=jobsite",
       "jobsite.identity-access.keycloak.client-id=jobsite-iam",
       "jobsite.identity-access.keycloak.client-secret=it-secret",
+      // G-W1-BC01-I08-I11: a dedicated TOTP encryption secret, not derived from the client secret
+      "jobsite.identity-access.mfa-secret=it-mfa-secret-0123456789abcdef",
       "jobsite.identity-access.public-base-url=http://localhost:8080",
       "jobsite.identity-access.bootstrap-admin.email=bootstrap-admin@jobsite.test",
       "jobsite.identity-access.bootstrap-admin.mobile=+970599999990"

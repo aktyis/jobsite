@@ -27,8 +27,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Mutation-kill test T2 (build/reviews/BC-02.mutation.md): rename and retire of reference items
- * (INV-04, INV-05, AC-03, AC-04, AC-13, AC-19). Per P3-BC02-MUT-D2 the {@code replacedBy} of a
- * reference-item retire is validated but not stored, so only the validation is asserted.
+ * (INV-04, INV-05, AC-03, AC-04, AC-13, AC-19). Since G-W1-BC02-REPLACEDBY a reference-item retire
+ * takes no {@code replacedBy} (any non-blank value fails TAXONOMY_REPLACEMENT_INVALID, AC-BC02-21;
+ * replaces P3-BC02-MUT-D2 "validated, not stored").
  */
 @Tag("BC-02")
 class ReferenceListMutationTest {
@@ -80,7 +81,7 @@ class ReferenceListMutationTest {
     assertSuccess(
         tax.bus.send(
             new ProposeRetireCommand(
-                TaxonomyItemType.REFERENCE_ITEM, "EDUCATION_LEVEL:DIPLOMA", "BACHELOR", ADMIN)));
+                TaxonomyItemType.REFERENCE_ITEM, "EDUCATION_LEVEL:DIPLOMA", null, ADMIN)));
     tax.givenPublished();
 
     assertThat(tax.events.eventsOfType(TaxonomyUpdated.class))
