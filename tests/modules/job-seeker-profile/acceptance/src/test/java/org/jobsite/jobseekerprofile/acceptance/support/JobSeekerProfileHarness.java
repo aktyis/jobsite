@@ -142,6 +142,9 @@ public final class JobSeekerProfileHarness {
   public final EnvelopeFactory envelopes =
       new EnvelopeFactory(clock, new SequentialIdGenerator(0x10000));
 
+  /** Ids the test side invents (parsed-resume ids of #11), reproducible across runs (N-4). */
+  private final SequentialIdGenerator testIds = new SequentialIdGenerator(0x20000);
+
   // ------------------------------------------------------------------ registration
 
   public RegisterJobSeekerCommand registration(String email, String mobile) {
@@ -257,7 +260,7 @@ public final class JobSeekerProfileHarness {
     return bus.deliver(
         PARSING_FAILED_HANDLER,
         envelopes.envelope(
-            new ResumeParsingFailed(id, resumeId.value(), UUID.randomUUID(), "UNREADABLE")));
+            new ResumeParsingFailed(id, resumeId.value(), testIds.newUuid(), "UNREADABLE")));
   }
 
   // ------------------------------------------------------------------ taxonomy

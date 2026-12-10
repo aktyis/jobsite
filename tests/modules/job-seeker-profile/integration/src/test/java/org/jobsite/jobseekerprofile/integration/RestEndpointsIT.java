@@ -7,19 +7,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
+import org.jobsite.jobseekerprofile.application.process.AccountDeletionReconciler;
+import org.jobsite.jobseekerprofile.contracts.events.PurgeContext;
 import org.jobsite.jobseekerprofile.domain.model.ProfileSection;
+import org.jobsite.jobseekerprofile.integration.support.AccountDeletionItSupport;
 import org.jobsite.jobseekerprofile.integration.support.ItSections;
-import org.jobsite.jobseekerprofile.integration.support.JobSeekerProfileIntegrationTest;
 import org.jobsite.jobseekerprofile.integration.support.StubDocumentStore;
 import org.jobsite.jobseekerprofile.integration.support.StubTaxonomyReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -33,7 +38,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * local 413/415/422 mappings (Q-BC04-PL-01, -09, -10, -14). HTTP parts of AC-BC04-01, 02, 04, 05,
  * 10, 15, 26, 33, 36, 41, 50, 55.
  */
-class RestEndpointsIT extends JobSeekerProfileIntegrationTest {
+class RestEndpointsIT extends AccountDeletionItSupport {
+
+  @Autowired AccountDeletionReconciler reconciler;
 
   private static final String BASE = "/api/v1";
 
@@ -337,13 +344,38 @@ class RestEndpointsIT extends JobSeekerProfileIntegrationTest {
 
   @Test
   @DisplayName(
-      "AC-BC04-55 GET /admin/account-deletions: ADMIN+MFA → 200 page; ADMIN without MFA → 403 COMMON_MFA_REQUIRED; JOB_SEEKER → 403 COMMON_FORBIDDEN; size=101 → 400 COMMON_VALIDATION_FAILED")
+      "AC-BC04-55 GET /admin/account-deletions (package §12 path, not the Saga Catalog's /account-deletions): a STALLED deletion as ADMIN+MFA → 200 row with jobSeekerId, state, legalDeadlineAt, acknowledgedContexts, missingContexts, retryCount, lastRetryAt, escalatedAt and no personal-data keys; ADMIN without MFA → 403 COMMON_MFA_REQUIRED; JOB_SEEKER → 403 COMMON_FORBIDDEN; size=101 → 400 COMMON_VALIDATION_FAILED")
   void adminDeletions() throws Exception {
-    String path = BASE + "/admin/account-deletions?state=STALLED&page=0&size=20";
+    String email = newEmail();
+    JobSeekerId id = givenDeletionStarted(givenActiveSeeker(email, newMobile()));
+    givenAcks(id, EnumSet.of(PurgeContext.CVA));
+    clock.advance(Duration.ofHours(72).plusMinutes(1));
+    reconciler.run();
+    String path = BASE + "/admin/account-deletions?state=STALLED&page=0&size=100";
 
     MockHttpServletResponse ok = perform(get(path), adminHeader(true), null);
+
     assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
-    assertThat(ok.getContentAsString()).doesNotContain("@example.ps");
+    JsonNode row = null;
+    for (JsonNode item : body(ok).path("items")) {
+      if (item.path("jobSeekerId").asText().equals(id.value().toString())) {
+        row = item;
+      }
+    }
+    assertThat(row).as("STALLED row of %s in %s", id, ok.getContentAsString()).isNotNull();
+    assertThat(row.path("state").asText()).isEqualTo("STALLED");
+    assertThat(row.has("legalDeadlineAt")).isTrue();
+    assertThat(row.has("deadlineAt")).isTrue();
+    assertThat(row.has("escalatedAt")).isTrue();
+    assertThat(row.path("lastRetryAt").isNull()).isFalse();
+    assertThat(row.path("retryCount").asInt()).isEqualTo(1);
+    assertThat(texts(row.path("acknowledgedContexts"), null)).containsExactly("CVA");
+    assertThat(texts(row.path("missingContexts"), null))
+        .containsExactlyInAnyOrder("MR", "JD", "ACT", "APP", "IAM", "DLS");
+    assertThat(row.has("email")).isFalse();
+    assertThat(row.has("firstName")).isFalse();
+    assertThat(row.has("mobile")).isFalse();
+    assertThat(ok.getContentAsString()).doesNotContain(email);
     assertProblem(perform(get(path), adminHeader(false), null), 403, "COMMON_MFA_REQUIRED");
     assertProblem(
         perform(get(path), seekerHeader(givenActiveSeeker()), null), 403, "COMMON_FORBIDDEN");

@@ -17,14 +17,15 @@ import org.slf4j.LoggerFactory;
  * Captures every log line written while it is open (plan S8, Q-BC03-PL-08): SLF4J/Logback (and
  * {@code System.Logger}, which {@code slf4j-jdk-platform-logging} routes to SLF4J) at TRACE, plus
  * {@code java.util.logging}. Each captured line is the formatted message, the raw arguments and the
- * messages of any attached throwable chain.
+ * messages of any attached throwable chain, together with its level ({@code TRACE}, {@code DEBUG},
+ * {@code INFO}, {@code WARN}, {@code ERROR}; JUL levels mapped onto these).
  */
 public final class LogCapture implements AutoCloseable {
 
   private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
   private final Level previousLevel = root.getLevel();
   private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
-  private final List<String> julLines = new ArrayList<>();
+  private final List<Line> julLines = new ArrayList<>();
   private final java.util.logging.Logger julRoot = LogManager.getLogManager().getLogger("");
   private final java.util.logging.Level previousJulLevel = julRoot.getLevel();
   private final Handler julHandler =
@@ -39,7 +40,7 @@ public final class LogCapture implements AutoCloseable {
             for (Throwable t = record.getThrown(); t != null; t = t.getCause()) {
               sb.append(' ').append(t);
             }
-            julLines.add(sb.toString());
+            julLines.add(new Line(julLevel(record.getLevel()), sb.toString()));
           }
         }
 
@@ -59,9 +60,29 @@ public final class LogCapture implements AutoCloseable {
     julRoot.addHandler(julHandler);
   }
 
-  /** Every captured line. */
-  public List<String> lines() {
-    List<String> lines = new ArrayList<>();
+  /** One captured line with its level. */
+  public record Line(String level, String text) {}
+
+  private static String julLevel(java.util.logging.Level level) {
+    int v = level.intValue();
+    if (v >= java.util.logging.Level.SEVERE.intValue()) {
+      return "ERROR";
+    }
+    if (v >= java.util.logging.Level.WARNING.intValue()) {
+      return "WARN";
+    }
+    if (v >= java.util.logging.Level.INFO.intValue()) {
+      return "INFO";
+    }
+    if (v >= java.util.logging.Level.FINE.intValue()) {
+      return "DEBUG";
+    }
+    return "TRACE";
+  }
+
+  /** Every captured line with its level. */
+  public List<Line> entries() {
+    List<Line> lines = new ArrayList<>();
     for (ILoggingEvent e : List.copyOf(appender.list)) {
       StringBuilder sb = new StringBuilder(e.getFormattedMessage());
       if (e.getArgumentArray() != null) {
@@ -70,12 +91,22 @@ public final class LogCapture implements AutoCloseable {
       for (IThrowableProxy t = e.getThrowableProxy(); t != null; t = t.getCause()) {
         sb.append(' ').append(t.getClassName()).append(": ").append(t.getMessage());
       }
-      lines.add(sb.toString());
+      lines.add(new Line(e.getLevel().toString(), sb.toString()));
     }
     synchronized (julLines) {
       lines.addAll(julLines);
     }
     return lines;
+  }
+
+  /** Every captured line (any level). */
+  public List<String> lines() {
+    return entries().stream().map(Line::text).toList();
+  }
+
+  /** The captured lines of one level ({@code "WARN"}, {@code "ERROR"}, ...). */
+  public List<String> lines(String level) {
+    return entries().stream().filter(l -> l.level().equals(level)).map(Line::text).toList();
   }
 
   @Override

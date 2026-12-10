@@ -91,13 +91,15 @@ class AccountDeletionReconcilerAcceptanceTest {
     jsp.events.clear();
 
     List<String> lines;
+    List<String> warnings;
     try (LogCapture logs = new LogCapture()) {
       jsp.reconciler.run();
       lines = logs.lines();
+      warnings = logs.lines("WARN");
     }
 
     assertThat(state(id)).isEqualTo(AccountDeletionState.STALLED);
-    assertThat(lines)
+    assertThat(warnings)
         .filteredOn(l -> l.contains("missing=[APP, IAM]"))
         .isNotEmpty()
         .allSatisfy(l -> assertThat(l).contains(id.value().toString()));
@@ -121,6 +123,36 @@ class AccountDeletionReconcilerAcceptanceTest {
     assertThat(r.retryCount()).isEqualTo(1);
     assertThat(r.lastRetryAt()).isEqualTo(now);
     assertThat(r.missingContexts()).containsExactlyInAnyOrder(APP, IAM);
+
+    // B-1: the re-published #8 comes back to BC-04's own start handler (BC-04 subscribes to its
+    // own #8, package §8.2): it must not reset the process (state, acks, deadline, origin ids).
+    Published again = republished().get(0);
+    assertSuccess(
+        jsp.deliverStart(
+            jsp.envelopes.envelope(
+                (AccountDeletionRequested) again.event(),
+                again.context().correlationId(),
+                again.context().causationId())));
+    AccountDeletionAdminDto afterRedelivery = row(id);
+    assertThat(afterRedelivery.state()).isEqualTo(AccountDeletionState.STALLED);
+    assertThat(afterRedelivery.acknowledgedContexts())
+        .containsExactlyInAnyOrder(CVA, MR, JD, ACT, DLS);
+    assertThat(afterRedelivery.retryCount()).isEqualTo(1);
+    assertThat(afterRedelivery.requestedAt()).isEqualTo(T0);
+    assertThat(afterRedelivery.deadlineAt()).isEqualTo(T0.plus(ACK_TIMEOUT));
+    assertThat(afterRedelivery.legalDeadlineAt()).isEqualTo(T0.plus(Duration.ofDays(30)));
+
+    jsp.events.clear();
+    jsp.clock.set(now.plus(Duration.ofHours(24)));
+    jsp.reconciler.run();
+    assertThat(republished())
+        .as("the next re-publish still points at the ORIGINAL #8 (Q-BC04-PL-04)")
+        .singleElement()
+        .satisfies(p -> {
+          assertThat(p.context().causationId()).isEqualTo(origin.eventId());
+          assertThat(p.context().correlationId()).isEqualTo(origin.correlationId());
+        });
+    assertThat(row(id).retryCount()).isEqualTo(2);
   }
 
   @Test
@@ -196,23 +228,74 @@ class AccountDeletionReconcilerAcceptanceTest {
     jsp.clock.set(firstRun);
 
     List<String> lines;
+    List<String> errors;
     try (LogCapture logs = new LogCapture()) {
       jsp.reconciler.run();
       jsp.clock.advance(Duration.ofMinutes(15));
       jsp.reconciler.run();
       lines = logs.lines();
+      errors = logs.lines("ERROR");
     }
 
     String legalDeadline = T0.plus(Duration.ofDays(30)).toString();
-    assertThat(lines.stream().filter(l -> l.contains(legalDeadline)).toList())
-        .as("exactly one escalation ERROR naming legalDeadlineAt")
+    assertThat(errors)
+        .as("exactly one escalation ERROR over both runs")
         .singleElement()
-        .satisfies(l -> assertThat(l).contains(id.value().toString()).contains("MR"));
+        .satisfies(l ->
+            assertThat(l)
+                .contains(id.value().toString())
+                .contains("missing=[MR, JD, ACT, APP, IAM]")
+                .contains(legalDeadline));
+    assertThat(lines)
+        .allSatisfy(l ->
+            assertThat(l)
+                .doesNotContain(EMAIL)
+                .doesNotContain(MOBILE)
+                .doesNotContain(FIRST)
+                .doesNotContain(LAST));
     assertThat(jsp.metrics.escalatedCounter()).isEqualTo(1);
     AccountDeletionAdminDto r = row(id);
     assertThat(r.escalatedAt()).isEqualTo(firstRun);
     assertThat(r.legalDeadlineAt()).isEqualTo(T0.plus(Duration.ofDays(30)));
     assertThat(r.state()).isEqualTo(AccountDeletionState.STALLED);
+  }
+
+  @Test
+  @DisplayName(
+      "T-SAGA-AccountDeletion-09 AC-BC04-54 boundary: at requestedAt + 7 d − 1 min the STALLED process is not escalated (no ERROR, counter 0, escalatedAt null)")
+  void notYetEscalated() {
+    JobSeekerId id = jsp.givenActiveSeeker();
+    jsp.givenDeletionStarted(id);
+    jsp.clock.set(T0.plus(Duration.ofDays(7)).minus(Duration.ofMinutes(1)));
+
+    List<String> errors;
+    try (LogCapture logs = new LogCapture()) {
+      jsp.reconciler.run();
+      errors = logs.lines("ERROR");
+    }
+
+    assertThat(state(id)).isEqualTo(AccountDeletionState.STALLED);
+    assertThat(row(id).escalatedAt()).isNull();
+    assertThat(jsp.metrics.escalatedCounter()).isZero();
+    assertThat(errors).isEmpty();
+  }
+
+  @Test
+  @DisplayName("AC-BC04-54 a COMPLETED process older than 7 d is never escalated or re-published")
+  void completedNeverEscalated() {
+    JobSeekerId id = jsp.givenActiveSeeker();
+    jsp.givenDeletionStarted(id);
+    jsp.givenAcks(id, CVA, MR, JD, ACT, APP, IAM, DLS);
+    jsp.clock.set(T0.plus(Duration.ofDays(8)));
+    jsp.reconciler.run();
+    jsp.events.clear();
+
+    jsp.reconciler.run();
+
+    assertThat(state(id)).isEqualTo(AccountDeletionState.COMPLETED);
+    assertThat(row(id).escalatedAt()).isNull();
+    assertThat(jsp.metrics.escalatedCounter()).isZero();
+    assertThat(republished()).isEmpty();
   }
 
   @Test

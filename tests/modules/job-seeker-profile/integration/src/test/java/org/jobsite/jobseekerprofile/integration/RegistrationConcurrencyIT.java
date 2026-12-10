@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -70,12 +71,19 @@ class RegistrationConcurrencyIT extends JobSeekerProfileIntegrationTest {
         .isOne();
     JobSeekerId winner =
         results.stream().filter(Result::isSuccess).findFirst().orElseThrow().value();
-    assertThat(identityProvider.deleted())
-        .as("the loser's unactivated IAM account is compensated, never the winner's")
-        .doesNotContain(new UserAccountId(winner.value()));
-    assertThat(identityProvider.created())
-        .filteredOn(a -> identityProvider.deleted().contains(a))
-        .hasSizeGreaterThanOrEqualTo(1);
+    List<UserAccountId> newlyCreated = new ArrayList<>(identityProvider.created());
+    newlyCreated.removeAll(createdBefore);
+    List<UserAccountId> newlyDeleted = new ArrayList<>(identityProvider.deleted());
+    newlyDeleted.removeAll(deletedBefore);
+    assertThat(newlyCreated).as("both registrations provisioned an IAM account").hasSize(2);
+    UserAccountId loserAccount =
+        newlyCreated.stream()
+            .filter(a -> !a.equals(new UserAccountId(winner.value())))
+            .findFirst()
+            .orElseThrow();
+    assertThat(newlyDeleted)
+        .as("exactly the loser's unactivated IAM account is compensated")
+        .containsExactly(loserAccount);
   }
 
   @Test

@@ -106,7 +106,7 @@ class OutboxTransactionIT extends JobSeekerProfileIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC04-I08 two concurrent edits of the same seeker (different sections) both read version v: no lost update — every successful edit is persisted, a loser fails only with a concurrency error after the retry, and version advances once per success at least")
+      "T-BC04-I08 two concurrent edits of the same seeker (different sections) both read version v and both queue behind a row lock: the loser hits the optimistic lock and the handler retries, so both succeed, both sections are persisted, version = v + 2 and 2 new ProfileUpdated rows (no lost update)")
   void optimisticLock() throws Exception {
     JobSeekerId id = givenActiveSeeker();
     long v = version(id);
@@ -134,12 +134,14 @@ class OutboxTransactionIT extends JobSeekerProfileIntegrationTest {
                   new EditProfileSectionCommand(
                       id, ProfileSection.SKILLS, ItSections.skills(StubTaxonomyReader.SQL))));
       try {
+        // Both UPDATEs must be queued behind the row lock (first on the transaction id, second on
+        // the tuple) so that both handlers really read version v before either can write.
         await(Duration.ofSeconds(15))
             .until(() ->
                 count(
-                        "SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid"
-                            + " WHERE NOT l.granted AND a.query ILIKE '%job_seeker%'")
-                    >= 1);
+                        "SELECT count(*) FROM pg_locks"
+                            + " WHERE NOT granted AND locktype IN ('transactionid', 'tuple')")
+                    >= 2);
       } finally {
         blocker.rollback();
       }
@@ -149,20 +151,12 @@ class OutboxTransactionIT extends JobSeekerProfileIntegrationTest {
       pool.shutdownNow();
     }
 
+    assertSuccess(results.get(0));
+    assertSuccess(results.get(1));
     MyProfileDto p = assertSuccess(queryBus.ask(new GetMyProfileQuery(id)));
-    long successes = results.stream().filter(Result::isSuccess).count();
-    assertThat(successes).isGreaterThanOrEqualTo(1);
-    if (results.get(0).isSuccess()) {
-      assertThat(p.education()).extracting(e -> e.institution()).containsExactly("An-Najah");
-    } else {
-      assertThat(results.get(0).error().code()).contains("CONCURRENT");
-    }
-    if (results.get(1).isSuccess()) {
-      assertThat(p.skills()).extracting(s -> s.skillCode()).containsExactly(StubTaxonomyReader.SQL);
-    } else {
-      assertThat(results.get(1).error().code()).contains("CONCURRENT");
-    }
-    assertThat(version(id)).isGreaterThanOrEqualTo(v + successes);
-    assertThat(outbox(id, "ProfileUpdated")).hasSize(updatesBefore + (int) successes);
+    assertThat(p.education()).extracting(e -> e.institution()).containsExactly("An-Najah");
+    assertThat(p.skills()).extracting(s -> s.skillCode()).containsExactly(StubTaxonomyReader.SQL);
+    assertThat(version(id)).isEqualTo(v + 2);
+    assertThat(outbox(id, "ProfileUpdated")).hasSize(updatesBefore + 2);
   }
 }

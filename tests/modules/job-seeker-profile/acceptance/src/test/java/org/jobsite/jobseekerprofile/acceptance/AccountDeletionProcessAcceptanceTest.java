@@ -1,6 +1,9 @@
 package org.jobsite.jobseekerprofile.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jobsite.jobseekerprofile.acceptance.support.FakeTaxonomyReader.DEVELOPER;
+import static org.jobsite.jobseekerprofile.acceptance.support.FakeTaxonomyReader.FORKLIFT;
+import static org.jobsite.jobseekerprofile.acceptance.support.FakeTaxonomyReader.IT;
 import static org.jobsite.jobseekerprofile.acceptance.support.FakeTaxonomyReader.JAVA;
 import static org.jobsite.jobseekerprofile.acceptance.support.JobSeekerProfileHarness.EMAIL;
 import static org.jobsite.jobseekerprofile.acceptance.support.JobSeekerProfileHarness.MOBILE;
@@ -16,22 +19,29 @@ import static org.jobsite.jobseekerprofile.contracts.events.PurgeContext.JD;
 import static org.jobsite.jobseekerprofile.contracts.events.PurgeContext.MR;
 
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Currency;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.domain.ErrorKind;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.ContractType;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
+import org.jobsite.buildingblocks.sharedkernel.Location;
+import org.jobsite.buildingblocks.sharedkernel.WorkArrangement;
 import org.jobsite.buildingblocks.testing.TestActors;
 import org.jobsite.jobseekerprofile.acceptance.support.Codes;
 import org.jobsite.jobseekerprofile.acceptance.support.JobSeekerProfileHarness;
 import org.jobsite.jobseekerprofile.acceptance.support.Sections;
 import org.jobsite.jobseekerprofile.application.command.AddSupplementaryDocumentCommand;
 import org.jobsite.jobseekerprofile.application.command.ApplyParseSuggestionsCommand;
+import org.jobsite.jobseekerprofile.application.command.DeactivateJobSeekerCommand;
 import org.jobsite.jobseekerprofile.application.command.EnablePublicProfileLinkCommand;
+import org.jobsite.jobseekerprofile.application.command.SetJobPreferencesCommand;
 import org.jobsite.jobseekerprofile.application.query.AccountDeletionAdminDto;
 import org.jobsite.jobseekerprofile.application.query.AccountDeletionStatusDto;
 import org.jobsite.jobseekerprofile.application.query.GetAccountDeletionStatusQuery;
@@ -42,10 +52,12 @@ import org.jobsite.jobseekerprofile.contracts.events.PurgeContext;
 import org.jobsite.jobseekerprofile.contracts.events.SeekerDataPurged;
 import org.jobsite.jobseekerprofile.domain.model.AccountStatus;
 import org.jobsite.jobseekerprofile.domain.model.ExtractedField;
+import org.jobsite.jobseekerprofile.domain.model.JobPreference;
 import org.jobsite.jobseekerprofile.domain.model.JobSeeker;
 import org.jobsite.jobseekerprofile.domain.model.ProfileSection;
 import org.jobsite.jobseekerprofile.domain.model.PublicField;
 import org.jobsite.jobseekerprofile.domain.model.ResumeId;
+import org.jobsite.jobseekerprofile.domain.model.SalaryRange;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -163,6 +175,27 @@ class AccountDeletionProcessAcceptanceTest {
 
   @Test
   @DisplayName(
+      "T-SAGA-AccountDeletion-01 package §8.2 Q-BC04-PL-04 IN_PROGRESS with CVA and MR acked + #8 re-delivered (new eventId, later requestedAt): Success, still IN_PROGRESS with both acks, requestedAt and deadlineAt unchanged")
+  void redeliveredStartKeepsAcks() {
+    JobSeekerId id = jsp.givenActiveSeeker();
+    jsp.givenDeletionStarted(id);
+    jsp.givenAcks(id, CVA, MR);
+    jsp.clock.advance(Duration.ofHours(30));
+
+    assertSuccess(
+        jsp.deliverStart(
+            jsp.envelopes.envelope(new AccountDeletionRequested(id, jsp.clock.instant()))));
+
+    AccountDeletionStatusDto s = status(id);
+    assertThat(s.state()).isEqualTo(AccountDeletionState.IN_PROGRESS);
+    assertThat(s.acknowledgedContexts()).containsExactlyInAnyOrder(CVA, MR);
+    assertThat(s.requestedAt()).isEqualTo(T0);
+    assertThat(adminRow(id).deadlineAt()).isEqualTo(T0.plus(Duration.ofHours(72)));
+    assertThat(adminRow(id).retryCount()).isZero();
+  }
+
+  @Test
+  @DisplayName(
       "T-BC04-A13 T-SAGA-AccountDeletion-10 AC-BC04-45 INV-BC04-13 process with 6 acks + #46(IAM): COMPLETED with completedAt, exactly one #53(requestedAt, completedAt) in that unit, and the seeker is still DELETION_REQUESTED (no MarkJobSeekerDeleted from the ack handler)")
   void seventhAck() {
     JobSeekerId id = jsp.givenActiveSeeker();
@@ -218,11 +251,32 @@ class AccountDeletionProcessAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC04-A31 T-SAGA-AccountDeletion-04 AC-BC04-53 INV-BC04-15 own #53 → seeker DELETED, personal data, entries, documents, suggestions, decisions and public link cleared; the same #53 delivered again → Success, no change, no event")
+      "T-BC04-A31 T-SAGA-AccountDeletion-04 AC-BC04-53 INV-BC04-15 own #53 → seeker DELETED, personal data (name, contact, gender, addresses, salary, bio, statement, social links, preferences, deactivation reason), every entry list, documents, resume, suggestions, decisions and public link cleared; the same #53 delivered again → Success, no change, no event")
   void markDeleted() {
     JobSeekerId id = jsp.givenActiveSeeker();
     jsp.givenSection(id, ProfileSection.SKILLS, Sections.skills(JAVA));
     jsp.givenSection(id, ProfileSection.EDUCATION, Sections.education("Birzeit University"));
+    jsp.givenSection(id, ProfileSection.EXPERIENCE, Sections.experience("Acme", DEVELOPER));
+    jsp.givenSection(id, ProfileSection.TRAINING, Sections.training(FORKLIFT, "Forklift"));
+    jsp.givenSection(id, ProfileSection.RECENT_SALARY, Sections.salary("4500"));
+    jsp.givenSection(id, ProfileSection.ADDRESSES, Sections.addresses("RAMALLAH"));
+    jsp.givenSection(
+        id,
+        ProfileSection.SOCIAL_AND_BIO,
+        Sections.socialAndBio("https://www.linkedin.com/in/lina"));
+    assertSuccess(
+        jsp.bus.send(
+            new SetJobPreferencesCommand(
+                id,
+                new JobPreference(
+                    Set.of(ContractType.FULL_TIME),
+                    Set.of(IT),
+                    Set.of(new Location("RAMALLAH", null)),
+                    new SalaryRange(
+                        new BigDecimal("3000"),
+                        new BigDecimal("6000"),
+                        Currency.getInstance("ILS")),
+                    Set.of(WorkArrangement.HYBRID)))));
     assertSuccess(jsp.bus.send(new EnablePublicProfileLinkCommand(id, Set.of(PublicField.NAME))));
     assertSuccess(
         jsp.bus.send(
@@ -240,6 +294,7 @@ class AccountDeletionProcessAcceptanceTest {
     assertSuccess(jsp.deliverResumeParsed(id, r, parsed, 2));
     assertSuccess(
         jsp.bus.send(new ApplyParseSuggestionsCommand(id, List.of(f1), List.of(), List.of())));
+    assertSuccess(jsp.bus.send(new DeactivateJobSeekerCommand(id, "moving abroad", false, true)));
     jsp.givenDeletionStarted(id);
     jsp.givenAcks(id, PurgeContext.values());
     EventEnvelope<AccountDeletionCompleted> completed = jsp.ownDeletionCompleted(id);
@@ -253,7 +308,22 @@ class AccountDeletionProcessAcceptanceTest {
     assertThat(s.contact()).isNull();
     assertThat(s.gender()).isNull();
     assertThat(s.educationEntries()).isEmpty();
+    assertThat(s.experienceEntries()).isEmpty();
+    assertThat(s.trainingEntries()).isEmpty();
     assertThat(s.skillEntries()).isEmpty();
+    assertThat(s.recentSalary()).isNull();
+    assertThat(s.currentAddress()).isNull();
+    assertThat(s.permanentAddress()).isNull();
+    assertThat(s.socialLinks()).isEmpty();
+    assertThat(s.bio()).isNull();
+    assertThat(s.personalStatement()).isNull();
+    assertThat(s.deactivation()).isNull();
+    assertThat(String.valueOf(s.preferences()))
+        .as("preferences reset to empty")
+        .doesNotContain("RAMALLAH")
+        .doesNotContain("HYBRID")
+        .doesNotContain("FULL_TIME")
+        .doesNotContain("3000");
     assertThat(s.supplementaryDocuments()).isEmpty();
     assertThat(s.currentResume()).isNull();
     assertThat(s.pendingSuggestions()).isEmpty();
