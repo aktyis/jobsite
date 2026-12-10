@@ -59,6 +59,8 @@ class RegistrationConcurrencyIT extends JobSeekerProfileIntegrationTest {
       "T-BC04-I03 AC-BC04-02 two concurrent registrations with the same email: one succeeds, the other fails on uq_job_seeker_email → _EMAIL_TAKEN; its IAM account is deleted; one row")
   void sameEmail() throws Exception {
     String email = newEmail();
+    List<UserAccountId> createdBefore = identityProvider.created();
+    List<UserAccountId> deletedBefore = identityProvider.deleted();
 
     List<Result<JobSeekerId>> results =
         registerConcurrently(email, newMobile(), email, newMobile());
