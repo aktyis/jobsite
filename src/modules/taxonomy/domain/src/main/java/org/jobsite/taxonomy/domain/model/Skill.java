@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
+import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.LocalizedText;
 import org.jobsite.buildingblocks.sharedkernel.SkillCode;
@@ -109,10 +110,16 @@ public final class Skill extends CatalogItem<SkillCode> {
         version());
   }
 
-  /** Replaces the synonyms (SYNONYM_CHANGED). */
-  public void changeSynonyms(Collection<LocalizedTerm> newSynonyms, TaxonomyVersion version) {
+  /** Replaces the synonyms (SYNONYM_CHANGED). A RETIRED skill refuses (INV-BC02-04). */
+  public Result<Void> changeSynonyms(
+      Collection<LocalizedTerm> newSynonyms, TaxonomyVersion version) {
+    Result<Void> changeable = canChange();
+    if (changeable.isFailure()) {
+      return changeable;
+    }
     this.synonyms = LocalizedTerm.distinct(newSynonyms);
     touch(version);
+    return Result.success();
   }
 
   /** Whether one of the synonyms has this language and normalized form. */

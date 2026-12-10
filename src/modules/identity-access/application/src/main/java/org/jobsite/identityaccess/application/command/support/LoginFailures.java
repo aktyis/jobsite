@@ -43,23 +43,28 @@ public final class LoginFailures {
    *
    * <p>Arch N-10: the caller's transaction must not have written or locked the account row before
    * this call; the {@code REQUIRES_NEW} unit would wait for it forever (self-deadlock).
+   *
+   * @return {@code true} if this failure locked the account ({@code false} also when it could not
+   *     be stored)
    */
-  public void count(
+  public boolean count(
       AccessEventType type,
       UserAccountId accountId,
       String sourceIp,
       String userAgent,
       String detailCode) {
     try {
-      kit.independent().run(() -> countLocked(type, accountId, sourceIp, userAgent, detailCode));
+      return kit.independent()
+          .run(() -> countLocked(type, accountId, sourceIp, userAgent, detailCode));
     } catch (RuntimeException e) {
       LOG.log(
           System.Logger.Level.ERROR,
           "failed login of " + accountId + " not counted: " + e.getClass().getName());
+      return false;
     }
   }
 
-  private void countLocked(
+  private boolean countLocked(
       AccessEventType type,
       UserAccountId accountId,
       String sourceIp,
@@ -69,7 +74,7 @@ public final class LoginFailures {
         .append(type, accountId, null, sourceIp, userAgent, AccessOutcome.FAILURE, detailCode);
     UserAccount account = kit.accounts().lockById(accountId).orElse(null);
     if (account == null) {
-      return;
+      return false;
     }
     boolean locked = account.recordFailedLogin(kit.settings().lockout(), kit.now());
     kit.accounts().save(account);
@@ -85,5 +90,6 @@ public final class LoginFailures {
               null);
       DomainEventTranslator.publish(account, kit.events());
     }
+    return locked;
   }
 }

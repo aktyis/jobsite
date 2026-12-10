@@ -89,10 +89,29 @@ public final class ReferenceList extends AggregateRoot<ReferenceListKey> {
     return check;
   }
 
-  /** Checks a change of order and/or attributes ({@code null} = unchanged). */
-  public Result<Void> canChange(ReferenceCode code, Integer order, Map<String, String> attributes) {
-    if (!items.containsKey(code.value())) {
+  /**
+   * Checks that the item exists and still accepts a change: a RETIRED item is final (INV-BC02-04,
+   * G-W1-BC02-RETIRED) → {@code TAXONOMY_ITEM_ALREADY_RETIRED}.
+   */
+  public Result<Void> canRename(ReferenceCode code) {
+    ReferenceItem item = items.get(code.value());
+    if (item == null) {
       return Result.failure(TaxonomyErrors.itemNotFound());
+    }
+    if (!item.isActive()) {
+      return Result.failure(TaxonomyErrors.itemAlreadyRetired());
+    }
+    return Result.success();
+  }
+
+  /**
+   * Checks a change of order and/or attributes ({@code null} = unchanged) of an ACTIVE item
+   * (INV-BC02-04, -07, -15).
+   */
+  public Result<Void> canChange(ReferenceCode code, Integer order, Map<String, String> attributes) {
+    Result<Void> changeable = canRename(code);
+    if (changeable.isFailure()) {
+      return changeable;
     }
     if (attributes != null) {
       Result<Void> attrs = id().checkAttributes(attributes);
@@ -113,14 +132,13 @@ public final class ReferenceList extends AggregateRoot<ReferenceListKey> {
     return check;
   }
 
-  /** Renames an item. */
+  /** Renames an ACTIVE item (INV-BC02-04). */
   public Result<Void> renameItem(ReferenceCode code, LocalizedText label) {
-    ReferenceItem item = items.get(code.value());
-    if (item == null) {
-      return Result.failure(TaxonomyErrors.itemNotFound());
+    Result<Void> check = canRename(code);
+    if (check.isSuccess()) {
+      items.get(code.value()).rename(label);
     }
-    item.rename(label);
-    return Result.success();
+    return check;
   }
 
   /** Retires an ACTIVE item. */

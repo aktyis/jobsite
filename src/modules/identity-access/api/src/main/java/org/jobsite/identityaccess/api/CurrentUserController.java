@@ -6,6 +6,7 @@ import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.identityaccess.api.dto.ChangePasswordRequest;
 import org.jobsite.identityaccess.api.dto.MfaConfirmationRequest;
 import org.jobsite.identityaccess.api.dto.MfaEnrollmentResponse;
+import org.jobsite.identityaccess.api.dto.MfaEnrollmentStartRequest;
 import org.jobsite.identityaccess.application.command.ChangePasswordCommand;
 import org.jobsite.identityaccess.application.command.ConfirmMfaEnrollmentCommand;
 import org.jobsite.identityaccess.application.command.EnrollMfaCommand;
@@ -49,12 +50,15 @@ public class CurrentUserController {
 
   @PostMapping("/mfa-enrollments")
   @PreAuthorize("isAuthenticated()")
-  public ResponseEntity<Object> enroll(HttpServletRequest request) {
+  public ResponseEntity<Object> enroll(
+      @RequestBody(required = false) MfaEnrollmentStartRequest body, HttpServletRequest request) {
+    String currentCode = body == null ? null : body.currentCode();
     return http.respond(
-        commands.send(new EnrollMfaCommand(http.actor())),
+        commands.send(new EnrollMfaCommand(http.actor(), currentCode)),
         HttpStatus.CREATED,
         v -> new MfaEnrollmentResponse(v.otpauthUri(), v.secretForManualEntry()),
-        request);
+        request,
+        true);
   }
 
   @PostMapping("/mfa-enrollments/confirmations")

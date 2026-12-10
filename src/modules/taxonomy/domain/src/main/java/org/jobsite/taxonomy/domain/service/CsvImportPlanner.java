@@ -162,6 +162,12 @@ public final class CsvImportPlanner {
     }
     boolean renamed = !existing.get().label().equals(label.value());
     boolean synonymsChanged = !LocalizedTerm.sameTerms(existing.get().synonyms(), terms);
+    if (renamed || synonymsChanged) {
+      Result<Void> changeable = existing.get().canChange();
+      if (changeable.isFailure()) {
+        return Result.failure(changeable.error());
+      }
+    }
     if (renamed && synonymsChanged) {
       return Result.failure(TaxonomyErrors.changeConflict());
     }
@@ -274,6 +280,9 @@ public final class CsvImportPlanner {
     boolean renamed = !existing.get().label().equals(label.value());
     boolean changed =
         existing.get().order() != order || !existing.get().attributes().equals(attributes);
+    if ((renamed || changed) && !existing.get().isActive()) {
+      return Result.failure(TaxonomyErrors.itemAlreadyRetired());
+    }
     if (renamed && changed) {
       return Result.failure(TaxonomyErrors.changeConflict());
     }
