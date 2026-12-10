@@ -115,7 +115,33 @@ public final class ContentFixtures {
           + " onclick=\"steal()\">"
           + "<p onmouseover=\"steal()\">Hover text</p>"
           + "<iframe src=\"https://www.youtube.com/embed/abc123\"></iframe>"
-          + "<iframe src=\"https://evil.example/embed/x\"></iframe>";
+          + "<iframe src=\"https://evil.example/embed/x\"></iframe>"
+          // B-1: javascript: URLs (plain, mixed case, entity-encoded) on href / src
+          + "<a href=\"javascript:steal()\">Plain js link</a>"
+          + "<a href=\"JaVaScRiPt:steal()\">Mixed case js link</a>"
+          + "<a href=\"&#106;avascript&#58;steal()\">Encoded js link</a>"
+          + "<a href=\"&#x6A;&#x61;vascript:steal()\">Hex encoded js link</a>"
+          + "<img src=\"javascript:steal()\" alt=\"js image\">"
+          + "<iframe src=\"javascript:steal()\"></iframe>"
+          + "<iframe src=\"JAVASCRIPT:steal()\"></iframe>"
+          // B-1: plugin tags
+          + "<embed src=\"https://evil.example/e.swf\">"
+          + "<object data=\"https://evil.example/o\"><param name=\"x\" value=\"y\"></object>"
+          // B-1: look-alike allow-listed hosts
+          + "<iframe src=\"https://www.youtube.com.evil.example/embed/x\"></iframe>"
+          + "<iframe src=\"https://www.youtube.com@evil.example/embed/x\"></iframe>"
+          + "<iframe src=\"https://www.youtube-nocookie.com.evil.example/embed/x\"></iframe>"
+          + "<iframe src=\"https://evilwww.youtube.com/embed/x\"></iframe>"
+          + "<a href=\"https://jobsite.example/help\">Safe link</a>";
+
+  /** B-1: look-alike hosts of the allow-listed embed hosts (must never be exposed). */
+  public static final List<URI> LOOKALIKE_EMBEDS =
+      List.of(
+          URI.create("https://www.youtube.com.evil.example/embed/x"),
+          URI.create("https://www.youtube.com@evil.example/embed/x"),
+          URI.create("https://www.youtube-nocookie.com.evil.example/embed/x"),
+          URI.create("https://evilwww.youtube.com/embed/x"),
+          URI.create("javascript:steal()"));
 
   // ------------------------------------------------------------------ featured picks (U10)
 
@@ -334,7 +360,16 @@ public final class ContentFixtures {
         new MediaItem(MediaType.IMAGE, IMAGE_URL, "Chart", null, null),
         new MediaItem(MediaType.EMBED, YOUTUBE_EMBED, "Walkthrough", null, null),
         new MediaItem(MediaType.EMBED, FOREIGN_EMBED, "Foreign embed", null, null),
-        new MediaItem(MediaType.VIDEO, VIDEO_BARE, "Uncaptioned video", null, null));
+        new MediaItem(MediaType.VIDEO, VIDEO_BARE, "Uncaptioned video", null, null),
+        lookalike(0),
+        lookalike(1),
+        lookalike(2),
+        lookalike(3),
+        lookalike(4));
+  }
+
+  private static MediaItem lookalike(int i) {
+    return new MediaItem(MediaType.EMBED, LOOKALIKE_EMBEDS.get(i), "Look-alike " + i, null, null);
   }
 
   private static void bilingual(
@@ -500,7 +535,9 @@ public final class ContentFixtures {
         Set.of(AudienceRole.JOB_SEEKER),
         "Building your profile",
         "بناء ملفك الشخصي",
-        "<p>Add your skills.</p><script>track()</script>",
+        "<p>Add your skills.</p><script>track()</script>"
+            + "<a href=\"jaVascript:track()\">Help js link</a>"
+            + "<object data=\"https://evil.example/o\"></object>",
         helpMedia(),
         PublicationStatus.PUBLISHED,
         false,
@@ -631,7 +668,12 @@ public final class ContentFixtures {
             "Narrator: add your skills one by one."),
         new MediaItem(MediaType.EMBED, YOUTUBE_EMBED, "Interactive guide", null, null),
         new MediaItem(MediaType.VIDEO, VIDEO_BARE, "Uncaptioned video", null, null),
-        new MediaItem(MediaType.EMBED, FOREIGN_EMBED, "Foreign embed", null, null));
+        new MediaItem(MediaType.EMBED, FOREIGN_EMBED, "Foreign embed", null, null),
+        lookalike(0),
+        lookalike(1),
+        lookalike(2),
+        lookalike(3),
+        lookalike(4));
   }
 
   private static void help2(
@@ -781,7 +823,8 @@ public final class ContentFixtures {
             PolicyPageKey.PRIVACY_POLICY,
             EN,
             "Privacy policy",
-            "<p>We collect your data for job matching and keep it for two years.</p>",
+            "<p>We collect your data for job matching and keep it for two years.</p>"
+                + "<script>track()</script><p onclick=\"track()\">Contact the data officer.</p>",
             days(30)));
     cms.addPolicyPage(
         new PolicyPage(

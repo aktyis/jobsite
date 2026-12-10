@@ -3,6 +3,7 @@ package org.jobsite.content.acceptance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jobsite.content.acceptance.support.ContentFixtures.FOREIGN_EMBED;
 import static org.jobsite.content.acceptance.support.ContentFixtures.IMAGE_URL;
+import static org.jobsite.content.acceptance.support.ContentFixtures.LOOKALIKE_EMBEDS;
 import static org.jobsite.content.acceptance.support.ContentFixtures.N_AR_ONLY;
 import static org.jobsite.content.acceptance.support.ContentFixtures.N_CONSTRUCTION;
 import static org.jobsite.content.acceptance.support.ContentFixtures.N_CV_TIPS;
@@ -150,7 +151,50 @@ class NewsReadAcceptanceTest {
 
   @Test
   @DisplayName(
-      "AC-BC06-07 INV-05 article media: image and allow-listed embed exposed; foreign embed dropped; uncaptioned video replaced by a PLACEHOLDER without url")
+      "AC-BC06-07 INV-06 javascript: URLs on href and src (plain, mixed case, entity-encoded) are removed; the link text and a safe https link survive")
+  void javascriptUrlsRemoved() {
+    String body =
+        assertSuccess(content.bus.ask(new GetNewsArticle(N_RICH, Language.EN))).bodyHtml();
+
+    assertThat(body).doesNotContainIgnoringCase("javascript");
+    assertThat(body).doesNotContain("&#106;").doesNotContainIgnoringCase("&#x6A;");
+    assertThat(body).doesNotContain("steal()");
+    assertThat(body)
+        .contains("Plain js link")
+        .contains("Mixed case js link")
+        .contains("Encoded js link")
+        .contains("Hex encoded js link");
+    assertThat(body).contains("href=\"https://jobsite.example/help\"").contains("Safe link");
+  }
+
+  @Test
+  @DisplayName("AC-BC06-07 INV-06 <embed> and <object> plugin tags are removed")
+  void pluginTagsRemoved() {
+    String body =
+        assertSuccess(content.bus.ask(new GetNewsArticle(N_RICH, Language.EN))).bodyHtml();
+
+    assertThat(body)
+        .doesNotContainIgnoringCase("<embed")
+        .doesNotContainIgnoringCase("<object")
+        .doesNotContainIgnoringCase("<param")
+        .doesNotContain("e.swf");
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC06-07 INV-06 iframes from look-alike hosts (youtube.com.evil.example, youtube.com@evil.example, youtube-nocookie.com.evil.example, evilwww.youtube.com) are removed; only the exact allow-listed host is kept")
+  void lookalikeHostsRemoved() {
+    String body =
+        assertSuccess(content.bus.ask(new GetNewsArticle(N_RICH, Language.EN))).bodyHtml();
+
+    assertThat(body).doesNotContain("evil.example").doesNotContain("evilwww.");
+    assertThat(body.split("<iframe", -1)).as("exactly one iframe kept").hasSize(2);
+    assertThat(body).contains(YOUTUBE_EMBED.toString());
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC06-07 INV-05 article media: image and allow-listed embed exposed; foreign, look-alike-host and javascript: embeds dropped; uncaptioned video replaced by a PLACEHOLDER without url")
   void articleMedia() {
     NewsArticleView view = assertSuccess(content.bus.ask(new GetNewsArticle(N_RICH, Language.EN)));
     List<MediaView> media = view.media();
@@ -167,6 +211,7 @@ class NewsReadAcceptanceTest {
         .extracting(MediaView::url)
         .containsExactly(YOUTUBE_EMBED);
     assertThat(media).extracting(MediaView::url).doesNotContain(FOREIGN_EMBED, VIDEO_BARE);
+    assertThat(media).extracting(MediaView::url).doesNotContainAnyElementsOf(LOOKALIKE_EMBEDS);
     assertThat(media)
         .filteredOn(m -> m.type() == MediaType.PLACEHOLDER)
         .singleElement()

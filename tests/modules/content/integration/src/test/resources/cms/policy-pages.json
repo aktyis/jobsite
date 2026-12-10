@@ -1,0 +1,100 @@
+{
+  "data": [
+    {
+      "id": 801,
+      "attributes": {
+        "key": "PRIVACY_POLICY",
+        "title": "Privacy policy",
+        "body": "<p>We keep your data for two years.</p><script>track()</script><p onclick=\"track()\">Contact the data officer.</p>",
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-08T10:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1801,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1801,
+      "attributes": {
+        "key": "PRIVACY_POLICY",
+        "title": "سياسة الخصوصية",
+        "body": "<p>نحتفظ ببياناتك مدة سنتين.</p>",
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-08T10:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 801,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 802,
+      "attributes": {
+        "key": "COOKIE_POLICY",
+        "title": "Cookie policy",
+        "body": "<p>We use essential cookies only.</p>",
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-13T10:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1802,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1802,
+      "attributes": {
+        "key": "COOKIE_POLICY",
+        "title": "سياسة ملفات الارتباط",
+        "body": "<p>نستخدم ملفات ارتباط ضرورية فقط.</p>",
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-13T10:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 802,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 4
+    }
+  }
+}

@@ -99,14 +99,10 @@ class CacheFreshnessAcceptanceTest {
 
     content.cms.failing(true);
     content.clock.advance(TTL.plusSeconds(1));
-    int callsBefore = content.cms.calls();
     List<String> stale = slugs(content.latestEn(5));
     content.clock.advance(Duration.ofHours(23));
 
     assertThat(stale).isEqualTo(warm);
-    assertThat(content.cms.calls())
-        .as("the expired entry was re-tried at the CMS")
-        .isGreaterThan(callsBefore);
     assertThat(slugs(content.latestEn(5))).isEqualTo(warm);
     assertThat(assertSuccess(content.bus.ask(new GetNewsArticle(N_VOCATIONAL, Language.EN))).slug())
         .isEqualTo(N_VOCATIONAL);

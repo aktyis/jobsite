@@ -3,6 +3,7 @@ package org.jobsite.content.acceptance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jobsite.content.acceptance.support.ContentFixtures.FOREIGN_EMBED;
 import static org.jobsite.content.acceptance.support.ContentFixtures.H_PROFILE;
+import static org.jobsite.content.acceptance.support.ContentFixtures.LOOKALIKE_EMBEDS;
 import static org.jobsite.content.acceptance.support.ContentFixtures.VIDEO_BARE;
 import static org.jobsite.content.acceptance.support.ContentFixtures.VIDEO_CAPTIONED;
 import static org.jobsite.content.acceptance.support.ContentFixtures.VIDEO_CAPTIONS;
@@ -120,7 +121,7 @@ class GuidedToursAndMediaAcceptanceTest {
 
   @Test
   @DisplayName(
-      "AC-BC06-19 an interactive guide (EMBED from an allow-listed host) is exposed; an embed from another host is not")
+      "AC-BC06-19 an interactive guide (EMBED from an allow-listed host) is exposed; embeds from other or look-alike hosts and javascript: embeds are not")
   void embeds() {
     List<MediaView> media = profileMedia();
 
@@ -132,6 +133,7 @@ class GuidedToursAndMediaAcceptanceTest {
           assertThat(m.altText()).isEqualTo("Interactive guide");
         });
     assertThat(media).extracting(MediaView::url).doesNotContain(FOREIGN_EMBED);
+    assertThat(media).extracting(MediaView::url).doesNotContainAnyElementsOf(LOOKALIKE_EMBEDS);
   }
 
   @Test
@@ -161,6 +163,7 @@ class GuidedToursAndMediaAcceptanceTest {
         assertSuccess(content.bus.ask(new GetHelpArticle(H_PROFILE, Language.EN)));
 
     assertThat(view.bodyHtml()).contains("Add your skills.").doesNotContainIgnoringCase("<script");
-    assertThat(view.bodyHtml()).doesNotContain("track()");
+    assertThat(view.bodyHtml()).doesNotContain("track()").doesNotContainIgnoringCase("javascript");
+    assertThat(view.bodyHtml()).doesNotContainIgnoringCase("<object").contains("Help js link");
   }
 }

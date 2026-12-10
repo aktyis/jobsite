@@ -16,6 +16,7 @@ import static org.jobsite.content.acceptance.support.ResultAssertions.assertSucc
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.acceptance.support.ContentFixtures;
@@ -25,6 +26,7 @@ import org.jobsite.content.application.query.NewsArticleView;
 import org.jobsite.content.application.query.SearchNews;
 import org.jobsite.content.contracts.api.ArticleKind;
 import org.jobsite.content.contracts.api.NewsSummaryView;
+import org.jobsite.content.domain.model.PublicationStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -213,19 +215,42 @@ class NewsArchiveSearchAcceptanceTest {
   }
 
   @Test
-  @DisplayName("AC-BC06-05 SearchNews pages through the matches")
+  @DisplayName(
+      "AC-BC06-05 SearchNews pages through the matches: page 0 = 2 newest, page 1 = the third, totalItems 3")
   void secondPage() {
+    ContentHarness only = new ContentHarness(false);
+    for (int i = 1; i <= 3; i++) {
+      only.cms.addNews(
+          ContentFixtures.news(
+              "p-" + i,
+              "paged-" + i,
+              org.jobsite.content.domain.model.ArticleKind.NEWS,
+              Language.EN,
+              Set.of(Language.EN),
+              ContentFixtures.days(i),
+              ContentFixtures.all(),
+              "Paged training item " + i,
+              "<p>Paged.</p>",
+              List.of("training"),
+              List.of("paged"),
+              List.of(),
+              PublicationStatus.PUBLISHED));
+    }
+
     Page<NewsSummaryView> first =
         assertSuccess(
-            content.bus.ask(
+            only.bus.ask(
                 new SearchNews(null, "training", null, null, null, null, Language.EN, 0, 2)));
     Page<NewsSummaryView> second =
         assertSuccess(
-            content.bus.ask(
+            only.bus.ask(
                 new SearchNews(null, "training", null, null, null, null, Language.EN, 1, 2)));
 
-    assertThat(first.items()).hasSizeLessThanOrEqualTo(2);
+    assertThat(slugs(first.items())).containsExactly("paged-1", "paged-2");
+    assertThat(first.totalItems()).isEqualTo(3);
+    assertThat(first.size()).isEqualTo(2);
+    assertThat(slugs(second.items())).containsExactly("paged-3");
     assertThat(second.page()).isOne();
-    assertThat(slugs(second.items())).doesNotContainAnyElementsOf(slugs(first.items()));
+    assertThat(second.totalItems()).isEqualTo(3);
   }
 }

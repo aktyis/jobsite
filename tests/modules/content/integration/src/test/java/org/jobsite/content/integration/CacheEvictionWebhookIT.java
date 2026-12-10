@@ -5,12 +5,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.content.integration.support.CmsStubs;
 import org.jobsite.content.integration.support.ContentIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -70,23 +74,41 @@ class CacheEvictionWebhookIT extends ContentIntegrationTest {
     assertThat(latestSlugs()).first().isEqualTo("cms-fresh-article");
   }
 
-  @Test
+  static Stream<String> wrongSecrets() {
+    String sameLength =
+        WEBHOOK_SECRET.substring(0, WEBHOOK_SECRET.length() - 1)
+            + (WEBHOOK_SECRET.endsWith("X") ? "Y" : "X");
+    return Stream.of(
+        "wrong-secret",
+        sameLength,
+        "",
+        WEBHOOK_SECRET.substring(0, 8),
+        WEBHOOK_SECRET + "-suffix",
+        WEBHOOK_SECRET.toUpperCase(Locale.ROOT));
+  }
+
+  @ParameterizedTest(name = "secret = \"{0}\"")
+  @MethodSource("wrongSecrets")
   @DisplayName(
-      "T-BC06-I06 invalid secret → 401 CONTENT_WEBHOOK_UNAUTHORIZED; the cache is not evicted")
-  void invalidSecret() throws Exception {
+      "T-BC06-I06 wrong, same-length, empty, prefix, suffixed or upper-cased secret → 401 CONTENT_WEBHOOK_UNAUTHORIZED; the cache is not evicted")
+  void invalidSecret(String secret) throws Exception {
     warmThenChangeCms();
 
     assertProblem(
-        mvc.perform(webhook().header(SECRET_HEADER, "wrong-secret")).andReturn().getResponse(),
+        mvc.perform(webhook().header(SECRET_HEADER, secret)).andReturn().getResponse(),
         401,
         "CONTENT_WEBHOOK_UNAUTHORIZED");
     assertThat(contentQueries.featuredJobPostingIds()).containsExactly(JB, JA);
   }
 
   @Test
-  @DisplayName("T-BC06-I06 missing secret header → 401 CONTENT_WEBHOOK_UNAUTHORIZED")
+  @DisplayName(
+      "T-BC06-I06 missing secret header → 401 CONTENT_WEBHOOK_UNAUTHORIZED; the cache is not evicted")
   void missingSecret() throws Exception {
+    warmThenChangeCms();
+
     assertProblem(
         mvc.perform(webhook()).andReturn().getResponse(), 401, "CONTENT_WEBHOOK_UNAUTHORIZED");
+    assertThat(contentQueries.featuredJobPostingIds()).containsExactly(JB, JA);
   }
 }

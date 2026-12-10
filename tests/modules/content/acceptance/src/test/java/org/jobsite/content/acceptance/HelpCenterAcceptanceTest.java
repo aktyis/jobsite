@@ -306,7 +306,8 @@ class HelpCenterAcceptanceTest {
   }
 
   @Test
-  @DisplayName("AC-BC06-21 GetPolicyPage(PRIVACY_POLICY, EN) returns the English version")
+  @DisplayName(
+      "AC-BC06-21 INV-06 GetPolicyPage(PRIVACY_POLICY, EN) returns the sanitized English version")
   void privacyEnglish() {
     PolicyPageView view =
         assertSuccess(
@@ -315,6 +316,12 @@ class HelpCenterAcceptanceTest {
     assertThat(view.language()).isEqualTo(Language.EN);
     assertThat(view.title()).isEqualTo("Privacy policy");
     assertThat(view.bodyHtml()).contains("keep it for two years");
+    assertThat(view.bodyHtml())
+        .as("S-4 plan rule 4: policy bodies are sanitized too")
+        .doesNotContainIgnoringCase("<script")
+        .doesNotContainIgnoringCase("onclick")
+        .doesNotContain("track()")
+        .contains("Contact the data officer.");
     assertThat(view.lastUpdatedAt()).isNotNull();
   }
 

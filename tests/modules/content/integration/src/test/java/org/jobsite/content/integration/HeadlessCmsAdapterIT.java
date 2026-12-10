@@ -34,9 +34,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
  * T-BC06-I02 — {@code HeadlessCmsContentReader} against WireMock responses in the Strapi v4 shape
  * (Q-BC06-PL-16): mapping of news, help (incl. {@code slug}, {@code updatedAt} → lastUpdatedAt,
  * {@code retired}) and {@code featured_job_posting} ({@code jobPostingId} → JobPostingId; invalid
- * UUID skipped). Wire conventions: ContentRef = Strapi entry {@code id} as text; {@code publishedAt
- * = null} = not published; {@code availableLanguages} = own locale + {@code localizations}. Drafts
- * and retired items that the CMS leaks are filtered by the application (AC-01, AC-15).
+ * UUID skipped). Wire conventions: ContentRef = the canonical entry id as text, i.e. the smallest
+ * {@code id} among an entry and its {@code localizations} (the first-created entry; S-1), the same
+ * for every language; {@code publishedAt = null} = not published; {@code availableLanguages} = own
+ * locale + {@code localizations}. Drafts and retired items that the CMS leaks are filtered by the
+ * application (AC-01, AC-15).
  */
 class HeadlessCmsAdapterIT extends ContentIntegrationTest {
 
@@ -79,6 +81,12 @@ class HeadlessCmsAdapterIT extends ContentIntegrationTest {
           assertThat(m.url()).isEqualTo(URI.create("https://cdn.jobsite.example/media/fair.png"));
           assertThat(m.altText()).isEqualTo("Fair hall");
         });
+    assertThat(reader.findNewsBySlug("vocational-training-week", Language.AR))
+        .as("S-1 canonical ref across locales")
+        .hasValueSatisfying(ar -> {
+          assertThat(ar.ref()).isEqualTo(new ContentRef("101"));
+          assertThat(ar.language()).isEqualTo(Language.AR);
+        });
     NewsArticle ict =
         latest.stream().filter(a -> a.slug().equals("ict-jobs-fair")).findFirst().orElseThrow();
     assertThat(ict.audience().roles()).containsExactly(AudienceRole.JOB_SEEKER);
@@ -113,7 +121,20 @@ class HeadlessCmsAdapterIT extends ContentIntegrationTest {
         });
 
     assertThat(reader.findHelpBySlug("faq-registration-otp", Language.AR))
-        .hasValueSatisfying(ar -> assertThat(ar.title()).isEqualTo("لم يصلني رمز التحقق"));
+        .hasValueSatisfying(ar -> {
+          assertThat(ar.title()).isEqualTo("لم يصلني رمز التحقق");
+          assertThat(ar.language()).isEqualTo(Language.AR);
+          assertThat(ar.ref())
+              .as("S-1 canonical ref across locales")
+              .isEqualTo(new ContentRef("301"));
+        });
+    assertThat(reader.findHelp(new ContentRef("301"), Language.AR))
+        .as("S-1 the canonical ref resolves the AR localization")
+        .hasValueSatisfying(ar -> {
+          assertThat(ar.language()).isEqualTo(Language.AR);
+          assertThat(ar.title()).isEqualTo("لم يصلني رمز التحقق");
+          assertThat(ar.ref()).isEqualTo(new ContentRef("301"));
+        });
     assertThat(reader.findHelp(new ContentRef("301"), Language.EN))
         .hasValueSatisfying(x -> assertThat(x.slug()).isEqualTo("faq-registration-otp"));
     assertThat(reader.findHelp(new ContentRef("999"), Language.EN)).isEmpty();
@@ -122,8 +143,8 @@ class HeadlessCmsAdapterIT extends ContentIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC06-I02 retired and draft help items are mapped with retired = true / not PUBLISHED when the CMS returns them")
-  void retiredAndDraftFlags() {
+      "T-BC06-I02 (supporting) IF the adapter returns a retired or draft help item, it is flagged retired = true / not PUBLISHED (vacuous when the adapter filters them, PL-11)")
+  void ifReturnedRetiredAndDraftAreFlagged() {
     reader
         .findHelp(new ContentRef("302"), Language.EN)
         .ifPresent(h -> assertThat(h.retired()).isTrue());

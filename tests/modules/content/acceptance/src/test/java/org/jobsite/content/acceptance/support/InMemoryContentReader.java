@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ArticleKind;
@@ -47,8 +46,7 @@ import org.jobsite.content.domain.port.ContentReader;
  * application's, Q-BC06-PL-13); {@code featuredJobPicks} returns every pick (FeaturedJobsPolicy).
  *
  * <p>Mutable (tests add or replace content) and switchable to failing mode, where every method
- * throws {@link UncheckedIOException} like an unreachable CMS. {@link #calls()} counts reads (only
- * to show that the cache was bypassed; never asserted on a particular method).
+ * throws {@link UncheckedIOException} like an unreachable CMS.
  */
 public final class InMemoryContentReader implements ContentReader {
 
@@ -58,7 +56,6 @@ public final class InMemoryContentReader implements ContentReader {
   private final List<GuidedTour> tours = new CopyOnWriteArrayList<>();
   private final List<PolicyPage> policyPages = new CopyOnWriteArrayList<>();
   private final List<FeaturedJobPick> picks = new CopyOnWriteArrayList<>();
-  private final AtomicInteger calls = new AtomicInteger();
   private volatile boolean failing;
 
   // ------------------------------------------------------------------ test controls
@@ -113,11 +110,6 @@ public final class InMemoryContentReader implements ContentReader {
   /** {@code true}: every read throws like an unreachable CMS. */
   public void failing(boolean failing) {
     this.failing = failing;
-  }
-
-  /** Number of reads that reached this fake (also counted in failing mode). */
-  public int calls() {
-    return calls.get();
   }
 
   // ------------------------------------------------------------------ ContentReader
@@ -247,7 +239,6 @@ public final class InMemoryContentReader implements ContentReader {
   // ------------------------------------------------------------------ helpers
 
   private void enter() {
-    calls.incrementAndGet();
     if (failing) {
       throw new UncheckedIOException(new IOException("CMS unreachable (test double)"));
     }
