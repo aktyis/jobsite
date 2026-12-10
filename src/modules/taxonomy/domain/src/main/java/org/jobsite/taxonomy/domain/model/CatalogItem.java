@@ -49,10 +49,26 @@ public abstract class CatalogItem<C extends Identifier> extends AggregateRoot<C>
     return id();
   }
 
-  /** Replaces both labels; the code stays (RENAMED). */
-  public void rename(LocalizedText newLabel, TaxonomyVersion version) {
-    this.label = Objects.requireNonNull(newLabel, "label");
+  /**
+   * Whether the item still accepts a change (rename, synonym change): a RETIRED item is final
+   * (INV-BC02-04, G-W1-BC02-RETIRED) → {@code TAXONOMY_ITEM_ALREADY_RETIRED}.
+   */
+  public final Result<Void> canChange() {
+    return status == TaxonomyItemStatus.RETIRED
+        ? Result.failure(TaxonomyErrors.itemAlreadyRetired())
+        : Result.success();
+  }
+
+  /** Replaces both labels; the code stays (RENAMED). A RETIRED item refuses (INV-BC02-04). */
+  public Result<Void> rename(LocalizedText newLabel, TaxonomyVersion version) {
+    Objects.requireNonNull(newLabel, "label");
+    Result<Void> changeable = canChange();
+    if (changeable.isFailure()) {
+      return changeable;
+    }
+    this.label = newLabel;
     touch(version);
+    return Result.success();
   }
 
   /**

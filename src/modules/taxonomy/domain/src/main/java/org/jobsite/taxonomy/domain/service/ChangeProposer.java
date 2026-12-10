@@ -13,6 +13,7 @@ import org.jobsite.buildingblocks.sharedkernel.OccupationCode;
 import org.jobsite.buildingblocks.sharedkernel.SkillCode;
 import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 import org.jobsite.buildingblocks.sharedkernel.TrainingProgramCode;
+import org.jobsite.taxonomy.domain.model.CatalogItem;
 import org.jobsite.taxonomy.domain.model.ItemCodes;
 import org.jobsite.taxonomy.domain.model.Labels;
 import org.jobsite.taxonomy.domain.model.LocalizedTerm;
@@ -222,12 +223,19 @@ public final class ChangeProposer {
             new ProposalData.AddReferenceItem(label.value(), order, attrs)));
   }
 
-  /** ProposeRename: the published item must exist; labels; one proposal per item. */
+  /**
+   * ProposeRename: the published item must exist and be ACTIVE (INV-04); labels; one proposal per
+   * item.
+   */
   public Result<Proposal> rename(
       TaxonomyItemType type, String rawCode, String labelAr, String labelEn, List<Proposal> draft) {
     Optional<String> code = canonicalCode(type, rawCode);
-    if (code.isEmpty() || published.statusOf(type, code.get()).isEmpty()) {
+    if (code.isEmpty()) {
       return Result.failure(TaxonomyErrors.itemNotFound());
+    }
+    Result<Void> changeable = publishedChangeable(type, code.get());
+    if (changeable.isFailure()) {
+      return Result.failure(changeable.error());
     }
     Result<LocalizedText> label = Labels.of(labelAr, labelEn);
     if (label.isFailure()) {
@@ -240,11 +248,18 @@ public final class ChangeProposer {
         new Proposal(type, code.get(), new ProposalData.RenameItem(label.value())));
   }
 
-  /** ProposeSynonymChange: the published skill must exist; synonyms unique (INV-03). */
+  /**
+   * ProposeSynonymChange: the published skill must exist and be ACTIVE (INV-04); synonyms unique
+   * (INV-03).
+   */
   public Result<Proposal> changeSynonyms(
       SkillCode code, Collection<LocalizedTerm> synonyms, List<Proposal> draft) {
-    if (code == null || skills.findByCode(code).isEmpty()) {
-      return Result.failure(TaxonomyErrors.itemNotFound());
+    Result<Void> changeable =
+        code == null
+            ? Result.failure(TaxonomyErrors.itemNotFound())
+            : publishedChangeable(TaxonomyItemType.SKILL, code.value());
+    if (changeable.isFailure()) {
+      return Result.failure(changeable.error());
     }
     if (inDraft(draft, TaxonomyItemType.SKILL, code.value())) {
       return Result.failure(TaxonomyErrors.changeConflict());
@@ -274,6 +289,10 @@ public final class ChangeProposer {
     }
     String replacedBy = null;
     if (rawReplacedBy != null && !rawReplacedBy.isBlank()) {
+      if (type == TaxonomyItemType.REFERENCE_ITEM) {
+        // reference items have no replacement link (INV-04, G-W1-BC02-REPLACEDBY)
+        return Result.failure(TaxonomyErrors.replacementInvalid());
+      }
       Optional<String> canonical = canonicalReplacement(type, code.get(), rawReplacedBy);
       if (canonical.isEmpty()) {
         return Result.failure(TaxonomyErrors.replacementInvalid());
@@ -287,7 +306,7 @@ public final class ChangeProposer {
     return Result.success(new Proposal(type, code.get(), new ProposalData.RetireItem(replacedBy)));
   }
 
-  /** ProposeReferenceItemChange: the published item must exist; INV-07, INV-15. */
+  /** ProposeReferenceItemChange: the published item must exist and be ACTIVE; INV-04, -07, -15. */
   public Result<Proposal> changeReferenceItem(
       ReferenceListKey key,
       String rawCode,
@@ -298,9 +317,14 @@ public final class ChangeProposer {
       return Result.failure(TaxonomyErrors.referenceListNotFound());
     }
     Result<ReferenceCode> code = ItemCodes.reference(rawCode);
-    if (code.isFailure()
-        || referenceLists.findByKey(key).flatMap(l -> l.item(code.value())).isEmpty()) {
+    if (code.isFailure()) {
       return Result.failure(TaxonomyErrors.itemNotFound());
+    }
+    Result<Void> changeable =
+        publishedChangeable(
+            TaxonomyItemType.REFERENCE_ITEM, ItemCodes.referenceItemCode(key, code.value()));
+    if (changeable.isFailure()) {
+      return Result.failure(changeable.error());
     }
     String c = ItemCodes.referenceItemCode(key, code.value());
     if (inDraft(draft, TaxonomyItemType.REFERENCE_ITEM, c)) {
@@ -318,6 +342,35 @@ public final class ChangeProposer {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  /**
+   * Asks the published aggregate whether it accepts a change (INV-04: RETIRED is final); {@code
+   * TAXONOMY_ITEM_NOT_FOUND} when there is no such published item.
+   */
+  private Result<Void> publishedChangeable(TaxonomyItemType type, String code) {
+    Result<Void> notFound = Result.failure(TaxonomyErrors.itemNotFound());
+    return switch (type) {
+      case SKILL ->
+          PublishedLookup.present(ItemCodes.skill(code))
+              .flatMap(skills::findByCode)
+              .map(CatalogItem::canChange)
+              .orElse(notFound);
+      case OCCUPATION ->
+          PublishedLookup.present(ItemCodes.occupation(code))
+              .flatMap(occupations::findByCode)
+              .map(CatalogItem::canChange)
+              .orElse(notFound);
+      case TRAINING_PROGRAM ->
+          PublishedLookup.present(ItemCodes.trainingProgram(code))
+              .flatMap(trainingPrograms::findByCode)
+              .map(CatalogItem::canChange)
+              .orElse(notFound);
+      case REFERENCE_ITEM ->
+          ReferenceItemRef.parse(code)
+              .flatMap(ref -> referenceLists.findByKey(ref.key()).map(l -> l.canRename(ref.code())))
+              .orElse(notFound);
+    };
+  }
 
   private DraftLookups lookups(List<Proposal> draft) {
     return new DraftLookups(occupations, published, draft);

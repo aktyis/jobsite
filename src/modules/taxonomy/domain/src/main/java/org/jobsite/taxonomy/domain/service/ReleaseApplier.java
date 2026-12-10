@@ -128,9 +128,11 @@ public final class ReleaseApplier {
           yield Result.failure(TaxonomyErrors.itemNotFound());
         }
         boolean frees = !LocalizedTerm.sameTerms(skill.get().synonyms(), c.synonyms());
-        skill.get().changeSynonyms(c.synonyms(), version);
-        state.changedSkill(skill.get(), frees);
-        yield Result.success();
+        Result<Void> done = skill.get().changeSynonyms(c.synonyms(), version);
+        if (done.isSuccess()) {
+          state.changedSkill(skill.get(), frees);
+        }
+        yield done;
       }
       case ProposalData.RetireItem r -> retire(p, r, version, state);
     };
@@ -143,22 +145,31 @@ public final class ReleaseApplier {
           withItem(
               state.skill(new SkillCode(p.code())),
               s -> {
-                s.rename(r.label(), version);
-                state.changedSkill(s, false);
+                Result<Void> done = s.rename(r.label(), version);
+                if (done.isSuccess()) {
+                  state.changedSkill(s, false);
+                }
+                return done;
               });
       case OCCUPATION ->
           withItem(
               state.occupation(new OccupationCode(p.code())),
               o -> {
-                o.rename(r.label(), version);
-                state.changedOccupation(o);
+                Result<Void> done = o.rename(r.label(), version);
+                if (done.isSuccess()) {
+                  state.changedOccupation(o);
+                }
+                return done;
               });
       case TRAINING_PROGRAM ->
           withItem(
               state.program(new TrainingProgramCode(p.code())),
               t -> {
-                t.rename(r.label(), version);
-                state.changedProgram(t);
+                Result<Void> done = t.rename(r.label(), version);
+                if (done.isSuccess()) {
+                  state.changedProgram(t);
+                }
+                return done;
               });
       case REFERENCE_ITEM ->
           onList(p, state, (list, ref) -> list.renameItem(ref.code(), r.label()));
@@ -210,12 +221,11 @@ public final class ReleaseApplier {
   }
 
   private static <T> Result<Void> withItem(
-      Optional<T> item, java.util.function.Consumer<T> change) {
+      Optional<T> item, java.util.function.Function<T, Result<Void>> change) {
     if (item.isEmpty()) {
       return Result.failure(TaxonomyErrors.itemNotFound());
     }
-    change.accept(item.get());
-    return Result.success();
+    return change.apply(item.get());
   }
 
   private interface ListChange {
