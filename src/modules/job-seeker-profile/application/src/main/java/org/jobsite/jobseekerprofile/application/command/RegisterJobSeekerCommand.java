@@ -8,6 +8,7 @@ import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.jobseekerprofile.domain.model.Gender;
 
 /** Level 1 registration (US-05). The password array is wiped after the IAM call. */
+@SuppressWarnings("ArrayRecordComponent") // seam TS-9: char[] so the password can be wiped
 public record RegisterJobSeekerCommand(
     String firstName,
     String lastName,

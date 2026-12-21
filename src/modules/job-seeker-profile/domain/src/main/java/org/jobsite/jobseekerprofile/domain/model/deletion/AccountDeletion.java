@@ -170,9 +170,7 @@ public final class AccountDeletion extends AggregateRoot<JobSeekerId> {
 
   /** Acknowledged contexts in enum order. */
   public Set<DeletionContext> acknowledgedContexts() {
-    return acks.isEmpty()
-        ? EnumSet.noneOf(DeletionContext.class)
-        : EnumSet.copyOf(acks.keySet());
+    return acks.isEmpty() ? EnumSet.noneOf(DeletionContext.class) : EnumSet.copyOf(acks.keySet());
   }
 
   /** Missing contexts in enum order. */

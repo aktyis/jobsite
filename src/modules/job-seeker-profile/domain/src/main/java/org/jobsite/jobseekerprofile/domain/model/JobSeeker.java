@@ -23,8 +23,8 @@ import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.SkillCode;
 
 /**
- * The job seeker profile aggregate (package §5.1). Every command method validates completely
- * before it changes anything, so a failure leaves the aggregate untouched.
+ * The job seeker profile aggregate (package §5.1). Every command method validates completely before
+ * it changes anything, so a failure leaves the aggregate untouched.
  */
 public final class JobSeeker extends AggregateRoot<JobSeekerId> {
 
@@ -257,7 +257,9 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
 
   // ---------------------------------------------------------------- lifecycle
 
-  /** #45 SEEKER: PENDING → ACTIVE; ACTIVE and later states are a no-op. Returns whether it changed. */
+  /**
+   * #45 SEEKER: PENDING → ACTIVE; ACTIVE and later states are a no-op. Returns whether it changed.
+   */
   public boolean activate() {
     if (accountStatus != AccountStatus.PENDING_ACTIVATION) {
       return false;
@@ -316,8 +318,8 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
   }
 
   /**
-   * INV-15: removes every piece of personal data and sets DELETED. Idempotent: already DELETED is
-   * a no-op returning {@code false}; any state other than DELETION_REQUESTED is refused.
+   * INV-15: removes every piece of personal data and sets DELETED. Idempotent: already DELETED is a
+   * no-op returning {@code false}; any state other than DELETION_REQUESTED is refused.
    */
   public Result<Boolean> markDeleted(Instant now) {
     if (accountStatus == AccountStatus.DELETED) {
@@ -361,7 +363,8 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
   public Result<Void> checkExportable() {
     return switch (accountStatus) {
       case ACTIVE, DEACTIVATED, DELETION_REQUESTED -> Result.success();
-      case PENDING_ACTIVATION, DELETED -> Result.failure(JobSeekerProfileErrors.invalidTransition());
+      case PENDING_ACTIVATION, DELETED ->
+          Result.failure(JobSeekerProfileErrors.invalidTransition());
     };
   }
 
@@ -417,22 +420,20 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
 
   /** Sets both addresses. */
   public Result<Void> changeAddresses(Address current, Address permanent) {
-    return edit(
-        () -> {
-          currentAddress = current;
-          permanentAddress = permanent;
-        });
+    return edit(() -> {
+      currentAddress = current;
+      permanentAddress = permanent;
+    });
   }
 
   /** Replaces links, bio and personal statement. */
   public Result<Void> changeSocialAndBio(
       List<SocialLink> links, UserText newBio, UserText newStatement) {
-    return edit(
-        () -> {
-          socialLinks = List.copyOf(links);
-          bio = newBio;
-          personalStatement = newStatement;
-        });
+    return edit(() -> {
+      socialLinks = List.copyOf(links);
+      bio = newBio;
+      personalStatement = newStatement;
+    });
   }
 
   private Result<Void> edit(Runnable change) {
@@ -580,20 +581,19 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
   /** The new CV becomes current; suggestions and decisions of the old one go (INV-12). */
   public Result<Void> replaceResume(Resume resume) {
     Objects.requireNonNull(resume, "resume");
-    return edit(
-        () -> {
-          List<Resume> next = new ArrayList<>();
-          for (Resume r : resumes) {
-            next.add(r.current() ? r.replaced() : r);
-          }
-          next.add(
-              new Resume(
-                  resume.id(), resume.documentId(), resume.fileType(), resume.uploadedAt(), true));
-          resumes = List.copyOf(next);
-          pendingSuggestions = List.of();
-          parseDecisions = List.of();
-          parseFailed = false;
-        });
+    return edit(() -> {
+      List<Resume> next = new ArrayList<>();
+      for (Resume r : resumes) {
+        next.add(r.current() ? r.replaced() : r);
+      }
+      next.add(
+          new Resume(
+              resume.id(), resume.documentId(), resume.fileType(), resume.uploadedAt(), true));
+      resumes = List.copyOf(next);
+      pendingSuggestions = List.of();
+      parseDecisions = List.of();
+      parseFailed = false;
+    });
   }
 
   /** Whether parse results for this resume still apply (current resume, data not purged). */
@@ -673,7 +673,12 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
         if (held.add(c)) {
           newSkills.add(
               new SkillEntry(
-                  SkillEntryId.newId(ids), c, SkillImportance.SECONDARY, SkillType.HARD, SkillSource.FROM_CV, false));
+                  SkillEntryId.newId(ids),
+                  c,
+                  SkillImportance.SECONDARY,
+                  SkillType.HARD,
+                  SkillSource.FROM_CV,
+                  false));
         }
       }
       decisions.removeIf(d -> d.fieldId().equals(id));
@@ -696,12 +701,11 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
   /** Adds a supplementary document (US-18). */
   public Result<Void> addSupplementaryDocument(SupplementaryDocument document) {
     Objects.requireNonNull(document, "document");
-    return edit(
-        () -> {
-          List<SupplementaryDocument> next = new ArrayList<>(supplementaryDocuments);
-          next.add(document);
-          supplementaryDocuments = List.copyOf(next);
-        });
+    return edit(() -> {
+      List<SupplementaryDocument> next = new ArrayList<>(supplementaryDocuments);
+      next.add(document);
+      supplementaryDocuments = List.copyOf(next);
+    });
   }
 
   /** Renames a document; blank → _FIELD_INVALID, unknown → _DOCUMENT_NOT_FOUND. */
@@ -712,17 +716,15 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
     if (findDocument(documentId).isEmpty()) {
       return Result.failure(JobSeekerProfileErrors.documentNotFound());
     }
-    return edit(
-        () ->
-            supplementaryDocuments =
-                supplementaryDocuments.stream()
-                    .map(
-                        d ->
-                            d.documentId().equals(documentId)
-                                ? new SupplementaryDocument(
-                                    d.documentId(), displayName.strip(), d.uploadedAt())
-                                : d)
-                    .toList());
+    return edit(() ->
+        supplementaryDocuments =
+            supplementaryDocuments.stream()
+                .map(d ->
+                    d.documentId().equals(documentId)
+                        ? new SupplementaryDocument(
+                            d.documentId(), displayName.strip(), d.uploadedAt())
+                        : d)
+                .toList());
   }
 
   /** Removes a document from the profile; unknown → _DOCUMENT_NOT_FOUND. */
@@ -730,12 +732,11 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
     if (findDocument(documentId).isEmpty()) {
       return Result.failure(JobSeekerProfileErrors.documentNotFound());
     }
-    return edit(
-        () ->
-            supplementaryDocuments =
-                supplementaryDocuments.stream()
-                    .filter(d -> !d.documentId().equals(documentId))
-                    .toList());
+    return edit(() ->
+        supplementaryDocuments =
+            supplementaryDocuments.stream()
+                .filter(d -> !d.documentId().equals(documentId))
+                .toList());
   }
 
   /** The document, if the seeker has it. */

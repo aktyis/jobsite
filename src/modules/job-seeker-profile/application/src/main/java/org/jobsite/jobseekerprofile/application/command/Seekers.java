@@ -24,14 +24,13 @@ public final class Seekers {
   public <R> Result<R> change(JobSeekerId id, Function<JobSeeker, Result<R>> change) {
     return repository
         .findByIdForUpdate(id)
-        .map(
-            s -> {
-              Result<R> r = change.apply(s);
-              if (r.isSuccess()) {
-                repository.save(s);
-              }
-              return r;
-            })
+        .map(s -> {
+          Result<R> r = change.apply(s);
+          if (r.isSuccess()) {
+            repository.save(s);
+          }
+          return r;
+        })
         .orElseGet(() -> Result.failure(JobSeekerProfileErrors.notFound()));
   }
 }

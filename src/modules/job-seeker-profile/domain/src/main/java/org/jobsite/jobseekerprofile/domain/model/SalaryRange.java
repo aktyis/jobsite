@@ -3,7 +3,9 @@ package org.jobsite.jobseekerprofile.domain.model;
 import java.math.BigDecimal;
 import java.util.Currency;
 
-/** Expected salary range; not self-validating so the use case can answer {@code _INVALID_SALARY}. */
+/**
+ * Expected salary range; not self-validating so the use case can answer {@code _INVALID_SALARY}.
+ */
 public record SalaryRange(BigDecimal min, BigDecimal max, Currency currency) {
 
   /** min ≤ max, no negative amount, a currency when an amount is given (U30). */

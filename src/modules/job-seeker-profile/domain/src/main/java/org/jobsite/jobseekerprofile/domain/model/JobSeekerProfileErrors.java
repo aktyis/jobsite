@@ -146,8 +146,7 @@ public final class JobSeekerProfileErrors {
   }
 
   public static Error publicLinkRequiresPublic() {
-    return Error.invalidState(
-        PUBLIC_LINK_REQUIRES_PUBLIC, "A public link needs a PUBLIC profile.");
+    return Error.invalidState(PUBLIC_LINK_REQUIRES_PUBLIC, "A public link needs a PUBLIC profile.");
   }
 
   public static Error publicLinkNotFound() {
