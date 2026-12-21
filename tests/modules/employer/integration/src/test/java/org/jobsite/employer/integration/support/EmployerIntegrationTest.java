@@ -204,7 +204,8 @@ public abstract class EmployerIntegrationTest {
     return jdbc.sql("SELECT " + column + " FROM employer.employer WHERE id = :id")
         .param("id", id.value())
         .query()
-        .singleValue();
+        .optionalValue()
+        .orElse(null);
   }
 
   /** State of the latest request of the employer, or null. */
