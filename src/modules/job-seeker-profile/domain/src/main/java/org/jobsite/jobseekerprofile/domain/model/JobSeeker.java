@@ -332,7 +332,6 @@ public final class JobSeeker extends AggregateRoot<JobSeekerId> {
     name = null;
     contact = null;
     gender = null;
-    preferredLanguage = null;
     educationEntries = List.of();
     experienceEntries = List.of();
     skillEntries = List.of();
