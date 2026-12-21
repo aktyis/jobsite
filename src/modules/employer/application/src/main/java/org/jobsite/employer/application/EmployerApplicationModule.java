@@ -39,7 +39,6 @@ import org.jobsite.employer.application.process.VerificationAutoCheckWorker;
 import org.jobsite.employer.application.process.VerificationStatusReconciler;
 import org.jobsite.employer.application.query.EmployerQueries;
 import org.jobsite.employer.application.subscriber.OnEmployerActivated;
-import org.jobsite.employer.application.subscriber.OnEmployerRegistered;
 import org.jobsite.employer.application.subscriber.OnUserAccountActivated;
 import org.jobsite.employer.contracts.api.EmployerAdminCommands;
 import org.jobsite.employer.contracts.api.EmployerAdminReader;
@@ -161,8 +160,7 @@ public final class EmployerApplicationModule {
         new EmployerQueries(employers, requests, docs).handlers(),
         List.of(
             new OnUserAccountActivated(employers, events, clock),
-            new OnEmployerActivated(requests, clock, d.ids()),
-            new OnEmployerRegistered()));
+            new OnEmployerActivated(requests, clock, d.ids())));
   }
 
   /** All six {@code contracts.api} interfaces in one object (one Spring bean). */
