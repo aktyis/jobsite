@@ -1,0 +1,55 @@
+package org.jobsite.content.application.query;
+
+import java.util.function.Supplier;
+import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.Language;
+import org.jobsite.content.domain.model.ContentErrors;
+
+/** Shared handler helpers: degradation and input checks (slice plan S1, S2). */
+public final class Reads {
+
+  public static final int MAX_KEYWORD = 100;
+  public static final int MAX_LIMIT = 20;
+  public static final int MAX_PAGE_SIZE = 100;
+
+  private Reads() {}
+
+  /** Runs a read; CMS down with a cold cache becomes {@code CONTENT_SOURCE_UNAVAILABLE}. */
+  public static <T> Result<T> guarded(Supplier<Result<T>> read) {
+    try {
+      return read.get();
+    } catch (ContentSourceUnavailableException e) {
+      return Result.failure(ContentErrors.sourceUnavailable());
+    }
+  }
+
+  /** The trimmed keyword ({@code null} stays {@code null}). */
+  static String keyword(String q) {
+    return q == null ? null : q.strip();
+  }
+
+  /** {@code null} when the input is valid, else the failure. */
+  static <T> Result<T> checkSearch(String q, Language lang, int page, int size) {
+    if (lang == null) {
+      return Result.failure(ContentErrors.invalidQuery("lang is required"));
+    }
+    if (q != null && (q.isBlank() || q.strip().length() > MAX_KEYWORD)) {
+      return Result.failure(ContentErrors.invalidQuery("q must be 1-100 characters"));
+    }
+    if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+      return Result.failure(ContentErrors.invalidQuery("page >= 0 and 1 <= size <= 100"));
+    }
+    return null;
+  }
+
+  /** {@code null} when lang and limit are valid, else the failure. */
+  static <T> Result<T> checkLimit(Language lang, int limit) {
+    if (lang == null) {
+      return Result.failure(ContentErrors.invalidQuery("lang is required"));
+    }
+    if (limit < 1 || limit > MAX_LIMIT) {
+      return Result.failure(ContentErrors.invalidQuery("limit must be 1-20"));
+    }
+    return null;
+  }
+}
