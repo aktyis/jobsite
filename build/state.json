@@ -1,7 +1,7 @@
 {
   "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-21",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -246,10 +246,13 @@
       "folder": "content",
       "type": "Generic",
       "wave": 2,
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "slices": [],
-      "note": "Wave 2 step 3.1 planner dispatched 2026-12-08",
-      "testsLocked": "2026-12-10"
+      "note": "Merged fcb9262. Phase 4: infra/cms (arch S-3), cms adapter kept out of shared envs until P3-KERNEL-NONTX-QUERY; frontend note P3-BC06-CR-N8; package errata P3-BC06-T-PAGE, T-REF, CR-LANG",
+      "testsLocked": "2026-12-10",
+      "mutation": "460/480 (95%)",
+      "doneAt": "2026-12-21",
+      "reviews": "code APPROVE (loop 2), arch APPROVE (loop 2), mutation APPROVE (loop 2)"
     },
     {
       "bc": "BC-07",
