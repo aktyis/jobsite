@@ -5,7 +5,9 @@ import java.util.Objects;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
-/** Commercial registration number. Trimmed, upper-cased, {@code ^[A-Za-z0-9-]{3,32}$} (BC05-Q07). */
+/**
+ * Commercial registration number. Trimmed, upper-cased, {@code ^[A-Za-z0-9-]{3,32}$} (BC05-Q07).
+ */
 public record RegistrationNumber(String value) implements ValueObject {
 
   public RegistrationNumber {

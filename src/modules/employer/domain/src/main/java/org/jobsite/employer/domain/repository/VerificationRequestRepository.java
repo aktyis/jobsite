@@ -25,8 +25,8 @@ public interface VerificationRequestRepository {
   Result<Void> save(VerificationRequest request);
 
   /**
-   * Leases up to {@code limit} {@code AUTO_CHECK_PENDING} requests whose lease is absent or
-   * expired at {@code now} until {@code now + lease} (Q-BC05-P03).
+   * Leases up to {@code limit} {@code AUTO_CHECK_PENDING} requests whose lease is absent or expired
+   * at {@code now} until {@code now + lease} (Q-BC05-P03).
    */
   List<VerificationRequest> claimAutoCheckBatch(int limit, Instant now, Duration lease);
 

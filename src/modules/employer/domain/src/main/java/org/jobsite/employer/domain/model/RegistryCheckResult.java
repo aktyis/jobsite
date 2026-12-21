@@ -26,8 +26,8 @@ public record RegistryCheckResult(
   }
 
   /**
-   * The #21b reason (package §7 {@code VerificationFailureReason}): {@code
-   * CHECK_MISMATCH:<failed checks>} if any check mismatched, else {@code REGISTRY_UNAVAILABLE}.
+   * The #21b reason (package §7 {@code VerificationFailureReason}): {@code CHECK_MISMATCH:<failed
+   * checks>} if any check mismatched, else {@code REGISTRY_UNAVAILABLE}.
    */
   public String failureReason() {
     List<String> mismatched = new ArrayList<>();

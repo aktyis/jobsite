@@ -17,8 +17,8 @@ import org.jobsite.employer.domain.event.EmployerEvent;
 
 /**
  * Aggregate {@code Employer} (package §5.1): company identity, contact, profile and media,
- * documents, members, account status (5.1.a) and verification status (5.1.b). The Verified badge
- * is derived, never stored (INV-02).
+ * documents, members, account status (5.1.a) and verification status (5.1.b). The Verified badge is
+ * derived, never stored (INV-02).
  */
 public final class Employer extends AggregateRoot<EmployerId> {
 
@@ -219,7 +219,9 @@ public final class Employer extends AggregateRoot<EmployerId> {
     return Result.success();
   }
 
-  /** The request {@code requestId} was rejected: back to {@code UNVERIFIED} (#49 is the request's). */
+  /**
+   * The request {@code requestId} was rejected: back to {@code UNVERIFIED} (#49 is the request's).
+   */
   public void markVerificationRejected(VerificationRequestId requestId) {
     verificationStatus = VerificationStatus.UNVERIFIED;
     lastAppliedVerificationRequestId = requestId;
@@ -248,7 +250,12 @@ public final class Employer extends AggregateRoot<EmployerId> {
 
   /** Step 2 (INV-11): sets the Step 2 fields, {@code STEP_2_DONE}, #21c with the changes. */
   public void completeStep2(
-      URI website, String industryCode, String companySizeCode, Address address, UserText text, Instant now) {
+      URI website,
+      String industryCode,
+      String companySizeCode,
+      Address address,
+      UserText text,
+      Instant now) {
     registrationStep = RegistrationStep.STEP_2_DONE;
     changeProfile(
         new CompanyProfile(profile.name(), text, industryCode, companySizeCode, address, website),
@@ -350,7 +357,8 @@ public final class Employer extends AggregateRoot<EmployerId> {
     return Result.success(m.get());
   }
 
-  public Result<Void> removeMember(UserAccountId userAccountId, UserAccountId actingUser, Instant now) {
+  public Result<Void> removeMember(
+      UserAccountId userAccountId, UserAccountId actingUser, Instant now) {
     return removableMember(userAccountId)
         .map(m -> {
           members.remove(m);

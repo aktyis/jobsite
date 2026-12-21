@@ -7,8 +7,8 @@ import java.util.Objects;
 import org.jobsite.buildingblocks.domain.ValueObject;
 
 /**
- * The editable company profile (package §5.1). {@code name} is set in Step 1, the rest in Step 2
- * or by a profile update; logo and images are kept on {@link Employer}.
+ * The editable company profile (package §5.1). {@code name} is set in Step 1, the rest in Step 2 or
+ * by a profile update; logo and images are kept on {@link Employer}.
  */
 public record CompanyProfile(
     String name,

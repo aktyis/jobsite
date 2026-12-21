@@ -9,9 +9,9 @@ import org.jobsite.employer.domain.model.MembershipRole;
 import org.jobsite.employer.domain.model.VerificationMethod;
 
 /**
- * Domain events of the two BC-05 aggregates. The application maps the published ones to the
- * {@code contracts.events} records (package §8.1); member changes feed the {@code
- * membership_change} audit rows only.
+ * Domain events of the two BC-05 aggregates. The application maps the published ones to the {@code
+ * contracts.events} records (package §8.1); member changes feed the {@code membership_change} audit
+ * rows only.
  */
 public sealed interface EmployerEvent extends DomainEvent {
 

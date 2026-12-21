@@ -9,8 +9,8 @@ import org.jobsite.employer.domain.model.EmployerMembership;
 import org.jobsite.employer.domain.model.MembershipRole;
 
 /**
- * Role matrix (INV-12, G-XQ-34) and company document access (INV-04). Every check uses the
- * actor's user account and its membership of THAT employer, never the role alone.
+ * Role matrix (INV-12, G-XQ-34) and company document access (INV-04). Every check uses the actor's
+ * user account and its membership of THAT employer, never the role alone.
  */
 public final class EmployerAccess {
 

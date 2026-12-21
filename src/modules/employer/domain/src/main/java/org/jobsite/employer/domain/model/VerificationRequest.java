@@ -64,8 +64,8 @@ public final class VerificationRequest extends AggregateRoot<VerificationRequest
   }
 
   /**
-   * INV-08: {@code VERIFIED} only when all three checks match, else {@code MANUAL_REVIEW} and
-   * #21b. Only from {@code AUTO_CHECK_PENDING}.
+   * INV-08: {@code VERIFIED} only when all three checks match, else {@code MANUAL_REVIEW} and #21b.
+   * Only from {@code AUTO_CHECK_PENDING}.
    */
   public Result<VerificationState> recordAutoCheckResult(RegistryCheckResult result, Instant now) {
     if (state != VerificationState.AUTO_CHECK_PENDING) {

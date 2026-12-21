@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Tunables of BC-05 (package §9.2, §11, Q-BC05-P03): registry timeout per check, worker batch
- * size, worker lease and signed URL lifetime.
+ * Tunables of BC-05 (package §9.2, §11, Q-BC05-P03): registry timeout per check, worker batch size,
+ * worker lease and signed URL lifetime.
  */
 public record EmployerSettings(
     Duration registryTimeout, int autoCheckBatch, Duration claimLease, Duration signedUrlTtl) {

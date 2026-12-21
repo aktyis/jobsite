@@ -26,8 +26,7 @@ final class Employers {
 
   /** Loads the employer and checks that the actor is one of ITS owners (INV-12, B-1). */
   static Result<Employer> loadAsOwner(EmployerRepository employers, EmployerId id, Actor actor) {
-    return load(employers, id)
-        .flatMap(e -> EmployerAccess.requireOwner(e, actor).map(v -> e));
+    return load(employers, id).flatMap(e -> EmployerAccess.requireOwner(e, actor).map(v -> e));
   }
 
   /** {@code null} allowed; otherwise an absolute http(s) URL with a host. */

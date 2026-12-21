@@ -29,7 +29,8 @@ import org.jobsite.employer.domain.repository.EmployerRepository;
 public final class RegisterEmployerHandler
     implements CommandHandler<RegisterEmployerCommand, EmployerId> {
 
-  private static final System.Logger LOG = System.getLogger(RegisterEmployerHandler.class.getName());
+  private static final System.Logger LOG =
+      System.getLogger(RegisterEmployerHandler.class.getName());
 
   private final EmployerRepository employers;
   private final IdentityProvisioning iam;

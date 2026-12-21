@@ -8,10 +8,10 @@ import org.jobsite.employer.domain.model.VerificationState;
 import org.jobsite.employer.domain.model.VerificationStatus;
 
 /**
- * Aligns the employer's verification status with its latest request (package §7, Saga §3.2 step
- * 4). State based, so a repeat changes nothing: an open request → {@code PENDING}; a {@code
- * VERIFIED} or {@code REJECTED} request is applied once ({@code lastAppliedVerificationRequestId});
- * {@code VERIFIED} is deferred while the employer is not {@code ACTIVE} (INV-03, Q-BC05-P08).
+ * Aligns the employer's verification status with its latest request (package §7, Saga §3.2 step 4).
+ * State based, so a repeat changes nothing: an open request → {@code PENDING}; a {@code VERIFIED}
+ * or {@code REJECTED} request is applied once ({@code lastAppliedVerificationRequestId}); {@code
+ * VERIFIED} is deferred while the employer is not {@code ACTIVE} (INV-03, Q-BC05-P08).
  */
 public final class EmployerVerificationAlignment {
 

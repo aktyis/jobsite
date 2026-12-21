@@ -6,7 +6,9 @@ import org.jobsite.employer.domain.model.EmployerErrors;
 import org.jobsite.employer.domain.policy.UploadRules;
 import org.jobsite.employer.domain.port.DocumentStore;
 
-/** Reads the BC-03 upload rules of a purpose; BC-03 trouble is {@code _DOCUMENT_STORE_UNAVAILABLE}. */
+/**
+ * Reads the BC-03 upload rules of a purpose; BC-03 trouble is {@code _DOCUMENT_STORE_UNAVAILABLE}.
+ */
 public final class UploadChecks {
 
   private UploadChecks() {}

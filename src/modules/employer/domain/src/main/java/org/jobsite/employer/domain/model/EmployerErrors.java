@@ -116,8 +116,7 @@ public final class EmployerErrors {
   }
 
   public static Error verificationReasonRequired() {
-    return Error.validation(
-        "EMPLOYER_VERIFICATION_REASON_REQUIRED", "A rejection needs a reason.");
+    return Error.validation("EMPLOYER_VERIFICATION_REASON_REQUIRED", "A rejection needs a reason.");
   }
 
   public static Error unsupportedFileType() {

@@ -45,7 +45,8 @@ public final class DomainEvents {
           case EmployerEvent.Verified v ->
               new EmployerVerified(v.employerId(), v.method().name(), v.occurredAt());
           case EmployerEvent.Deactivated d -> new EmployerDeactivated(d.employerId(), d.reason());
-          case EmployerEvent.Reinstated r -> new EmployerReactivated(r.employerId(), r.occurredAt());
+          case EmployerEvent.Reinstated r ->
+              new EmployerReactivated(r.employerId(), r.occurredAt());
           case EmployerEvent.VerificationRevoked r ->
               new EmployerVerificationRevoked(r.employerId(), r.reason(), r.occurredAt());
           case EmployerEvent.AutoCheckFailed f ->
