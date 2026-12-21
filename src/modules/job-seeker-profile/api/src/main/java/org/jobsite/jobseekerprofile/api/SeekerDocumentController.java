@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,13 +64,19 @@ public class SeekerDocumentController {
   private final QueryBus queries;
   private final CurrentUser currentUser;
   private final ObjectMapper json;
+  private final Clock clock;
 
   public SeekerDocumentController(
-      CommandBus commands, QueryBus queries, CurrentUser currentUser, ObjectMapper json) {
+      CommandBus commands,
+      QueryBus queries,
+      CurrentUser currentUser,
+      ObjectMapper json,
+      Clock clock) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.queries = Objects.requireNonNull(queries, "queries");
     this.currentUser = Objects.requireNonNull(currentUser, "currentUser");
     this.json = Objects.requireNonNull(json, "json");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   private JobSeekerId me() {
@@ -237,6 +245,7 @@ public class SeekerDocumentController {
   @PreAuthorize("hasAnyRole('JOB_SEEKER', 'EMPLOYER_OWNER', 'EMPLOYER_RECRUITER', 'ADMIN')")
   public SignedUrlResponse documentUrl(
       @PathVariable UUID jobSeekerId, @PathVariable UUID documentId) {
+    Instant issuedAt = clock.instant();
     URI url =
         Outcomes.value(
             commands.send(
@@ -244,6 +253,7 @@ public class SeekerDocumentController {
                     new JobSeekerId(jobSeekerId),
                     new DocumentId(documentId),
                     currentUser.actor())));
-    return new SignedUrlResponse(url.toString());
+    return new SignedUrlResponse(
+        url.toString(), issuedAt.plus(IssueSupplementaryDocumentUrlCommand.TTL));
   }
 }

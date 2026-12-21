@@ -18,7 +18,7 @@ public final class IssueSupplementaryDocumentUrlHandler
     implements CommandHandler<IssueSupplementaryDocumentUrlCommand, URI> {
 
   /** TTL of a supplementary document URL (US-18). */
-  public static final Duration TTL = Duration.ofMinutes(5);
+  public static final Duration TTL = IssueSupplementaryDocumentUrlCommand.TTL;
 
   private final JobSeekerRepository seekers;
   private final DocumentStore documents;

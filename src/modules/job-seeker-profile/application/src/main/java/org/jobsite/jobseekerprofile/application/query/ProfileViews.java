@@ -131,6 +131,7 @@ public final class ProfileViews {
         s.preferredLanguage(),
         s.registeredAt(),
         s.behaviorConsent().given(),
+        s.behaviorConsent().changedAt(),
         s.eligibleForMatching(),
         s.publicProfileLink() != null,
         s.publicProfileLink() == null ? null : s.publicProfileLink().token(),

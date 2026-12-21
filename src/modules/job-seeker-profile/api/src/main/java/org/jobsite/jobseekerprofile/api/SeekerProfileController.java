@@ -277,8 +277,10 @@ public class SeekerProfileController {
   @PutMapping("/behavior-consent")
   @PreAuthorize("hasRole('JOB_SEEKER')")
   public BehaviorConsentResponse behaviorConsent(@RequestBody BehaviorConsentRequest body) {
-    Outcomes.value(commands.send(new ChangeBehaviorConsentCommand(me(), body.consentGiven())));
-    return new BehaviorConsentResponse(body.consentGiven());
+    JobSeekerId id = me();
+    Outcomes.value(commands.send(new ChangeBehaviorConsentCommand(id, body.consentGiven())));
+    MyProfileDto p = profile(id);
+    return new BehaviorConsentResponse(p.behaviorConsentGiven(), p.behaviorConsentChangedAt());
   }
 
   // ---------------------------------------------------------------- lifecycle

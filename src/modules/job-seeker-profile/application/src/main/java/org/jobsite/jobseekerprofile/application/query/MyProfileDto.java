@@ -36,6 +36,7 @@ public record MyProfileDto(
     Language preferredLanguage,
     Instant registeredAt,
     boolean behaviorConsentGiven,
+    Instant behaviorConsentChangedAt,
     boolean eligibleForMatching,
     boolean publicLinkActive,
     String publicLinkToken,
