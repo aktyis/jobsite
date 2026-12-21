@@ -9,6 +9,8 @@ import org.jobsite.employer.api.EmployerApiConfiguration;
 import org.jobsite.employer.infrastructure.config.EmployerModuleConfiguration;
 import org.jobsite.identityaccess.api.IdentityAccessApiConfiguration;
 import org.jobsite.identityaccess.infrastructure.config.IdentityAccessModuleConfiguration;
+import org.jobsite.jobseekerprofile.api.JobSeekerProfileApiConfiguration;
+import org.jobsite.jobseekerprofile.infrastructure.config.JobSeekerProfileModuleConfiguration;
 import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
 import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
@@ -31,7 +33,9 @@ import org.springframework.context.annotation.Import;
   EmployerModuleConfiguration.class,
   EmployerApiConfiguration.class,
   ContentModuleConfiguration.class,
-  ContentApiConfiguration.class
+  ContentApiConfiguration.class,
+  JobSeekerProfileModuleConfiguration.class,
+  JobSeekerProfileApiConfiguration.class
 })
 public class JobSiteApplication {
 
