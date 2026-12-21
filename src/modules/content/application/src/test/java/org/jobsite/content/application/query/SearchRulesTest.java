@@ -57,6 +57,10 @@ class SearchRulesTest {
     assertThat(news(" c ".repeat(1) + "x".repeat(97), "  ", null, null).isSuccess()).isTrue();
     assertThat(news.get().category()).isEqualTo("c " + "x".repeat(97));
     assertThat(news.get().tag()).isNull();
+
+    assertThat(news("c".repeat(100), "t".repeat(100), null, null).isSuccess()).isTrue();
+    assertThat(news.get().category()).hasSize(100);
+    assertThat(news.get().tag()).hasSize(100);
   }
 
   @Test

@@ -109,6 +109,10 @@ final class CachingContentReader implements ContentReader {
       mine.complete(value);
       return value;
     } finally {
+      // an Error (or anything else not handled above) must not leave waiters hanging (R-1)
+      if (!mine.isDone()) {
+        mine.completeExceptionally(new IllegalStateException("content load aborted: " + operation));
+      }
       inFlight.remove(key, mine);
     }
   }
