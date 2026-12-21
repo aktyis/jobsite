@@ -1,0 +1,96 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "attributes": {
+        "key": "PRIVACY_POLICY",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Privacy policy",
+        "body": "<p>We keep your data for two years after your last sign-in. Contact the data officer.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 502,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 502,
+      "attributes": {
+        "key": "PRIVACY_POLICY",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "سياسة الخصوصية",
+        "body": "<p>نحتفظ ببياناتك لمدة سنتين بعد آخر تسجيل دخول. تواصل مع مسؤول البيانات.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 501,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 503,
+      "attributes": {
+        "key": "COOKIE_POLICY",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Cookie policy",
+        "body": "<p>We use only cookies needed to run the site.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 504,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 504,
+      "attributes": {
+        "key": "COOKIE_POLICY",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "سياسة ملفات الارتباط",
+        "body": "<p>نستخدم فقط ملفات الارتباط اللازمة لتشغيل الموقع.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 503,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 4
+    }
+  }
+}

@@ -27,7 +27,8 @@ class VerificationWorkerIT extends EmployerIntegrationTest {
                 + " ORDER BY opened_at DESC LIMIT 1")
         .param("e", r.employerId().value())
         .query()
-        .singleValue();
+        .optionalValue()
+        .orElse(null);
   }
 
   @Test
