@@ -31,10 +31,13 @@ public class ContentProblemAdvice {
   @ExceptionHandler(ResultFailureException.class)
   public ResponseEntity<Object> failure(ResultFailureException ex, HttpServletRequest request) {
     Error error = ex.error();
-    HttpStatus status =
-        COMMENT_TOO_LONG.equals(error.code())
-            ? HttpStatus.UNPROCESSABLE_ENTITY
-            : ProblemFactory.statusOf(error.kind());
-    return problems.response(status, error.code(), error.message(), request, null);
+    return problems.response(statusOf(error), error.code(), error.message(), request, null);
+  }
+
+  /** 422 for a too-long comment (P3-HTTP-STATUS); otherwise the status of the error kind. */
+  static HttpStatus statusOf(Error error) {
+    return COMMENT_TOO_LONG.equals(error.code())
+        ? HttpStatus.UNPROCESSABLE_ENTITY
+        : ProblemFactory.statusOf(error.kind());
   }
 }

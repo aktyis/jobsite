@@ -89,6 +89,7 @@ class CachingContentReaderTest {
 
   private String load(String value) {
     return reader.load(
+        "op",
         "k",
         () -> {
           if (cmsDown) {
@@ -146,7 +147,7 @@ class CachingContentReaderTest {
   @Test
   void nullFromTheAdapterCountsAsAFailure() {
     Supplier<String> nothing = () -> null;
-    assertThatThrownBy(() -> reader.load("n", nothing))
+    assertThatThrownBy(() -> reader.load("op", "n", nothing))
         .isInstanceOf(ContentSourceUnavailableException.class);
     assertThat(cache.entries).doesNotContainKey("n");
   }

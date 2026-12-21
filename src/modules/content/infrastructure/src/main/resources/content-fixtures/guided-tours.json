@@ -1,0 +1,216 @@
+{
+  "data": [
+    {
+      "id": 401,
+      "attributes": {
+        "tourKey": "seeker-first-steps",
+        "role": "JOB_SEEKER",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "profile",
+            "title": "Your profile",
+            "body": "Complete your profile."
+          },
+          {
+            "order": 2,
+            "targetKey": "search",
+            "title": "Search",
+            "body": "Find jobs."
+          },
+          {
+            "order": 3,
+            "targetKey": "apply",
+            "title": "Apply",
+            "body": "Send an application."
+          }
+        ],
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 402,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 402,
+      "attributes": {
+        "tourKey": "seeker-first-steps",
+        "role": "JOB_SEEKER",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "profile",
+            "title": "ملفك",
+            "body": "أكمل ملفك الشخصي."
+          },
+          {
+            "order": 2,
+            "targetKey": "search",
+            "title": "البحث",
+            "body": "ابحث عن وظائف."
+          },
+          {
+            "order": 3,
+            "targetKey": "apply",
+            "title": "التقديم",
+            "body": "أرسل طلبا."
+          }
+        ],
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 401,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 403,
+      "attributes": {
+        "tourKey": "employer-first-steps",
+        "role": "EMPLOYER",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "company",
+            "title": "Company",
+            "body": "Complete the company profile."
+          },
+          {
+            "order": 2,
+            "targetKey": "post",
+            "title": "Post",
+            "body": "Post your first job."
+          }
+        ],
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 404,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 404,
+      "attributes": {
+        "tourKey": "employer-first-steps",
+        "role": "EMPLOYER",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "company",
+            "title": "الشركة",
+            "body": "أكمل ملف الشركة."
+          },
+          {
+            "order": 2,
+            "targetKey": "post",
+            "title": "النشر",
+            "body": "انشر أول وظيفة."
+          }
+        ],
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 403,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 405,
+      "attributes": {
+        "tourKey": "help-center-tour",
+        "role": "ALL",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "help-search",
+            "title": "Help",
+            "body": "Search the help center."
+          }
+        ],
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 406,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 406,
+      "attributes": {
+        "tourKey": "help-center-tour",
+        "role": "ALL",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "steps": [
+          {
+            "order": 1,
+            "targetKey": "help-search",
+            "title": "المساعدة",
+            "body": "ابحث في مركز المساعدة."
+          }
+        ],
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 405,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 6
+    }
+  }
+}

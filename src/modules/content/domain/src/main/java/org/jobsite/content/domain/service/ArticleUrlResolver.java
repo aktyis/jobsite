@@ -1,6 +1,8 @@
 package org.jobsite.content.domain.service;
 
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
 import org.jobsite.buildingblocks.sharedkernel.Language;
@@ -39,7 +41,8 @@ public final class ArticleUrlResolver {
     if (root.endsWith("/")) {
       root = root.substring(0, root.length() - 1);
     }
+    String segment = URLEncoder.encode(slug, StandardCharsets.UTF_8).replace("+", "%20");
     return URI.create(
-        root + "/" + language.name().toLowerCase(Locale.ROOT) + "/" + type + "/" + slug);
+        root + "/" + language.name().toLowerCase(Locale.ROOT) + "/" + type + "/" + segment);
   }
 }

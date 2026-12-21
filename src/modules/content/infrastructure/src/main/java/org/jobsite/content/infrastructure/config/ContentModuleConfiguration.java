@@ -11,6 +11,8 @@ import org.jobsite.content.application.ContentApplicationModule;
 import org.jobsite.content.application.ContentCache;
 import org.jobsite.content.application.ContentDependencies;
 import org.jobsite.content.application.ContentSettings;
+import org.jobsite.content.application.ContentWiring;
+import org.jobsite.content.application.command.HelpArticleVerifier;
 import org.jobsite.content.contracts.api.ContentQueries;
 import org.jobsite.content.domain.port.ContentReader;
 import org.jobsite.content.domain.port.RichTextSanitizer;
@@ -21,11 +23,15 @@ import org.jobsite.content.infrastructure.adapter.HeadlessCmsContentReader;
 import org.jobsite.content.infrastructure.adapter.OwaspRichTextSanitizer;
 import org.jobsite.content.infrastructure.persistence.HelpFeedbackJpaEntity;
 import org.jobsite.content.infrastructure.persistence.JpaHelpFeedbackRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 /**
  * Spring wiring of BC-06 (Foundations §3.1, §5.8): module descriptor (Flyway {@code
@@ -38,7 +44,7 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(ContentProperties.class)
 public class ContentModuleConfiguration {
 
-  private static final long CACHE_MAX_ENTRIES = 10_000;
+  private static final Logger LOG = LoggerFactory.getLogger(ContentModuleConfiguration.class);
 
   @Bean
   ModuleDescriptor contentModule() {
@@ -53,7 +59,8 @@ public class ContentModuleConfiguration {
   @Bean
   ContentCache contentCache(ContentProperties properties) {
     return new CaffeineContentCache(
-        properties.cacheTtl().plus(properties.cacheMaxStale()), CACHE_MAX_ENTRIES);
+        properties.cacheTtl().plus(properties.cacheMaxStale()),
+        properties.cacheMaxSize().toBytes());
   }
 
   @Bean
@@ -65,9 +72,16 @@ public class ContentModuleConfiguration {
   ContentReader contentReader(
       @Value("${jobsite.adapters.content-reader:stub}") String adapter,
       ContentProperties properties,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      Environment environment) {
+    requirePublicBaseUrl(properties, environment);
     return switch (adapter) {
-      case "stub" -> new FixtureContentReader(objectMapper);
+      case "stub" -> {
+        LOG.warn(
+            "Content: the stub reader serves the bundled seed content (Foundations §7.3);"
+                + " go-live sets jobsite.adapters.content-reader=cms");
+        yield new FixtureContentReader(objectMapper);
+      }
       case "cms" ->
           new HeadlessCmsContentReader(
               properties.cms().baseUrl(),
@@ -106,8 +120,33 @@ public class ContentModuleConfiguration {
   }
 
   @Bean
-  HandlerSet contentHandlers(ContentDependencies deps) {
-    return ContentApplicationModule.handlers(deps);
+  ContentWiring contentWiring(ContentDependencies deps) {
+    return ContentApplicationModule.wire(deps);
+  }
+
+  @Bean
+  HandlerSet contentHandlers(ContentWiring wiring) {
+    return wiring.handlers();
+  }
+
+  @Bean
+  HelpArticleVerifier contentHelpArticleVerifier(ContentWiring wiring) {
+    return wiring.helpArticles();
+  }
+
+  /** The prod profile refuses a localhost public base URL (article links would be broken). */
+  static void requirePublicBaseUrl(ContentProperties properties, Environment environment) {
+    String host = properties.publicBaseUrl().getHost();
+    boolean local =
+        host == null
+            || host.equalsIgnoreCase("localhost")
+            || host.equals("127.0.0.1")
+            || host.equals("[::1]");
+    if (local && environment.acceptsProfiles(Profiles.of("prod"))) {
+      throw new IllegalStateException(
+          "jobsite.content.public-base-url must be the public site URL in prod, was "
+              + properties.publicBaseUrl());
+    }
   }
 
   @Bean

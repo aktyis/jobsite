@@ -93,7 +93,7 @@ public class JpaHelpFeedbackRepository implements HelpFeedbackRepository {
                 "select f.helpArticleRef from ContentHelpFeedback f group by f.helpArticleRef"
                     + (sort == HelpFeedbackSort.TOTAL ? TOTAL_ORDER : RATIO_ORDER),
                 String.class)
-            .setFirstResult(page * size)
+            .setFirstResult((int) Math.min((long) page * size, Integer.MAX_VALUE))
             .setMaxResults(size)
             .getResultList();
     return new ContentPage<>(

@@ -4,6 +4,7 @@ import java.util.Objects;
 import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.content.domain.model.AudienceRole;
 import org.jobsite.content.domain.model.ContentPage;
 import org.jobsite.content.domain.model.HelpArticle;
 import org.jobsite.content.domain.model.HelpSearchCriteria;
@@ -30,11 +31,16 @@ public final class SearchHelpHandler implements QueryHandler<SearchHelp, Page<He
     if (invalid != null) {
       return invalid;
     }
+    Result<Page<HelpSummaryView>> badTopic = Reads.checkFilter(q.topic(), "topic");
+    if (badTopic != null) {
+      return badTopic;
+    }
+    AudienceRole role = ContentViews.domain(q.role());
     HelpSearchCriteria criteria =
         new HelpSearchCriteria(
             Reads.keyword(q.q()),
-            q.topic(),
-            ContentViews.domain(q.role()),
+            Reads.filter(q.topic()),
+            role,
             q.kind(),
             q.lang(),
             q.page(),
@@ -45,11 +51,20 @@ public final class SearchHelpHandler implements QueryHandler<SearchHelp, Page<He
           new Page<>(
               page.items().stream()
                   .filter(ContentVisibilityPolicy::isVisible)
+                  .filter(h -> forRole(h, role))
                   .map(ContentViews::helpSummary)
                   .toList(),
               q.page(),
               q.size(),
               Math.max(0, page.totalItems())));
     });
+  }
+
+  /** AC-BC06-11, Q-BC06-PL-10: the role's articles plus ALL; an empty role set counts as ALL. */
+  static boolean forRole(HelpArticle h, AudienceRole role) {
+    return role == null
+        || h.audienceRoles().isEmpty()
+        || h.audienceRoles().contains(AudienceRole.ALL)
+        || h.audienceRoles().contains(role);
   }
 }

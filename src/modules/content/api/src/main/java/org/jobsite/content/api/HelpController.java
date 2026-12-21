@@ -1,6 +1,5 @@
 package org.jobsite.content.api;
 
-import java.net.URI;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.QueryBus;
@@ -10,6 +9,7 @@ import org.jobsite.buildingblocks.infrastructure.ResultResponses;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.api.dto.HelpFeedbackRequest;
 import org.jobsite.content.api.dto.HelpFeedbackResponse;
+import org.jobsite.content.application.command.HelpArticleVerifier;
 import org.jobsite.content.application.command.SubmitHelpFeedbackCommand;
 import org.jobsite.content.application.query.GetContextHelp;
 import org.jobsite.content.application.query.GetGuidedTours;
@@ -18,9 +18,11 @@ import org.jobsite.content.application.query.GetPolicyPage;
 import org.jobsite.content.application.query.SearchHelp;
 import org.jobsite.content.contracts.api.AudienceRole;
 import org.jobsite.content.domain.model.ContentErrors;
+import org.jobsite.content.domain.model.HelpFeedbackId;
 import org.jobsite.content.domain.model.HelpKind;
 import org.jobsite.content.domain.model.PolicyPageKey;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,10 +43,23 @@ public class HelpController {
 
   private final QueryBus queries;
   private final CommandBus commands;
+  private final HelpArticleVerifier helpArticles;
 
-  public HelpController(QueryBus queries, CommandBus commands) {
+  public HelpController(QueryBus queries, CommandBus commands, HelpArticleVerifier helpArticles) {
     this.queries = Objects.requireNonNull(queries, "queries");
     this.commands = Objects.requireNonNull(commands, "commands");
+    this.helpArticles = Objects.requireNonNull(helpArticles, "helpArticles");
+  }
+
+  private static HelpKind helpKind(String kind) {
+    if (kind == null || kind.isBlank()) {
+      return null;
+    }
+    HelpKind parsed = ContentApiMapper.helpKind(kind);
+    if (parsed == null) {
+      throw ContentResponses.invalid("unknown kind");
+    }
+    return parsed;
   }
 
   @GetMapping("/help-articles")
@@ -64,11 +79,11 @@ public class HelpController {
                 q,
                 topic == null || topic.isBlank() ? null : topic.strip(),
                 ContentResponses.enumParam(AudienceRole.class, role, "role"),
-                ContentResponses.enumParam(HelpKind.class, kind, "kind"),
+                helpKind(kind),
                 ContentResponses.language(lang, accept),
                 page,
                 size)),
-        x -> x);
+        ContentApiMapper::helpPage);
   }
 
   @GetMapping("/help-articles/{refOrSlug}")
@@ -79,7 +94,7 @@ public class HelpController {
       @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String accept) {
     return ContentResponses.publicOk(
         queries.ask(new GetHelpArticle(refOrSlug, ContentResponses.language(lang, accept))),
-        x -> x);
+        ContentApiMapper::helpArticle);
   }
 
   @PostMapping("/help-articles/{ref}/feedback")
@@ -97,11 +112,14 @@ public class HelpController {
       }
       commentLanguage = parsed.value();
     }
-    return ResultResponses.created(
-        commands.send(
-            new SubmitHelpFeedbackCommand(ref, body.helpful(), body.comment(), commentLanguage)),
-        id -> URI.create("/api/v1/help-articles/" + ref + "/feedback/" + id.value()),
-        id -> new HelpFeedbackResponse(id.value()));
+    // resolve the article (CMS, cached) before the write transaction opens (arch review S-1)
+    ContentResponses.value(helpArticles.verify(ref, commentLanguage));
+    HelpFeedbackId id =
+        ContentResponses.value(
+            commands.send(
+                new SubmitHelpFeedbackCommand(
+                    ref, body.helpful(), body.comment(), commentLanguage)));
+    return ResponseEntity.status(HttpStatus.CREATED).body(new HelpFeedbackResponse(id.value()));
   }
 
   @GetMapping("/context-help")
@@ -136,16 +154,12 @@ public class HelpController {
       @PathVariable("key") String key,
       @RequestParam(name = "lang", required = false) String lang,
       @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String accept) {
-    PolicyPageKey pageKey =
-        switch (key) {
-          case "privacy-policy" -> PolicyPageKey.PRIVACY_POLICY;
-          case "cookie-policy" -> PolicyPageKey.COOKIE_POLICY;
-          default -> null;
-        };
+    PolicyPageKey pageKey = ContentApiMapper.policyPageKey(key);
     if (pageKey == null) {
       return ResultResponses.ok(Result.failure(ContentErrors.notFound()), x -> x);
     }
     return ContentResponses.publicOk(
-        queries.ask(new GetPolicyPage(pageKey, ContentResponses.language(lang, accept))), x -> x);
+        queries.ask(new GetPolicyPage(pageKey, ContentResponses.language(lang, accept))),
+        ContentApiMapper::policyPage);
   }
 }

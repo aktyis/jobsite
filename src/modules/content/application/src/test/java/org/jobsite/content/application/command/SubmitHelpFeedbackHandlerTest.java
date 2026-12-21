@@ -70,7 +70,7 @@ class SubmitHelpFeedbackHandlerTest {
                       : Optional.empty();
                 });
     return new SubmitHelpFeedbackHandler(
-        fake.reader(),
+        new HelpArticleVerifier(fake.reader()),
         repo,
         new HelpFeedbackFactory(
             Clock.fixed(Instant.parse("2026-12-10T00:00:00Z"), ZoneOffset.UTC), () -> ID));

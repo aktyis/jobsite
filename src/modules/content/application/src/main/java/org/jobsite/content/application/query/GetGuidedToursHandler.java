@@ -19,10 +19,15 @@ import org.jobsite.content.domain.port.ContentReader;
 public final class GetGuidedToursHandler
     implements QueryHandler<GetGuidedTours, List<GuidedTourView>> {
 
-  private final ContentReader reader;
+  private static final Comparator<GuidedTour> BY_KEY =
+      Comparator.comparing(GuidedTour::tourKey, Comparator.nullsLast(Comparator.naturalOrder()));
 
-  public GetGuidedToursHandler(ContentReader reader) {
+  private final ContentReader reader;
+  private final ContentViews views;
+
+  public GetGuidedToursHandler(ContentReader reader, ContentViews views) {
     this.reader = Objects.requireNonNull(reader, "reader");
+    this.views = Objects.requireNonNull(views, "views");
   }
 
   @Override
@@ -42,8 +47,8 @@ public final class GetGuidedToursHandler
             reader.guidedTours(role, l).stream()
                 .filter(t -> t.language() == l)
                 .filter(t -> t.role() == role || t.role() == AudienceRole.ALL)
-                .sorted(Comparator.comparing(GuidedTour::tourKey))
-                .map(ContentViews::tour)
+                .sorted(BY_KEY)
+                .map(views::tour)
                 .toList();
         if (!tours.isEmpty()) {
           return Result.success(tours);

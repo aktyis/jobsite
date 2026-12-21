@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 
 /**
  * {@code jobsite.content.*} (slice plan rule 7, trace TS-14).
@@ -14,6 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param featuredJobs featured job settings
  * @param embedAllowedHosts embed hosts (default www.youtube.com, www.youtube-nocookie.com)
  * @param cms headless CMS connection
+ * @param cacheMaxSize memory bound of the content cache (approximate, default 64 MB)
  */
 @ConfigurationProperties("jobsite.content")
 public record ContentProperties(
@@ -22,9 +24,11 @@ public record ContentProperties(
     Duration cacheMaxStale,
     FeaturedJobs featuredJobs,
     Set<String> embedAllowedHosts,
-    Cms cms) {
+    Cms cms,
+    DataSize cacheMaxSize) {
 
   public ContentProperties {
+    cacheMaxSize = cacheMaxSize == null ? DataSize.ofMegabytes(64) : cacheMaxSize;
     publicBaseUrl = publicBaseUrl == null ? URI.create("http://localhost:8080") : publicBaseUrl;
     cacheTtl = cacheTtl == null ? Duration.ofSeconds(60) : cacheTtl;
     cacheMaxStale = cacheMaxStale == null ? Duration.ofHours(24) : cacheMaxStale;
