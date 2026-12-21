@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import org.jobsite.buildingblocks.application.ModuleId;
 import org.jobsite.buildingblocks.application.messaging.MessageTransport;
 import org.jobsite.buildingblocks.application.messaging.OutboxRecord;
@@ -35,7 +36,11 @@ public final class OutboxRelay implements SmartLifecycle {
   /** How long a claimed batch is invisible to other relay rounds. */
   static final Duration LEASE = Duration.ofMinutes(2);
 
-  /** {@code publishUnrouted} runs at most this often per module (review N3). */
+  /**
+   * {@code publishUnrouted} runs at most this often per module (review N3). Measured on a monotonic
+   * ticker, not the business clock: a test clock that stands still must not stop it (§Q
+   * P3-KERNEL-UNROUTED-TICKER).
+   */
   static final Duration UNROUTED_INTERVAL = Duration.ofSeconds(1);
 
   /** Stops after the web server (graceful shutdown drains requests first, review N5). */
@@ -50,7 +55,8 @@ public final class OutboxRelay implements SmartLifecycle {
   private final int batchSize;
   private final ModulePollers pollers;
   private final MessagingSignals signals;
-  private final Map<ModuleId, Instant> lastUnrouted = new ConcurrentHashMap<>();
+  private final LongSupplier nanoTicker;
+  private final Map<ModuleId, Long> lastUnrouted = new ConcurrentHashMap<>();
 
   /** Creates the relay over the given modules (started with the application context). */
   public OutboxRelay(
@@ -62,6 +68,33 @@ public final class OutboxRelay implements SmartLifecycle {
       MessagingProperties properties,
       MessagingSignals signals,
       RoundLimiter limiter) {
+    this(
+        modules,
+        store,
+        transport,
+        transactions,
+        clock,
+        properties,
+        signals,
+        limiter,
+        System::nanoTime);
+  }
+
+  /**
+   * Creates the relay with an explicit monotonic ticker (nanoseconds) for the {@code
+   * publishUnrouted} throttle.
+   */
+  OutboxRelay(
+      List<ModuleId> modules,
+      JdbcOutboxStore store,
+      MessageTransport transport,
+      PlatformTransactionManager transactions,
+      Clock clock,
+      MessagingProperties properties,
+      MessagingSignals signals,
+      RoundLimiter limiter,
+      LongSupplier nanoTicker) {
+    this.nanoTicker = Objects.requireNonNull(nanoTicker, "nanoTicker");
     this.store = Objects.requireNonNull(store, "store");
     this.transport = Objects.requireNonNull(transport, "transport");
     this.claim = new TransactionTemplate(transactions);
@@ -78,10 +111,11 @@ public final class OutboxRelay implements SmartLifecycle {
     List<OutboxRecord> batch =
         claim.execute(status -> {
           Instant now = clock.instant();
-          Instant last = lastUnrouted.get(module);
-          if (last == null || !now.isBefore(last.plus(UNROUTED_INTERVAL))) {
+          long tick = nanoTicker.getAsLong();
+          Long last = lastUnrouted.get(module);
+          if (last == null || tick - last >= UNROUTED_INTERVAL.toNanos()) {
             store.publishUnrouted(module, now);
-            lastUnrouted.put(module, now);
+            lastUnrouted.put(module, tick);
           }
           List<OutboxRecord> claimed = store.fetchPending(module, batchSize);
           store.lease(
