@@ -160,9 +160,10 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
                 + " WHERE e.status = 'ACTIVE' AND ("
                 + " (r.state IN "
                 + OPEN
-                + " AND e.verification_status <> 'PENDING')"
+                + " AND e.verification_status NOT IN ('PENDING', 'VERIFIED'))"
                 + " OR (r.state IN ('VERIFIED', 'REJECTED')"
-                + " AND e.last_applied_verification_request_id IS DISTINCT FROM r.id))"
+                + " AND (e.last_applied_verification_request_id IS DISTINCT FROM r.id"
+                + " OR e.verification_status = 'PENDING')))"
                 + " ORDER BY e.id LIMIT :limit")
         .param("limit", limit)
         .query((rs, n) -> new EmployerId(rs.getObject(1, UUID.class)))

@@ -199,10 +199,17 @@ public final class Employer extends AggregateRoot<EmployerId> {
 
   // ------------------------------------------------------------------ verification (5.1.b)
 
-  /** The request {@code requestId} is open: verification {@code PENDING} (no event). */
-  public void markPending(VerificationRequestId requestId) {
+  /**
+   * A request is open: verification {@code PENDING} (no event). Not an applied outcome, so {@code
+   * lastAppliedVerificationRequestId} is unchanged (review B1). A {@code VERIFIED} employer is
+   * never downgraded by an open request (5.1.b).
+   */
+  public Result<Void> markPending() {
+    if (verificationStatus == VerificationStatus.VERIFIED) {
+      return Result.failure(EmployerErrors.invalidTransition());
+    }
     verificationStatus = VerificationStatus.PENDING;
-    lastAppliedVerificationRequestId = requestId;
+    return Result.success();
   }
 
   /** INV-03: only an {@code ACTIVE} employer becomes {@code VERIFIED}; records #21a. */
@@ -222,9 +229,13 @@ public final class Employer extends AggregateRoot<EmployerId> {
   /**
    * The request {@code requestId} was rejected: back to {@code UNVERIFIED} (#49 is the request's).
    */
-  public void markVerificationRejected(VerificationRequestId requestId) {
+  public Result<Void> markVerificationRejected(VerificationRequestId requestId) {
+    if (verificationStatus == VerificationStatus.VERIFIED) {
+      return Result.failure(EmployerErrors.invalidTransition());
+    }
     verificationStatus = VerificationStatus.UNVERIFIED;
     lastAppliedVerificationRequestId = requestId;
+    return Result.success();
   }
 
   /** INV-15: {@code VERIFIED} → {@code REVOKED} with a reason; records #50. */
