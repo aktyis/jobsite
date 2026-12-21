@@ -2,8 +2,7 @@ package org.jobsite.content.infrastructure.adapter;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -32,7 +31,6 @@ import org.jobsite.content.domain.model.PolicyPageKey;
 import org.jobsite.content.domain.port.ContentReader;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -52,6 +50,9 @@ public final class HeadlessCmsContentReader implements ContentReader {
   static final String POLICY_PAGES = "policy-pages";
   static final String FEATURED = "featured-job-postings";
   private static final int MAX_PAGE_SIZE = 100;
+
+  /** Largest CMS response body accepted (5 MB). */
+  static final int MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
   private final String baseUrl;
   private final RestClient http;
@@ -130,7 +131,9 @@ public final class HeadlessCmsContentReader implements ContentReader {
 
   @Override
   public List<NewsArticle> newsForAudience(Audience audience, Language language, int limit) {
-    // Audience matching and the general fallback are the application's (INV-04).
+    // Audience matching and the general fallback are the application's (INV-04). Known limit
+    // (arch review N-8): matching runs on the newest {limit} items of the language, so targeted
+    // news older than that cut-off is not considered. Fine at Phase 1 volumes.
     return map(entries(list(NEWS, language).sortNewest().page(0, limit)), StrapiMapper::news);
   }
 
@@ -139,16 +142,22 @@ public final class HeadlessCmsContentReader implements ContentReader {
   @Override
   public ContentPage<HelpArticle> searchHelp(HelpSearchCriteria c) {
     Query q = list(HELP, c.lang()).param("sort", "title:asc").page(c.page(), c.size());
-    q.param("filters[retired][$eq]", "false");
+    // retired = null counts as not retired; the role and keyword alternatives are separate $and
+    // groups so they do not collide (code review S-3)
+    q.param("filters[retired][$ne]", "true");
     if (c.q() != null && !c.q().isBlank()) {
-      q.param("filters[$or][0][title][$containsi]", c.q())
-          .param("filters[$or][1][body][$containsi]", c.q());
+      q.param("filters[$and][0][$or][0][title][$containsi]", c.q())
+          .param("filters[$and][0][$or][1][body][$containsi]", c.q());
     }
     if (c.topic() != null) {
       q.param("filters[topic][$eq]", c.topic());
     }
     if (c.role() != null) {
-      q.param("filters[audienceRoles][$containsi]", c.role().name());
+      // the role's articles, ALL articles and articles without roles (Q-BC06-PL-10); the
+      // application re-applies the same rule
+      q.param("filters[$and][1][$or][0][audienceRoles][$containsi]", c.role().name())
+          .param("filters[$and][1][$or][1][audienceRoles][$containsi]", AudienceRole.ALL.name())
+          .param("filters[$and][1][$or][2][audienceRoles][$null]", "true");
     }
     if (c.kind() != null) {
       q.param("filters[kind][$eq]", c.kind().name());
@@ -215,7 +224,8 @@ public final class HeadlessCmsContentReader implements ContentReader {
   public List<FeaturedJobPick> featuredJobPicks() {
     Query q =
         new Query(FEATURED)
-            .param("publicationState", "preview")
+            .param("publicationState", "live")
+            .param("sort", "displayOrder:asc")
             .param("pagination[pageSize]", Integer.toString(MAX_PAGE_SIZE));
     return map(entries(q), StrapiMapper::pick);
   }
@@ -259,7 +269,7 @@ public final class HeadlessCmsContentReader implements ContentReader {
       JsonNode root = get(new Query(plural + "/" + id).param("populate", "*").uri(baseUrl));
       JsonNode data = root.path("data");
       return data.isObject() ? Optional.of(data) : Optional.empty();
-    } catch (HttpClientErrorException.NotFound e) {
+    } catch (CmsNotFound e) {
       return Optional.empty();
     }
   }
@@ -288,12 +298,37 @@ public final class HeadlessCmsContentReader implements ContentReader {
     return entries.stream().map(mapper).flatMap(Optional::stream).toList();
   }
 
+  /**
+   * GET returning the parsed body. 404 is {@link CmsNotFound}; any other non-2xx is a failure; a
+   * body over {@link #MAX_RESPONSE_BYTES} is refused (code review B-2) and never read whole.
+   */
   private JsonNode get(URI uri) {
-    String body = http.get().uri(uri).retrieve().body(String.class);
-    try {
-      return body == null ? json.createObjectNode() : json.readTree(body);
-    } catch (IOException e) {
-      throw new UncheckedIOException("CMS returned invalid JSON", e);
+    return http.get()
+        .uri(uri)
+        .exchange((request, response) -> {
+          int status = response.getStatusCode().value();
+          if (status == 404) {
+            throw new CmsNotFound();
+          }
+          if (status < 200 || status > 299) {
+            throw new IllegalStateException("CMS answered HTTP " + status);
+          }
+          try (InputStream in = response.getBody()) {
+            byte[] body = in.readNBytes(MAX_RESPONSE_BYTES + 1);
+            if (body.length > MAX_RESPONSE_BYTES) {
+              throw new IllegalStateException("CMS response larger than 5 MB");
+            }
+            return body.length == 0 ? json.createObjectNode() : json.readTree(body);
+          }
+        });
+  }
+
+  /** A findOne for an id the CMS does not have. */
+  private static final class CmsNotFound extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    CmsNotFound() {
+      super(null, null, false, false);
     }
   }
 

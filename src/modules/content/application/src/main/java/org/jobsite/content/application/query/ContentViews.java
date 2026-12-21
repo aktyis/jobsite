@@ -24,7 +24,12 @@ import org.jobsite.content.domain.port.RichTextSanitizer;
 /**
  * The read pipeline after visibility and language fallback (plan rule 4): bodies through the {@link
  * RichTextSanitizer} (INV-06), media through the {@link AccessibleMediaPolicy} (INV-05), then
- * mapping to views. Domain enums map to the contract enums by name.
+ * mapping to views. Domain enums map to the contract enums by name (parity is unit-tested).
+ *
+ * <p>Rich text fields ({@code bodyHtml}, context help {@code body}, tour step {@code body}) are
+ * sanitized HTML. Every other CMS string (titles, summaries, categories, tags, alt text,
+ * transcripts) is <b>plain text</b>: clients must render it as text, never as HTML (code review
+ * S-2). Media URLs, including caption URLs, are http(s) only.
  */
 public final class ContentViews {
 
@@ -117,14 +122,15 @@ public final class ContentViews {
         a.ref().value(), a.slug(), a.kind(), a.title(), a.topic(), a.language(), a.lastUpdatedAt());
   }
 
-  static GuidedTourView tour(GuidedTour t) {
+  GuidedTourView tour(GuidedTour t) {
     return new GuidedTourView(
         t.tourKey(),
         contract(t.role()),
         t.language(),
         t.steps().stream()
             .sorted(Comparator.comparingInt(TourStep::order))
-            .map(s -> new TourStepView(s.order(), s.targetKey(), s.title(), s.body()))
+            .map(s ->
+                new TourStepView(s.order(), s.targetKey(), s.title(), sanitizer.sanitize(s.body())))
             .toList());
   }
 

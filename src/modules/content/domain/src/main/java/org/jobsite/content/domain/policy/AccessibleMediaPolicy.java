@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.jobsite.content.domain.model.MediaItem;
+import org.jobsite.content.domain.model.MediaType;
 
 /**
  * INV-05: a video is exposed only with captions or a transcript, otherwise it becomes a PLACEHOLDER
@@ -38,7 +39,15 @@ public final class AccessibleMediaPolicy {
         }
         case VIDEO -> {
           if (isWebUrl(m.url())) {
-            out.add(accessible(m) ? m : MediaItem.placeholder(m.altText()));
+            // a non-web caption URL (e.g. javascript:) is dropped, never served (code review S-2)
+            MediaItem video =
+                new MediaItem(
+                    MediaType.VIDEO,
+                    m.url(),
+                    m.altText(),
+                    isWebUrl(m.captionsUrl()) ? m.captionsUrl() : null,
+                    m.transcript());
+            out.add(accessible(video) ? video : MediaItem.placeholder(m.altText()));
           }
         }
         case PLACEHOLDER -> out.add(MediaItem.placeholder(m.altText()));

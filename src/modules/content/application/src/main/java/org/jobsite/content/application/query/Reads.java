@@ -11,6 +11,10 @@ public final class Reads {
   public static final int MAX_KEYWORD = 100;
   public static final int MAX_LIMIT = 20;
   public static final int MAX_PAGE_SIZE = 100;
+  public static final int MAX_FILTER = 100;
+
+  /** Deepest result reachable by paging: page × size must stay below this (code review B-2). */
+  public static final long MAX_OFFSET = 10_000;
 
   private Reads() {}
 
@@ -36,10 +40,24 @@ public final class Reads {
     if (q != null && (q.isBlank() || q.strip().length() > MAX_KEYWORD)) {
       return Result.failure(ContentErrors.invalidQuery("q must be 1-100 characters"));
     }
-    if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
-      return Result.failure(ContentErrors.invalidQuery("page >= 0 and 1 <= size <= 100"));
+    if (page < 0 || size < 1 || size > MAX_PAGE_SIZE || (long) page * size >= MAX_OFFSET) {
+      return Result.failure(
+          ContentErrors.invalidQuery("page >= 0, 1 <= size <= 100 and page * size < 10000"));
     }
     return null;
+  }
+
+  /** {@code null} when an optional free-text filter is at most 100 characters, else the failure. */
+  static <T> Result<T> checkFilter(String value, String name) {
+    if (value != null && value.strip().length() > MAX_FILTER) {
+      return Result.failure(ContentErrors.invalidQuery(name + " must be at most 100 characters"));
+    }
+    return null;
+  }
+
+  /** A filter value stripped; blank becomes {@code null}. */
+  static String filter(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 
   /** {@code null} when lang and limit are valid, else the failure. */

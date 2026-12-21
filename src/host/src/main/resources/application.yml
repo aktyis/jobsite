@@ -72,9 +72,29 @@ jobsite:
     blob-storage: filesystem
     text-extraction: tika-tesseract
     machine-translation: stub
+    # BC-06 content (Foundations §7.3): the stub serves the bundled seed content;
+    # go-live sets cms (JOBSITE_CONTENT_READER) plus the cms.* values below.
+    content-reader: ${JOBSITE_CONTENT_READER:stub}
   storage:
     root: ${JOBSITE_STORAGE_ROOT:./data/documents}
   document-language:
     public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
     signed-url:
       hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:}
+  # BC-06 content (package §11, slice plan rule 7). The prod profile refuses a localhost
+  # public-base-url; with content-reader=cms the CMS URL, token and webhook secret (>= 16 bytes)
+  # come from the environment.
+  content:
+    public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
+    cache-ttl: 60s
+    cache-max-stale: 24h
+    cache-max-size: 64MB
+    featured-jobs:
+      max: 20
+    embed-allowed-hosts: www.youtube.com,www.youtube-nocookie.com
+    cms:
+      base-url: ${JOBSITE_CMS_BASE_URL:}
+      api-token: ${JOBSITE_CMS_API_TOKEN:}
+      webhook-secret: ${JOBSITE_CMS_WEBHOOK_SECRET:}
+      connect-timeout: 2s
+      read-timeout: 3s

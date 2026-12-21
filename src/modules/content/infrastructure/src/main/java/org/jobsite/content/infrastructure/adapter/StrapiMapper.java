@@ -119,6 +119,19 @@ final class StrapiMapper {
     }
   }
 
+  /** {@code true} (and a WARN) when a required string attribute is absent or blank (S-7). */
+  static boolean missing(JsonNode entry, String type, JsonNode a, String... required) {
+    for (String field : required) {
+      String v = text(a, field);
+      if (v == null || v.isBlank()) {
+        LOG.warn(
+            "CMS {} entry {} skipped: required attribute {} is missing", type, id(entry), field);
+        return true;
+      }
+    }
+    return false;
+  }
+
   static PublicationStatus status(JsonNode a) {
     return instant(a, "publishedAt") == null
         ? PublicationStatus.DRAFT
@@ -204,6 +217,9 @@ final class StrapiMapper {
       LOG.warn("CMS news entry {} skipped: unknown locale or kind", id(entry));
       return Optional.empty();
     }
+    if (missing(entry, "news", a, "slug", "title")) {
+      return Optional.empty();
+    }
     Instant published = instant(a, "publishedAt");
     return Optional.of(
         new NewsArticle(
@@ -233,6 +249,9 @@ final class StrapiMapper {
     HelpKind kind = enumValue(HelpKind.class, text(a, "kind"));
     if (lang.isEmpty() || kind == null) {
       LOG.warn("CMS help entry {} skipped: unknown locale or kind", id(entry));
+      return Optional.empty();
+    }
+    if (missing(entry, "help", a, "slug", "title")) {
       return Optional.empty();
     }
     Instant updated = instant(a, "updatedAt");
@@ -265,7 +284,9 @@ final class StrapiMapper {
   static Optional<ContextHelp> contextHelp(JsonNode entry) {
     JsonNode a = attrs(entry);
     Optional<Language> lang = localeOf(entry);
-    if (lang.isEmpty() || status(a) != PublicationStatus.PUBLISHED) {
+    if (lang.isEmpty()
+        || status(a) != PublicationStatus.PUBLISHED
+        || missing(entry, "context help", a, "pageKey", "title")) {
       return Optional.empty();
     }
     String field = text(a, "fieldKey");
@@ -283,7 +304,10 @@ final class StrapiMapper {
     JsonNode a = attrs(entry);
     Optional<Language> lang = localeOf(entry);
     AudienceRole role = enumValue(AudienceRole.class, text(a, "role"));
-    if (lang.isEmpty() || role == null || status(a) != PublicationStatus.PUBLISHED) {
+    if (lang.isEmpty()
+        || role == null
+        || status(a) != PublicationStatus.PUBLISHED
+        || missing(entry, "guided tour", a, "tourKey")) {
       return Optional.empty();
     }
     List<TourStep> steps = new ArrayList<>();
@@ -304,7 +328,10 @@ final class StrapiMapper {
     JsonNode a = attrs(entry);
     Optional<Language> lang = localeOf(entry);
     PolicyPageKey key = enumValue(PolicyPageKey.class, text(a, "key"));
-    if (lang.isEmpty() || key == null || status(a) != PublicationStatus.PUBLISHED) {
+    if (lang.isEmpty()
+        || key == null
+        || status(a) != PublicationStatus.PUBLISHED
+        || missing(entry, "policy page", a, "title")) {
       return Optional.empty();
     }
     Instant updated = instant(a, "updatedAt");

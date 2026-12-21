@@ -86,7 +86,8 @@ public class NewsController {
       @RequestParam(name = "lang", required = false) String lang,
       @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String accept) {
     return ContentResponses.publicOk(
-        queries.ask(new GetNewsArticle(slug, ContentResponses.language(lang, accept))), x -> x);
+        queries.ask(new GetNewsArticle(slug, ContentResponses.language(lang, accept))),
+        ContentApiMapper::newsArticle);
   }
 
   @GetMapping("/dashboard-news")

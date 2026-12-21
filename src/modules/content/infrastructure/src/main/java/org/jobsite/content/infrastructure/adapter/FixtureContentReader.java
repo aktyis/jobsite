@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -29,13 +30,19 @@ import org.jobsite.content.domain.model.NewsSearchCriteria;
 import org.jobsite.content.domain.model.PolicyPage;
 import org.jobsite.content.domain.model.PolicyPageKey;
 import org.jobsite.content.domain.port.ContentReader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Development / test {@link ContentReader} (Foundations §7.3 stub, Q-BC06-PL-02): Strapi-shaped
- * JSON under {@code classpath:content-fixtures/<plural>.json}, mapped with the same {@link
- * StrapiMapper} as the real adapter and queried in memory like a CMS.
+ * Development / Phase 1 {@link ContentReader} (Foundations §7.3 stub, Q-BC06-PL-02): bilingual seed
+ * content as Strapi-shaped JSON under {@code classpath:content-fixtures/<plural>.json}, mapped with
+ * the same {@link StrapiMapper} as the real adapter and queried in memory like a CMS. A missing
+ * fixture file is logged once at WARN when the reader is built (code review B-1).
  */
 public final class FixtureContentReader implements ContentReader {
+
+  private static final Logger LOG = LoggerFactory.getLogger(FixtureContentReader.class);
+  static final String ROOT = "content-fixtures/";
 
   private final List<NewsArticle> news;
   private final List<HelpArticle> help;
@@ -45,20 +52,25 @@ public final class FixtureContentReader implements ContentReader {
   private final List<FeaturedJobPick> picks;
 
   public FixtureContentReader(ObjectMapper json) {
-    this.news = load(json, "news-articles", StrapiMapper::news);
-    this.help = load(json, "help-articles", StrapiMapper::help);
-    this.contextHelp = load(json, "context-helps", StrapiMapper::contextHelp);
-    this.tours = load(json, "guided-tours", StrapiMapper::tour);
-    this.policyPages = load(json, "policy-pages", StrapiMapper::policyPage);
-    this.picks = load(json, "featured-job-postings", StrapiMapper::pick);
+    this(json, ROOT);
+  }
+
+  FixtureContentReader(ObjectMapper json, String root) {
+    this.news = load(json, root, "news-articles", StrapiMapper::news);
+    this.help = load(json, root, "help-articles", StrapiMapper::help);
+    this.contextHelp = load(json, root, "context-helps", StrapiMapper::contextHelp);
+    this.tours = load(json, root, "guided-tours", StrapiMapper::tour);
+    this.policyPages = load(json, root, "policy-pages", StrapiMapper::policyPage);
+    this.picks = load(json, root, "featured-job-postings", StrapiMapper::pick);
   }
 
   private static <T> List<T> load(
-      ObjectMapper json, String plural, Function<JsonNode, Optional<T>> mapper) {
-    String resource = "content-fixtures/" + plural + ".json";
+      ObjectMapper json, String root, String plural, Function<JsonNode, Optional<T>> mapper) {
+    String resource = root + plural + ".json";
     try (InputStream in =
         FixtureContentReader.class.getClassLoader().getResourceAsStream(resource)) {
       if (in == null) {
+        LOG.warn("Content fixture {} is missing: the stub serves no {}", resource, plural);
         return List.of();
       }
       List<T> out = new ArrayList<>();
@@ -190,7 +202,7 @@ public final class FixtureContentReader implements ContentReader {
     String wanted = fieldKey.orElse(null);
     return contextHelp.stream()
         .filter(h -> pageKey.equals(h.pageKey()) && h.language() == language)
-        .filter(h -> java.util.Objects.equals(wanted, h.fieldKey()))
+        .filter(h -> Objects.equals(wanted, h.fieldKey()))
         .findFirst();
   }
 
