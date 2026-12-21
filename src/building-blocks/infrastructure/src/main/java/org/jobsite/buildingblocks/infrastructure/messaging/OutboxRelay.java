@@ -69,7 +69,14 @@ public final class OutboxRelay implements SmartLifecycle {
       MessagingSignals signals,
       RoundLimiter limiter) {
     this(
-        modules, store, transport, transactions, clock, properties, signals, limiter,
+        modules,
+        store,
+        transport,
+        transactions,
+        clock,
+        properties,
+        signals,
+        limiter,
         System::nanoTime);
   }
 
