@@ -5,6 +5,8 @@ import org.jobsite.documentlanguage.api.DocumentLanguageApiConfiguration;
 import org.jobsite.documentlanguage.infrastructure.config.DocumentLanguageModuleConfiguration;
 import org.jobsite.identityaccess.api.IdentityAccessApiConfiguration;
 import org.jobsite.identityaccess.infrastructure.config.IdentityAccessModuleConfiguration;
+import org.jobsite.jobseekerprofile.api.JobSeekerProfileApiConfiguration;
+import org.jobsite.jobseekerprofile.infrastructure.config.JobSeekerProfileModuleConfiguration;
 import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
 import org.jobsite.taxonomy.infrastructure.config.TaxonomyModuleConfiguration;
 import org.springframework.boot.SpringApplication;
@@ -23,7 +25,9 @@ import org.springframework.context.annotation.Import;
   DocumentLanguageModuleConfiguration.class,
   DocumentLanguageApiConfiguration.class,
   IdentityAccessModuleConfiguration.class,
-  IdentityAccessApiConfiguration.class
+  IdentityAccessApiConfiguration.class,
+  JobSeekerProfileModuleConfiguration.class,
+  JobSeekerProfileApiConfiguration.class
 })
 public class JobSiteApplication {
 
