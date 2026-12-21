@@ -7,6 +7,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.cvjobanalysis.contracts.api.ParsedResumeReader;
 import org.jobsite.jobseekerprofile.domain.model.ExtractedField;
 import org.jobsite.jobseekerprofile.domain.port.ParsedResumeSource;
+import org.springframework.beans.factory.ObjectProvider;
 
 /** {@link ParsedResumeSource} over BC-09 {@link ParsedResumeReader} (G-XQ-05). */
 public final class ParsedResumeReaderAdapter implements ParsedResumeSource {
@@ -15,8 +16,13 @@ public final class ParsedResumeReaderAdapter implements ParsedResumeSource {
 
   private final ParsedResumeReader reader;
 
-  public ParsedResumeReaderAdapter(ParsedResumeReader reader) {
-    this.reader = reader;
+  /** BC-09 is optional: without its reader every #10 fails UNAVAILABLE and the inbox retries. */
+  public ParsedResumeReaderAdapter(ObjectProvider<ParsedResumeReader> reader) {
+    this.reader =
+        reader.getIfAvailable(() ->
+            id -> {
+              throw new IllegalStateException("no ParsedResumeReader (BC-09) deployed");
+            });
   }
 
   @Override

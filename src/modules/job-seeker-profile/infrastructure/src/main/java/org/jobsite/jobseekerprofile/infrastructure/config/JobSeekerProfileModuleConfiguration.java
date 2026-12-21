@@ -3,17 +3,12 @@ package org.jobsite.jobseekerprofile.infrastructure.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
-import java.util.List;
-import java.util.UUID;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.HandlerSet;
 import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.infrastructure.EventPublisherFactory;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
-import org.jobsite.cvjobanalysis.contracts.api.ExtractedFieldView;
-import org.jobsite.cvjobanalysis.contracts.api.ParsedResumeReader;
-import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 import org.jobsite.jobseekerprofile.application.JobSeekerProfileApplicationModule;
 import org.jobsite.jobseekerprofile.application.JobSeekerProfileDependencies;
 import org.jobsite.jobseekerprofile.application.process.AccountDeletionReconciler;
@@ -23,6 +18,10 @@ import org.jobsite.jobseekerprofile.contracts.api.JobSeekerAdminCommands;
 import org.jobsite.jobseekerprofile.contracts.api.JobSeekerAdminReader;
 import org.jobsite.jobseekerprofile.contracts.api.SeekerProfileReader;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionTimeoutPolicy;
+import org.jobsite.jobseekerprofile.domain.port.DocumentStore;
+import org.jobsite.jobseekerprofile.domain.port.IdentityProvisioning;
+import org.jobsite.jobseekerprofile.domain.port.ParsedResumeSource;
+import org.jobsite.jobseekerprofile.domain.port.TaxonomyReader;
 import org.jobsite.jobseekerprofile.domain.repository.AccountDeletionRepository;
 import org.jobsite.jobseekerprofile.domain.repository.JobSeekerRepository;
 import org.jobsite.jobseekerprofile.domain.repository.RetiredSkillTaskRepository;
@@ -41,6 +40,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -52,6 +52,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties(JobSeekerProfileProperties.class)
+@Import({
+  IdentityProviderAdapter.class,
+  TaxonomyReaderAdapter.class,
+  DocumentStoreAdapter.class,
+  ParsedResumeReaderAdapter.class
+})
 public class JobSeekerProfileModuleConfiguration {
 
   @Bean
@@ -85,27 +91,24 @@ public class JobSeekerProfileModuleConfiguration {
       JobSeekerRepository seekers,
       AccountDeletionRepository deletions,
       RetiredSkillTaskRepository tasks,
-      IdentityProvider identity,
-      org.jobsite.taxonomy.contracts.api.TaxonomyReader taxonomy,
-      org.jobsite.documentlanguage.contracts.api.DocumentStore documents,
-      ObjectProvider<ParsedResumeReader> parsedResumes,
+      IdentityProvisioning identity,
+      TaxonomyReader taxonomy,
+      DocumentStore documents,
+      ParsedResumeSource parsedResumes,
       DeletionMetrics metrics,
       JobSeekerProfileProperties properties,
       Clock clock,
       IdGenerator ids,
       EventPublisherFactory publishers) {
     JobSeekerProfileProperties.Deletion d = properties.deletion();
-    // BC-09 is not built yet: without its reader every #10 is retried by the inbox.
-    ParsedResumeReader reader =
-        parsedResumes.getIfAvailable(() -> JobSeekerProfileModuleConfiguration::noReader);
     return new JobSeekerProfileDependencies(
         seekers,
         deletions,
         tasks,
-        new IdentityProviderAdapter(identity),
-        new TaxonomyReaderAdapter(taxonomy),
-        new DocumentStoreAdapter(documents),
-        new ParsedResumeReaderAdapter(reader),
+        identity,
+        taxonomy,
+        documents,
+        parsedResumes,
         new SecureRandomTokenGenerator(),
         metrics,
         new AccountDeletionTimeoutPolicy(
@@ -114,10 +117,6 @@ public class JobSeekerProfileModuleConfiguration {
         clock,
         ids,
         publishers.forModule(JobSeekerProfileModule.ID));
-  }
-
-  private static List<ExtractedFieldView> noReader(UUID parsedResumeId) {
-    throw new IllegalStateException("no ParsedResumeReader (BC-09) in this deployment");
   }
 
   @Bean

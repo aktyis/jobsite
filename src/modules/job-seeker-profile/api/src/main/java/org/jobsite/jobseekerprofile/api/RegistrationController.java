@@ -14,7 +14,7 @@ import org.jobsite.buildingblocks.infrastructure.PublicEndpoint;
 import org.jobsite.buildingblocks.infrastructure.web.CommonCodes;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Language;
-import org.jobsite.jobseekerprofile.api.dto.FieldError;
+import org.jobsite.jobseekerprofile.api.dto.FieldErrorResponse;
 import org.jobsite.jobseekerprofile.api.dto.RegisterJobSeekerRequest;
 import org.jobsite.jobseekerprofile.api.dto.RegisteredJobSeekerResponse;
 import org.jobsite.jobseekerprofile.application.command.RegisterJobSeekerCommand;
@@ -55,7 +55,7 @@ public class RegistrationController {
   @PublicEndpoint
   public ResponseEntity<RegisteredJobSeekerResponse> register(
       @RequestBody RegisterJobSeekerRequest body, Locale locale) {
-    List<FieldError> errors = new ArrayList<>();
+    List<FieldErrorResponse> errors = new ArrayList<>();
     Gender gender = parse(Gender.class, body.gender());
     Language language =
         body.preferredLanguage() == null
@@ -118,9 +118,9 @@ public class RegistrationController {
   }
 
   private static void check(
-      List<FieldError> errors, String field, boolean invalid, String code, Locale locale) {
+      List<FieldErrorResponse> errors, String field, boolean invalid, String code, Locale locale) {
     if (invalid) {
-      errors.add(new FieldError(field, code, ApiMessages.text(code, code, locale)));
+      errors.add(new FieldErrorResponse(field, code, ApiMessages.text(code, code, locale)));
     }
   }
 
