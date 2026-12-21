@@ -423,7 +423,7 @@ class ProfileContentAcceptanceTest {
   @Test
   @DisplayName(
       "AC-BC04-29 empty preferences are accepted (#6 with empty lists, null salary range) and a Level 2 seeker stays eligible for matching")
-  void emptyPreferences() {
+  void emptyPreferencesAreAccepted() {
     JobSeekerId id = jsp.givenLevel2Seeker(EMAIL, MOBILE);
     jsp.events.clear();
 

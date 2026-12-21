@@ -1,0 +1,150 @@
+{
+  "data": [
+    {
+      "id": 301,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": null,
+        "helpArticleRef": null,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Post a job",
+        "body": "<p>Fill in every required field.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 302,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 302,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": null,
+        "helpArticleRef": null,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "نشر وظيفة",
+        "body": "<p>املأ جميع الحقول المطلوبة.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 301,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 303,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": "salaryRange",
+        "helpArticleRef": null,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Salary range",
+        "body": "<p>Enter the monthly gross salary range.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 304,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 304,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": "salaryRange",
+        "helpArticleRef": null,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "نطاق الراتب",
+        "body": "<p>أدخل نطاق الراتب الشهري الإجمالي.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 303,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 305,
+      "attributes": {
+        "pageKey": "registration-form",
+        "fieldKey": null,
+        "helpArticleRef": "201",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Create an account",
+        "body": "<p>Use your mobile number.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 306,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 306,
+      "attributes": {
+        "pageKey": "registration-form",
+        "fieldKey": null,
+        "helpArticleRef": "201",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "إنشاء حساب",
+        "body": "<p>استخدم رقم هاتفك المحمول.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 305,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 6
+    }
+  }
+}

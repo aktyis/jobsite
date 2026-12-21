@@ -1,0 +1,280 @@
+{
+  "data": [
+    {
+      "id": 101,
+      "attributes": {
+        "slug": "vocational-training-week",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-20T08:00:00.000Z",
+        "updatedAt": "2026-11-20T08:00:00.000Z",
+        "title": "Vocational training week starts",
+        "summary": "Free courses across the country.",
+        "body": "<p>Free courses in all governorates.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 102,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 102,
+      "attributes": {
+        "slug": "vocational-training-week",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-20T08:00:00.000Z",
+        "updatedAt": "2026-11-20T08:00:00.000Z",
+        "title": "أسبوع التدريب المهني ينطلق",
+        "summary": "دورات مجانية في جميع أنحاء البلاد.",
+        "body": "<p>دورات مجانية في جميع المحافظات.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 101,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 103,
+      "attributes": {
+        "slug": "ict-jobs-fair",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "JOB_SEEKER"
+        ],
+        "sectorCodes": [
+          "ICT"
+        ],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-15T08:00:00.000Z",
+        "updatedAt": "2026-11-15T08:00:00.000Z",
+        "title": "ICT jobs fair",
+        "summary": "Meet ICT employers.",
+        "body": "<p>Bring your CV to the ICT jobs fair.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 104,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 104,
+      "attributes": {
+        "slug": "ict-jobs-fair",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "JOB_SEEKER"
+        ],
+        "sectorCodes": [
+          "ICT"
+        ],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-15T08:00:00.000Z",
+        "updatedAt": "2026-11-15T08:00:00.000Z",
+        "title": "معرض وظائف تكنولوجيا المعلومات",
+        "summary": "قابل أصحاب العمل.",
+        "body": "<p>أحضر سيرتك الذاتية إلى المعرض.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 103,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 105,
+      "attributes": {
+        "slug": "employer-hiring-subsidy",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "EMPLOYER"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-10T08:00:00.000Z",
+        "updatedAt": "2026-11-10T08:00:00.000Z",
+        "title": "Hiring subsidy for employers",
+        "summary": "Support for new hires.",
+        "body": "<p>Employers can apply for a hiring subsidy.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 106,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 106,
+      "attributes": {
+        "slug": "employer-hiring-subsidy",
+        "kind": "NEWS",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "EMPLOYER"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-10T08:00:00.000Z",
+        "updatedAt": "2026-11-10T08:00:00.000Z",
+        "title": "دعم التوظيف لأصحاب العمل",
+        "summary": "دعم للتعيينات الجديدة.",
+        "body": "<p>يمكن لأصحاب العمل التقدم بطلب دعم التوظيف.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 105,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 107,
+      "attributes": {
+        "slug": "cv-writing-tips",
+        "kind": "CAREER_ADVICE",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-05T08:00:00.000Z",
+        "updatedAt": "2026-11-05T08:00:00.000Z",
+        "title": "Five CV writing tips",
+        "summary": "Make your CV stand out.",
+        "body": "<p>Keep it short and list your skills.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 108,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 108,
+      "attributes": {
+        "slug": "cv-writing-tips",
+        "kind": "CAREER_ADVICE",
+        "categories": [
+          "general"
+        ],
+        "tags": [],
+        "audienceRoles": [
+          "ALL"
+        ],
+        "sectorCodes": [],
+        "governorateCodes": [],
+        "media": [],
+        "publishedAt": "2026-11-05T08:00:00.000Z",
+        "updatedAt": "2026-11-05T08:00:00.000Z",
+        "title": "خمس نصائح لكتابة السيرة الذاتية",
+        "summary": "اجعل سيرتك الذاتية مميزة.",
+        "body": "<p>اجعلها قصيرة واذكر مهاراتك.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 107,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 8
+    }
+  }
+}

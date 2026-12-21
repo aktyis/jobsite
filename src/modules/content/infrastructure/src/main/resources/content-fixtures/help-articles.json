@@ -1,0 +1,236 @@
+{
+  "data": [
+    {
+      "id": 201,
+      "attributes": {
+        "slug": "faq-registration-otp",
+        "kind": "FAQ",
+        "topic": "registration",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "I did not receive the verification code",
+        "body": "<p>Wait one minute, then request a new code.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 202,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 202,
+      "attributes": {
+        "slug": "faq-registration-otp",
+        "kind": "FAQ",
+        "topic": "registration",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "لم يصلني رمز التحقق",
+        "body": "<p>انتظر دقيقة ثم اطلب رمزا جديدا.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 201,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 203,
+      "attributes": {
+        "slug": "partner-onboarding-guide",
+        "kind": "HELP",
+        "topic": "partners",
+        "audienceRoles": [
+          "PARTNER"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Partner onboarding guide",
+        "body": "<p>How partner organisations start on JobSite.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 204,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 204,
+      "attributes": {
+        "slug": "partner-onboarding-guide",
+        "kind": "HELP",
+        "topic": "partners",
+        "audienceRoles": [
+          "PARTNER"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "دليل انضمام الشركاء",
+        "body": "<p>كيف تبدأ المؤسسات الشريكة على المنصة.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 203,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 205,
+      "attributes": {
+        "slug": "labour-law-basics",
+        "kind": "LAW_REGULATION",
+        "topic": "rights",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Labour law basics",
+        "body": "<p>Working hours, leave and contracts.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 206,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 206,
+      "attributes": {
+        "slug": "labour-law-basics",
+        "kind": "LAW_REGULATION",
+        "topic": "rights",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "أساسيات قانون العمل",
+        "body": "<p>ساعات العمل والإجازات والعقود.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 205,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 207,
+      "attributes": {
+        "slug": "contract-types-explained",
+        "kind": "CONTRACT_TYPE",
+        "topic": "contracts",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "Contract types explained",
+        "body": "<p>Full-time, part-time and temporary contracts.</p>",
+        "locale": "en",
+        "localizations": {
+          "data": [
+            {
+              "id": 208,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 208,
+      "attributes": {
+        "slug": "contract-types-explained",
+        "kind": "CONTRACT_TYPE",
+        "topic": "contracts",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "media": [],
+        "retired": false,
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "title": "شرح أنواع العقود",
+        "body": "<p>عقود الدوام الكامل والجزئي والمؤقت.</p>",
+        "locale": "ar",
+        "localizations": {
+          "data": [
+            {
+              "id": 207,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 8
+    }
+  }
+}
