@@ -22,25 +22,33 @@ public final class VerificationStatusReconciler {
   static final int WARN_AFTER = 3;
   static final int BATCH = 100;
 
-  private static final System.Logger LOG =
+  private static final System.Logger DEFAULT_LOG =
       System.getLogger(VerificationStatusReconciler.class.getName());
 
   private final CommandBus commands;
   private final QueryBus queries;
   private final IdGenerator ids;
+  private final System.Logger log;
   private final Map<EmployerId, Integer> failures = new HashMap<>();
 
   public VerificationStatusReconciler(CommandBus commands, QueryBus queries, IdGenerator ids) {
+    this(commands, queries, ids, DEFAULT_LOG);
+  }
+
+  /** With an explicit logger (unit tests). */
+  VerificationStatusReconciler(
+      CommandBus commands, QueryBus queries, IdGenerator ids, System.Logger log) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.queries = Objects.requireNonNull(queries, "queries");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.log = Objects.requireNonNull(log, "log");
   }
 
   /** One pass over the candidates. */
   public synchronized void run() {
     Result<List<EmployerId>> candidates = queries.ask(new FindMisalignedEmployersQuery(BATCH));
     if (candidates.isFailure()) {
-      LOG.log(
+      log.log(
           System.Logger.Level.INFO,
           "reconciler: candidates not read ({0})",
           candidates.error().code());
@@ -68,14 +76,14 @@ public final class VerificationStatusReconciler {
   private void failed(EmployerId id, String reason) {
     int n = failures.merge(id, 1, Integer::sum);
     if (n == WARN_AFTER) {
-      LOG.log(
+      log.log(
           System.Logger.Level.WARNING,
           "reconciler: sync of employer {0} failed {1} times in a row ({2})",
           id.value(),
           n,
           reason);
     } else {
-      LOG.log(
+      log.log(
           System.Logger.Level.INFO,
           "reconciler: sync of employer {0} failed ({1})",
           id.value(),
