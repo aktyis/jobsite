@@ -89,7 +89,7 @@ public final class JobSeekerProfileApplicationModule {
             markDeleted,
             new FlagRetiredSkillsHandler(seekers),
             new ReconcileAccountDeletionHandler(
-                d.deletions(), d.deletionTimeouts(), d.metrics(), d.events(), d.clock())),
+                d.deletions(), d.deletionTimeouts(), d.events(), d.clock())),
         List.of(
             new GetMyProfileHandler(d.seekers()),
             new GetProfileCompletenessHandler(d.seekers()),
@@ -132,6 +132,6 @@ public final class JobSeekerProfileApplicationModule {
 
   public static RetiredSkillFlagRunner retiredSkillFlagRunner(
       JobSeekerProfileDependencies d, CommandBus commands) {
-    return new RetiredSkillFlagRunner(d.retiredSkillTasks(), commands);
+    return new RetiredSkillFlagRunner(d.retiredSkillTasks(), commands, d.clock());
   }
 }

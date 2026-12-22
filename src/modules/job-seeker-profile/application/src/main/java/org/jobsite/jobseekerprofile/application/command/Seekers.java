@@ -33,4 +33,22 @@ public final class Seekers {
         })
         .orElseGet(() -> Result.failure(JobSeekerProfileErrors.notFound()));
   }
+
+  /**
+   * Like {@link #change}, but saves only when {@code change} answers {@code true}: a no-op leaves
+   * the row, its version and the child rows untouched (code review N5, Saga F-2).
+   */
+  public Result<Boolean> changeIfChanged(
+      JobSeekerId id, Function<JobSeeker, Result<Boolean>> change) {
+    return repository
+        .findByIdForUpdate(id)
+        .map(s -> {
+          Result<Boolean> r = change.apply(s);
+          if (r.isSuccess() && Boolean.TRUE.equals(r.value())) {
+            repository.save(s);
+          }
+          return r;
+        })
+        .orElseGet(() -> Result.failure(JobSeekerProfileErrors.notFound()));
+  }
 }

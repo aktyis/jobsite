@@ -5,26 +5,40 @@ import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.jobseekerprofile.application.command.MarkJobSeekerDeletedCommand;
 import org.jobsite.jobseekerprofile.domain.model.AccountStatus;
 import org.jobsite.jobseekerprofile.domain.model.JobSeeker;
-import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletion;
+import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionRef;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionState;
 import org.jobsite.jobseekerprofile.domain.repository.AccountDeletionRepository;
 import org.jobsite.jobseekerprofile.domain.repository.JobSeekerRepository;
 
 /**
- * The scheduled AccountDeletion reconciler (SAGA-AD-3, plan S8). One top-level send per process
- * under the origin #8 context (Q-BC04-PL-04), the MarkJobSeekerDeleted backstop for COMPLETED
- * processes, then the STALLED gauge. A failure of one process never stops the run.
+ * The scheduled AccountDeletion reconciler (SAGA-AD-3, plan S8).
+ *
+ * <ol>
+ *   <li>Snapshots the ids of the open processes first (keyset on {@code jobSeekerId}), so a process
+ *       that completes during the run cannot shift a page (code review S5).
+ *   <li>Sends one top-level reconcile command per open process under the origin #8 context
+ *       (Q-BC04-PL-04). The STALLED / re-publish / ESCALATED log lines and the escalation metric
+ *       are emitted from the returned outcome, i.e. after that command committed (code review S4).
+ *   <li>Runs the MarkJobSeekerDeleted backstop only for COMPLETED processes whose seeker is still
+ *       DELETION_REQUESTED (code review S1).
+ *   <li>Sets the STALLED gauge.
+ * </ol>
+ *
+ * A failure of one process never stops the run.
  */
 public final class AccountDeletionReconciler {
 
   private static final Logger LOG = System.getLogger(AccountDeletionReconciler.class.getName());
-  private static final int PAGE = 100;
+  static final int PAGE = 100;
 
   private final AccountDeletionRepository deletions;
   private final JobSeekerRepository seekers;
@@ -42,35 +56,59 @@ public final class AccountDeletionReconciler {
     this.bus = bus;
   }
 
-  /** One reconciler run. */
   public void run() {
-    for (AccountDeletion p : all(null)) {
-      MessageContext origin = MessageContext.system(p.originCorrelationId(), p.originEventId());
-      send(new ReconcileAccountDeletionCommand(p.jobSeekerId()), origin, p);
+    for (AccountDeletionRef p : snapshot(deletions::findOpen)) {
+      send(new ReconcileAccountDeletionCommand(p.jobSeekerId()), p).ifPresent(o -> signal(p, o));
     }
-    for (AccountDeletion p : all(AccountDeletionState.COMPLETED)) {
+    for (AccountDeletionRef p : snapshot(deletions::findCompletedAwaitingPurge)) {
       Optional<JobSeeker> seeker = seekers.findById(p.jobSeekerId());
       if (seeker.isPresent() && seeker.get().accountStatus() == AccountStatus.DELETION_REQUESTED) {
-        MessageContext origin = MessageContext.system(p.originCorrelationId(), p.originEventId());
-        send(new MarkJobSeekerDeletedCommand(p.jobSeekerId()), origin, p);
+        send(new MarkJobSeekerDeletedCommand(p.jobSeekerId()), p);
       }
     }
     metrics.recordStalledProcesses(deletions.count(AccountDeletionState.STALLED));
   }
 
-  private void send(
-      org.jobsite.buildingblocks.application.Command<Void> command,
-      MessageContext context,
-      AccountDeletion p) {
+  /** Called after the reconcile command committed. */
+  private void signal(AccountDeletionRef p, ReconcileOutcome o) {
+    if (o.stalled()) {
+      LOG.log(
+          Level.WARNING,
+          "Account deletion STALLED: jobSeekerId={0} deadlineAt={1} missing={2}",
+          p.jobSeekerId().value(),
+          o.deadlineAt(),
+          o.missing());
+    }
+    if (o.republished()) {
+      LOG.log(
+          Level.INFO,
+          "Account deletion #8 re-published: jobSeekerId={0} retryCount={1}",
+          p.jobSeekerId().value(),
+          o.retryCount());
+    }
+    if (o.escalated()) {
+      metrics.recordEscalation();
+      LOG.log(
+          Level.ERROR,
+          "Account deletion ESCALATED: jobSeekerId={0} missing={1} legalDeadlineAt={2}",
+          p.jobSeekerId().value(),
+          o.missing(),
+          o.legalDeadlineAt());
+    }
+  }
+
+  private <R> Optional<R> send(Command<R> command, AccountDeletionRef p) {
+    MessageContext origin = MessageContext.system(p.originCorrelationId(), p.originEventId());
     try {
-      Result<Void> r = bus.send(command, context);
-      if (r.isFailure()) {
-        LOG.log(
-            Level.WARNING,
-            "Account deletion reconcile failed: jobSeekerId={0} code={1}",
-            p.jobSeekerId().value(),
-            r.error().code());
+      Result<R> r = bus.send(command, origin);
+      if (r.isSuccess()) {
+        return Optional.ofNullable(r.value());
       }
+      LOG.log(
+          Level.WARNING,
+          "Account deletion reconcile failed: jobSeekerId={0} code={1}",
+          p.jobSeekerId().value(),
+          r.error().code());
     } catch (RuntimeException e) {
       LOG.log(
           Level.WARNING,
@@ -78,16 +116,21 @@ public final class AccountDeletionReconciler {
           p.jobSeekerId().value(),
           e.getClass().getSimpleName());
     }
+    return Optional.empty();
   }
 
-  private List<AccountDeletion> all(AccountDeletionState state) {
-    List<AccountDeletion> out = new ArrayList<>();
-    for (int page = 0; ; page++) {
-      List<AccountDeletion> batch = deletions.search(state, page, PAGE);
+  /** Every ref of a keyset query, read completely before any command is sent. */
+  static List<AccountDeletionRef> snapshot(
+      BiFunction<JobSeekerId, Integer, List<AccountDeletionRef>> page) {
+    List<AccountDeletionRef> out = new ArrayList<>();
+    JobSeekerId after = null;
+    while (true) {
+      List<AccountDeletionRef> batch = page.apply(after, PAGE);
       out.addAll(batch);
       if (batch.size() < PAGE) {
         return out;
       }
+      after = batch.get(batch.size() - 1).jobSeekerId();
     }
   }
 }

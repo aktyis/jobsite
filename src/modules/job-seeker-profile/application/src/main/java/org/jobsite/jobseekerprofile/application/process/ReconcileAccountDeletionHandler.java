@@ -1,7 +1,5 @@
 package org.jobsite.jobseekerprofile.application.process;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -10,6 +8,7 @@ import org.jobsite.buildingblocks.application.EventPublisher;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletion;
+import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionState;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionTimeoutPolicy;
 import org.jobsite.jobseekerprofile.domain.repository.AccountDeletionRepository;
 
@@ -19,26 +18,20 @@ import org.jobsite.jobseekerprofile.domain.repository.AccountDeletionRepository;
  * data.
  */
 public final class ReconcileAccountDeletionHandler
-    implements CommandHandler<ReconcileAccountDeletionCommand, Void> {
-
-  private static final Logger LOG =
-      System.getLogger(ReconcileAccountDeletionHandler.class.getName());
+    implements CommandHandler<ReconcileAccountDeletionCommand, ReconcileOutcome> {
 
   private final AccountDeletionRepository deletions;
   private final AccountDeletionTimeoutPolicy policy;
-  private final DeletionMetrics metrics;
   private final EventPublisher events;
   private final Clock clock;
 
   public ReconcileAccountDeletionHandler(
       AccountDeletionRepository deletions,
       AccountDeletionTimeoutPolicy policy,
-      DeletionMetrics metrics,
       EventPublisher events,
       Clock clock) {
     this.deletions = deletions;
     this.policy = policy;
-    this.metrics = metrics;
     this.events = events;
     this.clock = clock;
   }
@@ -48,47 +41,38 @@ public final class ReconcileAccountDeletionHandler
     return ReconcileAccountDeletionCommand.class;
   }
 
+  /**
+   * Stall, re-publish and escalate under the row lock. No log line and no metric here: the
+   * reconciler emits them from the returned outcome once this transaction has committed.
+   */
   @Override
-  public Result<Void> handle(ReconcileAccountDeletionCommand c) {
+  public Result<ReconcileOutcome> handle(ReconcileAccountDeletionCommand c) {
     Optional<AccountDeletion> found = deletions.findByIdForUpdate(c.jobSeekerId());
-    if (found.isEmpty()) {
-      return Result.success();
+    if (found.isEmpty() || found.get().state() == AccountDeletionState.COMPLETED) {
+      return Result.success(ReconcileOutcome.none());
     }
     AccountDeletion p = found.get();
     Instant now = clock.instant();
-    boolean changed = false;
-    if (p.stallIfOverdue(now)) {
-      changed = true;
-      LOG.log(
-          Level.WARNING,
-          "Account deletion STALLED: jobSeekerId={0} deadlineAt={1} missing={2}",
-          p.jobSeekerId().value(),
-          p.deadlineAt(),
-          p.missingContexts());
-    }
+    boolean stalled = p.stallIfOverdue(now);
+    boolean republished = false;
     if (p.retryDue(now, policy)) {
       p.recordRetry(now);
-      changed = true;
       events.publish(new AccountDeletionRequested(p.jobSeekerId(), p.requestedAt()));
-      LOG.log(
-          Level.INFO,
-          "Account deletion #8 re-published: jobSeekerId={0} retryCount={1}",
-          p.jobSeekerId().value(),
-          p.retryCount());
+      republished = true;
     }
-    if (p.escalateIfDue(now, policy)) {
-      changed = true;
-      metrics.recordEscalation();
-      LOG.log(
-          Level.ERROR,
-          "Account deletion ESCALATED: jobSeekerId={0} missing={1} legalDeadlineAt={2}",
-          p.jobSeekerId().value(),
-          p.missingContexts(),
-          p.legalDeadlineAt(policy));
-    }
-    if (changed) {
+    boolean escalated = p.escalateIfDue(now, policy);
+    ReconcileOutcome outcome =
+        new ReconcileOutcome(
+            stalled,
+            republished,
+            escalated,
+            p.retryCount(),
+            p.deadlineAt(),
+            p.legalDeadlineAt(policy),
+            p.missingContexts());
+    if (outcome.changed()) {
       deletions.save(p);
     }
-    return Result.success();
+    return Result.success(outcome);
   }
 }

@@ -28,7 +28,10 @@ final class InMemoryDeletions implements AccountDeletionRepository {
 
   @Override
   public List<AccountDeletion> search(AccountDeletionState state, int page, int size) {
-    return rows.values().stream().filter(d -> state == null || d.state() == state).toList();
+    return rows.values().stream()
+        .filter(
+            d -> state == null ? d.state() != AccountDeletionState.COMPLETED : d.state() == state)
+        .toList();
   }
 
   @Override
