@@ -14,6 +14,7 @@ import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.employer.domain.model.CheckOutcome;
 import org.jobsite.employer.domain.model.DecisionType;
+import org.jobsite.employer.domain.model.EmployerErrors;
 import org.jobsite.employer.domain.model.RegistryCheckResult;
 import org.jobsite.employer.domain.model.VerificationDecision;
 import org.jobsite.employer.domain.model.VerificationRequest;
@@ -73,21 +74,29 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
   @Override
   public Result<Void> add(VerificationRequest request) {
     try {
-      jdbc.sql(
-              "INSERT INTO employer.verification_request ("
-                  + COLUMNS
-                  + ") VALUES (:id, :employerId, :state, :reg, :vat, :mobile, :checkedAt,"
-                  + " :openedAt, :closedAt, 0)")
-          .param("id", request.id().value())
-          .param("employerId", request.employerId().value())
-          .param("state", request.state().name())
-          .param("reg", outcome(request.autoCheckResult(), 0))
-          .param("vat", outcome(request.autoCheckResult(), 1))
-          .param("mobile", outcome(request.autoCheckResult(), 2))
-          .param("checkedAt", checkedAt(request))
-          .param("openedAt", Timestamp.from(request.openedAt()))
-          .param("closedAt", timestamp(request.closedAt()))
-          .update();
+      int inserted =
+          jdbc.sql(
+                  "INSERT INTO employer.verification_request ("
+                      + COLUMNS
+                      + ") VALUES (:id, :employerId, :state, :reg, :vat, :mobile, :checkedAt,"
+                      + " :openedAt, :closedAt, 0)"
+                      + " ON CONFLICT (employer_id)"
+                      + " WHERE state IN ('AUTO_CHECK_PENDING', 'MANUAL_REVIEW', 'CONTACTED')"
+                      + " DO NOTHING")
+              .param("id", request.id().value())
+              .param("employerId", request.employerId().value())
+              .param("state", request.state().name())
+              .param("reg", outcome(request.autoCheckResult(), 0))
+              .param("vat", outcome(request.autoCheckResult(), 1))
+              .param("mobile", outcome(request.autoCheckResult(), 2))
+              .param("checkedAt", checkedAt(request))
+              .param("openedAt", Timestamp.from(request.openedAt()))
+              .param("closedAt", timestamp(request.closedAt()))
+              .update();
+      if (inserted == 0) {
+        // INV-07 without a failed statement: the inbox transaction stays usable (review S-1).
+        return Result.failure(EmployerErrors.verificationOpenExists());
+      }
       insertDecisions(request, 0);
       return Result.success();
     } catch (DataIntegrityViolationException ex) {
