@@ -12,6 +12,7 @@ import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.matching.domain.model.JobMatchingView;
 import org.jobsite.matching.domain.repository.JobMatchingViewRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** The job projection. */
 public final class JdbcJobMatchingViewRepository implements JobMatchingViewRepository {
@@ -30,11 +31,27 @@ public final class JdbcJobMatchingViewRepository implements JobMatchingViewRepos
 
   @Override
   public Optional<JobMatchingView> findById(JobPostingId job) {
+    lockForUpdateTransaction(job);
     return jdbc.sql(
             "SELECT " + COLUMNS + " FROM " + T + "job_matching_view WHERE job_posting_id = :id")
         .param("id", job.value())
         .query((rs, n) -> map(rs))
         .optional();
+  }
+
+  /**
+   * Several nodes may handle #22 and #13 of one job at the same time; both read, change and write
+   * the whole row. Inside a writing transaction the job is therefore serialised (transaction-scoped
+   * advisory lock, namespaced {@code matching:}); it is released at commit.
+   */
+  private void lockForUpdateTransaction(JobPostingId job) {
+    if (TransactionSynchronizationManager.isActualTransactionActive()
+        && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+      jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+          .param("key", "matching:job:" + job.value())
+          .query()
+          .singleRow();
+    }
   }
 
   @Override
