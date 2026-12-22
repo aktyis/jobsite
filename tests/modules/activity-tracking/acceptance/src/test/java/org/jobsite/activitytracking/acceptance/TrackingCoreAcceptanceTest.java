@@ -111,7 +111,7 @@ class TrackingCoreAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC10-U11 INV-BC10-09 consent true at 10:10, then #47 false with the older changedAt 10:05 delivered later: consent stays true (signal still published); an equal-time or newer false wins")
+      "T-BC10-U11 INV-BC10-09 consent true at 10:10, then #47 false with the older changedAt 10:05 delivered later: consent stays true (signal still published); a newer false wins")
   void staleConsentIsIgnored() {
     JobSeekerId s = h.newSeeker();
     Instant t = ActivityTrackingHarness.T0;

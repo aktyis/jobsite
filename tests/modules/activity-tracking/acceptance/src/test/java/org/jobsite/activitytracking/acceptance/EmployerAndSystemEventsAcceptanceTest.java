@@ -48,6 +48,19 @@ class EmployerAndSystemEventsAcceptanceTest {
 
   private final ActivityTrackingHarness h = new ActivityTrackingHarness();
 
+  /** Everything a record exposes through its accessors, as one string (no reliance on toString). */
+  private static String visibleText(ActivityRecord r) {
+    StringBuilder b = new StringBuilder();
+    b.append(r.actorType()).append(' ').append(r.actorId()).append(' ');
+    b.append(r.guestSessionId()).append(' ').append(r.subjectSeekerId()).append(' ');
+    b.append(r.activityType()).append(' ').append(r.sourceEventId()).append(' ');
+    if (r.target() != null) {
+      b.append(r.target().type()).append(' ').append(r.target().id()).append(' ');
+    }
+    r.details().forEach((k, v) -> b.append(k).append('=').append(v).append(' '));
+    return b.toString();
+  }
+
   private final JobSeekerId s = h.newSeeker();
   private final EmployerId e = h.newEmployer();
   private final JobPostingId j = h.newJob();
@@ -208,8 +221,7 @@ class EmployerAndSystemEventsAcceptanceTest {
         null);
     assertThat(withoutJob.details()).containsEntry("resultCount", "5");
     for (ActivityRecord r : rows) {
-      assertThat(r.toString()).doesNotContain(recruiter.value().toString());
-      assertThat(r.details().values()).noneMatch(v -> v.contains(recruiter.value().toString()));
+      assertThat(visibleText(r)).doesNotContain(recruiter.value().toString());
     }
     assertThat(h.signals()).isEmpty();
   }
@@ -254,8 +266,7 @@ class EmployerAndSystemEventsAcceptanceTest {
         TargetType.PARTNER,
         p.value().toString(),
         null);
-    assertThat(r.toString()).doesNotContain("Acme");
-    assertThat(r.details().toString()).doesNotContain("Acme").doesNotContain("Organisation");
+    assertThat(visibleText(r)).doesNotContain("Acme").doesNotContain("Organisation");
     assertThat(h.signals()).isEmpty();
   }
 
@@ -353,9 +364,7 @@ class EmployerAndSystemEventsAcceptanceTest {
 
     assertThat(h.records.size()).isGreaterThanOrEqualTo(19);
     for (ActivityRecord r : h.all()) {
-      String text =
-          r + " " + r.details() + " " + r.guestSessionId() + " " + r.target() + " " + r.actorId();
-      assertThat(text)
+      assertThat(visibleText(r))
           .doesNotContain("Acme")
           .doesNotContain(recruiter.value().toString())
           .doesNotContainPattern("[\\w.]+@[\\w.]+");

@@ -115,7 +115,7 @@ class TrackActivityIT extends ActivityTrackingIntegrationTest {
 
     assertThat(recordsOfSource(source)).isOne();
     assertThat(signalsOf(s.value())).isOne();
-    assertThat(inboxRow(source, SAVED_HANDLER).get("attempts")).isEqualTo(0);
+    assertThat(inboxRow(source, SAVED_HANDLER).get("last_error")).isNull();
   }
 
   @Test

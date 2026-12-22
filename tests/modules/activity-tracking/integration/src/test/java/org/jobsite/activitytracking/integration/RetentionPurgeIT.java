@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jobsite.activitytracking.contracts.api.PurgeRunView;
@@ -45,6 +47,14 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
     return insertRecord("CANDIDATE_SEARCHED", "EMPLOYER", newId(), at, "{\"resultCount\":\"3\"}");
   }
 
+  /** How many of the given rows (this test's own) are still stored. */
+  private long stored(List<UUID> ids) {
+    return jdbc.sql("SELECT count(*) FROM activity_tracking.activity_record WHERE id IN (:ids)")
+        .param("ids", ids)
+        .query(Long.class)
+        .single();
+  }
+
   private Map<String, Object> latestRun() {
     return jdbc.sql(
             "SELECT status, error, finished_at, started_at, total_deleted, deleted_counts::text AS"
@@ -57,13 +67,15 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
   @DisplayName(
       "T-BC10-A09 AC-BC10-07 AC-BC10-08 INV-BC10-07 INV-BC10-08 rows in the default and monthly partitions: JOB_VIEWED 400 d, 100 d (the P90D override applies) and 10 d old; CANDIDATE_SEARCHED 400 d and 100 d; JOB_APPLIED 400 d and JOB_PUBLISHED 1000 d (business). The purge deletes the two old views and the old search only; one purge_run row COMPLETED with deleted_counts {JOB_VIEWED: 2, CANDIDATE_SEARCHED: 1}, total_deleted 3, started_at and finished_at set")
   void purgeAcrossPartitions() throws Exception {
-    insertRecord("JOB_VIEWED", ago(400));
-    insertRecord("JOB_VIEWED", ago(100));
+    List<UUID> all = new ArrayList<>();
+    all.add(insertRecord("JOB_VIEWED", ago(400)));
+    all.add(insertRecord("JOB_VIEWED", ago(100)));
     UUID recentView = insertRecord("JOB_VIEWED", ago(10));
-    search(ago(400));
+    all.add(search(ago(400)));
     UUID recentSearch = search(ago(100));
     UUID applied = insertRecord("JOB_APPLIED", ago(400));
     UUID published = insertRecord("JOB_PUBLISHED", ago(1000));
+    all.addAll(List.of(recentView, recentSearch, applied, published));
 
     Result<PurgeRunView> result = retention.run(clock.instant());
 
@@ -90,8 +102,9 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
   @DisplayName(
       "Q-BC10-P05 batch size 2: 5 expired rows are deleted in batches (separate transactions) and counted in one COMPLETED run; a repeated run deletes nothing and is stored too")
   void batchedDelete() throws Exception {
+    List<UUID> mine = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
-      search(ago(400 + i));
+      mine.add(search(ago(400 + i)));
     }
 
     Result<PurgeRunView> first = retention.run(clock.instant());
@@ -101,7 +114,7 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
     assertThat(first.isSuccess()).isTrue();
     assertThat(first.value().deletedCounts()).containsEntry("CANDIDATE_SEARCHED", 5L);
     assertThat(second.value().totalDeleted()).isZero();
-    assertThat(count("SELECT count(*) FROM activity_tracking.activity_record")).isZero();
+    assertThat(stored(mine)).isZero();
     assertThat(count("SELECT count(*) FROM activity_tracking.purge_run")).isEqualTo(2);
   }
 
@@ -109,8 +122,7 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
   @DisplayName(
       "T-BC10-A10 Saga Catalog 'Activity retention' a database error while deleting (a trigger rejects deleting CANDIDATE_SEARCHED rows from the default partition): nothing is thrown, the run is stored FAILED with an error text and a finish time and the rows stay; after the cause is removed the next run is COMPLETED and deletes them")
   void failedRunIsStoredAndRetried() {
-    search(ago(400));
-    search(ago(401));
+    List<UUID> mine = List.of(search(ago(400)), search(ago(401)));
     String fn = "it_fail_del_" + UUID.randomUUID().toString().replace("-", "");
     jdbc.sql(
             "CREATE FUNCTION activity_tracking."
@@ -134,7 +146,7 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
       assertThat(run.get("status")).isEqualTo("FAILED");
       assertThat((String) run.get("error")).isNotBlank().hasSizeLessThanOrEqualTo(1000);
       assertThat(run.get("finished_at")).isNotNull();
-      assertThat(count("SELECT count(*) FROM activity_tracking.activity_record")).isEqualTo(2);
+      assertThat(stored(mine)).isEqualTo(2);
     } finally {
       jdbc.sql("DROP TRIGGER IF EXISTS " + fn + " ON activity_tracking.activity_record_default")
           .update();
@@ -147,7 +159,7 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
     assertThat(retry.isSuccess()).isTrue();
     assertThat(retry.value().status()).isEqualTo("COMPLETED");
     assertThat(retry.value().deletedCounts()).containsEntry("CANDIDATE_SEARCHED", 2L);
-    assertThat(count("SELECT count(*) FROM activity_tracking.activity_record")).isZero();
+    assertThat(stored(mine)).isZero();
     assertThat(latestRun().get("status")).isEqualTo("COMPLETED");
     assertThat(count("SELECT count(*) FROM activity_tracking.purge_run")).isEqualTo(2);
   }
