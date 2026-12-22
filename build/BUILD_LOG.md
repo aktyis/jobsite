@@ -230,3 +230,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-08 red tests 6e8bfd7 (67 acc + 43 IT, trace complete); test audit APPROVE (0 B / 3 S / 8 N); S-2, S-3 → test-designer before lock; S-1 → builder S6 brief
 - 2026-12-22 BC-08 red tests merged; orchestrator verify: GATE red PASS (all missing symbols in org.jobsite.partnerintegration); gate lock BC-08 → tests locked; locked PASS
 - 2026-12-22 BC-07 red tests ea47b73 (71 acc + 31 IT, trace 36/36 ACs, red PASS by compilation, stub-compile 0 errors) → test audit; BC-08 builder started (build/bc08-partner)
+- 2026-12-22 BC-08 builder blocked before S0: locked seam vs arch N07; human approved test-only rename unlock → test-designer
