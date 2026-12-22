@@ -43,7 +43,6 @@ public final class RuleBasedMatchScoringService implements MatchScoringService {
 
   static final int REQUIRED_WEIGHT = 2;
   static final int PREFERRED_WEIGHT = 1;
-  static final int STRONG_FLOOR = 80;
   static final int LOCATION_SAME_GOVERNORATE = 75;
 
   public RuleBasedMatchScoringService() {}
@@ -107,10 +106,7 @@ public final class RuleBasedMatchScoringService implements MatchScoringService {
   }
 
   static OverallFit fit(int overall, int threshold) {
-    if (overall >= Math.max(STRONG_FLOOR, threshold)) {
-      return OverallFit.STRONG;
-    }
-    return overall >= threshold ? OverallFit.GOOD : OverallFit.PARTIAL;
+    return OverallFit.of(overall, threshold);
   }
 
   /** {@code round_half_up(100 * part / whole)} for {@code whole > 0}, in integers. */
