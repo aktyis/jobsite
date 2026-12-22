@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.jobsite.buildingblocks.application.MessageContext;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.application.QueryHandler;
@@ -37,6 +38,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       review-enforced.
  *   <li>A top-level ask inside a transaction the bus did not open throws {@link
  *       IllegalStateException} (review S6).
+ *   <li>P3-KERNEL-NONTX-QUERY: a {@link NonTransactionalQueryHandler} asked at top level (or from a
+ *       handler that has no transaction) runs without a transaction: no connection is bound for the
+ *       call, the frame is still a QUERY frame with the usual context, so {@code
+ *       EventPublisher.publish} still throws (K-42). Asked from a handler that has a transaction,
+ *       it joins that transaction in a savepoint like any nested ask (K-47); the reasons are on
+ *       {@link NonTransactionalQueryHandler}.
  * </ul>
  *
  * <p><b>Why the bus manages the savepoint itself (T-SYS-33).</b> The nested ask used to run as
@@ -101,6 +108,9 @@ public final class TransactionalQueryBus implements QueryBus {
         () -> scope.call(frame, () -> HandlerRegistry.invoke(route.handler(), query));
     if (caller != null && TransactionSynchronizationManager.isActualTransactionActive()) {
       return inSavepoint(invoke);
+    }
+    if (route.handler() instanceof NonTransactionalQueryHandler<?, ?>) {
+      return invoke.get(); // opt-in: no transaction, no bound connection (P3-KERNEL-NONTX-QUERY)
     }
     // top level (or a handler without a transaction): a new read-only transaction, rolled back
     return readOnly.execute(status -> {
