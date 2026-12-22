@@ -1,8 +1,10 @@
 package org.jobsite.employer.contracts.api;
 
 import org.jobsite.buildingblocks.contracts.Page;
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 
 /** Employer account search for BC-14 (US-52 AC1, XR-16; package §9.3). */
+@StaffOnly
 public interface EmployerAdminReader {
 
   /**

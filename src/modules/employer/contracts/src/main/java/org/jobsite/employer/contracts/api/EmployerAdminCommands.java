@@ -1,11 +1,13 @@
 package org.jobsite.employer.contracts.api;
 
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 
 /** Account administration (US-52) and revocation (US-32) for BC-14 (package §9.3). */
+@StaffOnly
 public interface EmployerAdminCommands {
 
   /** Deactivates the employer; publishes {@code EmployerDeactivated} #21d. */
