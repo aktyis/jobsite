@@ -3,6 +3,7 @@ package org.jobsite.matching.domain.service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -19,7 +20,8 @@ import org.jobsite.matching.domain.model.RecommendedJob;
 /**
  * Combines the content-based percentage with the collaborative score when the seeker consents:
  * {@code round(0.8 * match + 0.2 * collab)} (FR-85, FR-87). Only jobs already ranked qualify, so
- * the threshold always holds (INV-BC11-08).
+ * the threshold always holds (INV-BC11-08). The order is the combined score plus the preference
+ * boost of the ranking key (FR-89); ties keep the ranked order.
  */
 public final class JobRecommender {
 
@@ -35,7 +37,9 @@ public final class JobRecommender {
       int limit,
       PolicyVersion policy) {
     List<RecommendedJob> all = new ArrayList<>();
+    Map<JobPostingId, Integer> boost = new HashMap<>();
     for (RankedJob job : ranked) {
+      boost.put(job.id(), job.rankingKey() - job.matchPercentage());
       int collab = consent ? collaborativeScores.getOrDefault(job.id(), 0) : 0;
       int combined = consent ? combine(job.matchPercentage(), collab) : job.matchPercentage();
       ReasonType type =
@@ -50,7 +54,9 @@ public final class JobRecommender {
               new RecommendationReason(type, topCriteria(job, policy))));
     }
     return all.stream()
-        .sorted(Comparator.comparingInt(RecommendedJob::combinedScore).reversed())
+        .sorted(
+            Comparator.comparingInt((RecommendedJob j) -> j.combinedScore() + boost.get(j.id()))
+                .reversed())
         .limit(limit)
         .toList();
   }

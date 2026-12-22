@@ -27,6 +27,22 @@ public interface MatchRepository {
   /** Scores of the non-withdrawn matches among {@code jobs}. */
   Map<JobPostingId, Integer> findScores(JobSeekerId seeker, Collection<JobPostingId> jobs);
 
+  /** The existing matches of {@code seeker} among {@code jobs}, in any order. */
+  default List<Match> findBySeekerAndJobs(JobSeekerId seeker, Collection<JobPostingId> jobs) {
+    return jobs.stream()
+        .map(j -> findById(new MatchId(seeker, j)))
+        .flatMap(Optional::stream)
+        .toList();
+  }
+
+  /** The existing matches of {@code job} among {@code seekers}, in any order. */
+  default List<Match> findByJobAndSeekers(JobPostingId job, Collection<JobSeekerId> seekers) {
+    return seekers.stream()
+        .map(s -> findById(new MatchId(s, job)))
+        .flatMap(Optional::stream)
+        .toList();
+  }
+
   /** One chunk of at most 200 matches in one transaction. */
   void saveAll(Collection<Match> matches);
 

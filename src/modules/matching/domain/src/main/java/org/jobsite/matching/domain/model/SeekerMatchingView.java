@@ -21,6 +21,7 @@ public record SeekerMatchingView(
     boolean visibleToEmployers,
     boolean active,
     boolean behaviorConsent,
+    Instant consentChangedAt,
     Instant updatedAt) {
 
   public SeekerMatchingView {
@@ -30,7 +31,8 @@ public record SeekerMatchingView(
 
   /** A seeker seen for the first time (no profile, no preferences, no consent, active). */
   public static SeekerMatchingView initial(JobSeekerId id, boolean defaultVisible, Instant now) {
-    return new SeekerMatchingView(id, null, 0, null, 0, null, defaultVisible, true, false, now);
+    return new SeekerMatchingView(
+        id, null, 0, null, 0, null, defaultVisible, true, false, null, now);
   }
 
   /**
@@ -74,6 +76,7 @@ public record SeekerMatchingView(
         visibleToEmployers,
         true,
         behaviorConsent,
+        consentChangedAt,
         now);
   }
 
@@ -93,6 +96,7 @@ public record SeekerMatchingView(
         visibleToEmployers,
         active,
         behaviorConsent,
+        consentChangedAt,
         now);
   }
 
@@ -107,6 +111,7 @@ public record SeekerMatchingView(
         visible,
         active,
         behaviorConsent,
+        consentChangedAt,
         now);
   }
 
@@ -121,10 +126,16 @@ public record SeekerMatchingView(
         visibleToEmployers,
         isActive,
         behaviorConsent,
+        consentChangedAt,
         now);
   }
 
-  public SeekerMatchingView withBehaviorConsent(boolean consent, Instant now) {
+  /** True when a #47 changed at {@code changedAt} is newer than the last applied one. */
+  public boolean acceptsConsentAt(Instant changedAt) {
+    return consentChangedAt == null || changedAt.isAfter(consentChangedAt);
+  }
+
+  public SeekerMatchingView withBehaviorConsent(boolean consent, Instant changedAt, Instant now) {
     return new SeekerMatchingView(
         jobSeekerId,
         profile,
@@ -135,6 +146,7 @@ public record SeekerMatchingView(
         visibleToEmployers,
         active,
         consent,
+        changedAt,
         now);
   }
 }

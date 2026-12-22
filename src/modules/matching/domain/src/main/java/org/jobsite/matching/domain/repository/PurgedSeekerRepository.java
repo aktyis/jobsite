@@ -8,6 +8,11 @@ public interface PurgedSeekerRepository {
 
   boolean isPurged(JobSeekerId seeker);
 
+  /** The tombstoned seekers among {@code seekers}. */
+  default java.util.Set<JobSeekerId> purgedAmong(java.util.Collection<JobSeekerId> seekers) {
+    return seekers.stream().filter(this::isPurged).collect(java.util.stream.Collectors.toSet());
+  }
+
   /** Idempotent. */
   void markPurged(JobSeekerId seeker, Instant purgedAt);
 }
