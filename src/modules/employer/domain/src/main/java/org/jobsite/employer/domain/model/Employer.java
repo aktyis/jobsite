@@ -177,6 +177,10 @@ public final class Employer extends AggregateRoot<EmployerId> {
     if (reason == null || reason.isBlank()) {
       return Result.failure(EmployerErrors.reasonRequired());
     }
+    Result<Void> length = FieldLimits.check("reason", reason, FieldLimits.STATUS_REASON);
+    if (length.isFailure()) {
+      return length;
+    }
     if (status != EmployerStatus.ACTIVE) {
       return Result.failure(EmployerErrors.invalidTransition());
     }
@@ -245,6 +249,10 @@ public final class Employer extends AggregateRoot<EmployerId> {
     }
     if (reason == null || reason.isBlank()) {
       return Result.failure(EmployerErrors.reasonRequired());
+    }
+    Result<Void> length = FieldLimits.check("reason", reason, FieldLimits.STATUS_REASON);
+    if (length.isFailure()) {
+      return length;
     }
     verificationStatus = VerificationStatus.REVOKED;
     statusReason = reason.trim();
