@@ -25,7 +25,7 @@ public final class JdbcRetiredCodeFlagTaskRepository implements RetiredCodeFlagT
   @Override
   public void addIfAbsent(RetiredCodeFlagTask task) {
     jdbc.sql(
-            "INSERT INTO retired_code_flag_task (job_posting_id, taxonomy_version, skill_codes,"
+            "INSERT INTO job_posting.retired_code_flag_task (job_posting_id, taxonomy_version, skill_codes,"
                 + " occupation_codes) VALUES (:p, :v, :skills, :occupations) ON CONFLICT DO NOTHING")
         .param("p", task.jobPostingId().value())
         .param("v", task.taxonomyVersion().value())
@@ -38,7 +38,7 @@ public final class JdbcRetiredCodeFlagTaskRepository implements RetiredCodeFlagT
   public List<RetiredCodeFlagTask> findBatch(int limit) {
     return jdbc.sql(
             "SELECT job_posting_id, taxonomy_version, skill_codes, occupation_codes"
-                + " FROM retired_code_flag_task ORDER BY created_at, job_posting_id LIMIT :limit")
+                + " FROM job_posting.retired_code_flag_task ORDER BY created_at, job_posting_id LIMIT :limit")
         .param("limit", limit)
         .query(
             (rs, n) ->
@@ -53,7 +53,7 @@ public final class JdbcRetiredCodeFlagTaskRepository implements RetiredCodeFlagT
   @Override
   public void delete(JobPostingId jobPostingId, TaxonomyVersion taxonomyVersion) {
     jdbc.sql(
-            "DELETE FROM retired_code_flag_task WHERE job_posting_id = :p AND taxonomy_version = :v")
+            "DELETE FROM job_posting.retired_code_flag_task WHERE job_posting_id = :p AND taxonomy_version = :v")
         .param("p", jobPostingId.value())
         .param("v", taxonomyVersion.value())
         .update();

@@ -88,7 +88,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
   public Result<Void> add(JobPosting p) {
     bind(
             jdbc.sql(
-                "INSERT INTO job_posting (id, source_type, employer_id, partner_id, external_job_ref,"
+                "INSERT INTO job_posting.job_posting (id, source_type, employer_id, partner_id, external_job_ref,"
                     + " source_name, backlink_url, hiring_organization_name, title, title_language,"
                     + " summary, summary_language, occupation_code, contract_type, education_level,"
                     + " education_level_rank, experience_min, experience_max, work_arrangement,"
@@ -114,7 +114,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
     int updated =
         bind(
                 jdbc.sql(
-                    "UPDATE job_posting SET partner_id = :partnerId, external_job_ref = :ref,"
+                    "UPDATE job_posting.job_posting SET partner_id = :partnerId, external_job_ref = :ref,"
                         + " source_name = :sourceName, backlink_url = :backlink,"
                         + " hiring_organization_name = :hiringOrg, title = :title,"
                         + " title_language = :titleLang, summary = :summary,"
@@ -186,20 +186,20 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
 
   private void writeChildren(JobPosting p) {
     UUID id = p.id().value();
-    jdbc.sql("DELETE FROM job_posting_skill WHERE job_posting_id = :id").param("id", id).update();
+    jdbc.sql("DELETE FROM job_posting.job_posting_skill WHERE job_posting_id = :id").param("id", id).update();
     for (RequiredSkill s : p.content().requiredSkills()) {
       jdbc.sql(
-              "INSERT INTO job_posting_skill (job_posting_id, skill_code, importance)"
+              "INSERT INTO job_posting.job_posting_skill (job_posting_id, skill_code, importance)"
                   + " VALUES (:id, :code, :importance)")
           .param("id", id)
           .param("code", s.code().value())
           .param("importance", s.importance().name())
           .update();
     }
-    jdbc.sql("DELETE FROM job_posting_language WHERE job_posting_id = :id").param("id", id).update();
+    jdbc.sql("DELETE FROM job_posting.job_posting_language WHERE job_posting_id = :id").param("id", id).update();
     for (LanguageProficiency l : p.content().languageRequirements()) {
       jdbc.sql(
-              "INSERT INTO job_posting_language (job_posting_id, language, level_code)"
+              "INSERT INTO job_posting.job_posting_language (job_posting_id, language, level_code)"
                   + " VALUES (:id, :language, :level)")
           .param("id", id)
           .param("language", l.language().name())
@@ -208,7 +208,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
     }
     for (RetiredCodeFlag f : p.flaggedCodes()) {
       jdbc.sql(
-              "INSERT INTO job_posting_flagged_code (job_posting_id, code_type, code,"
+              "INSERT INTO job_posting.job_posting_flagged_code (job_posting_id, code_type, code,"
                   + " retired_in_version) VALUES (:id, :type, :code, :version)"
                   + " ON CONFLICT DO NOTHING")
           .param("id", id)
@@ -223,7 +223,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
     UUID id = p.id().value();
     int persisted =
         jdbc.sql(
-                "SELECT coalesce(max(sequence), 0) FROM job_posting_status_history"
+                "SELECT coalesce(max(sequence), 0) FROM job_posting.job_posting_status_history"
                     + " WHERE job_posting_id = :id")
             .param("id", id)
             .query(Integer.class)
@@ -233,7 +233,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
         continue;
       }
       jdbc.sql(
-              "INSERT INTO job_posting_status_history (job_posting_id, sequence, from_status,"
+              "INSERT INTO job_posting.job_posting_status_history (job_posting_id, sequence, from_status,"
                   + " to_status, at, actor, actor_id, reason, moderator_note) VALUES (:id, :seq,"
                   + " :from, :to, :at, :actor, :actorId, :reason, :note)")
           .param("id", id)
@@ -260,7 +260,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
   public Optional<JobPosting> findByPartnerRef(PartnerId partnerId, ExternalJobRef ref) {
     List<UUID> ids =
         jdbc.sql(
-                "SELECT id FROM job_posting WHERE source_type = 'PARTNER' AND partner_id = :p"
+                "SELECT id FROM job_posting.job_posting WHERE source_type = 'PARTNER' AND partner_id = :p"
                     + " AND external_job_ref = :r")
             .param("p", partnerId.value())
             .param("r", ref.value())
@@ -272,7 +272,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
   @Override
   public List<JobPostingId> findActiveIdsByEmployer(EmployerId employerId) {
     return jdbc.sql(
-            "SELECT id FROM job_posting WHERE employer_id = :e AND status = 'ACTIVE' ORDER BY id")
+            "SELECT id FROM job_posting.job_posting WHERE employer_id = :e AND status = 'ACTIVE' ORDER BY id")
         .param("e", employerId.value())
         .query(UUID.class)
         .list()
@@ -284,7 +284,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
   @Override
   public List<JobPostingId> findExpiryDue(LocalDate today, int limit) {
     return jdbc.sql(
-            "SELECT id FROM job_posting WHERE status = 'ACTIVE' AND auto_close = true"
+            "SELECT id FROM job_posting.job_posting WHERE status = 'ACTIVE' AND auto_close = true"
                 + " AND deadline_date < :today ORDER BY deadline_date, id LIMIT :limit")
         .param("today", today)
         .param("limit", limit)
@@ -302,10 +302,10 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
     }
     String sql =
         type == CodeType.SKILL
-            ? "SELECT DISTINCT p.id FROM job_posting p JOIN job_posting_skill s"
+            ? "SELECT DISTINCT p.id FROM job_posting.job_posting p JOIN job_posting.job_posting_skill s"
                 + " ON s.job_posting_id = p.id WHERE p.status <> 'ARCHIVED'"
                 + " AND s.skill_code IN (:codes)"
-            : "SELECT p.id FROM job_posting p WHERE p.status <> 'ARCHIVED'"
+            : "SELECT p.id FROM job_posting.job_posting p WHERE p.status <> 'ARCHIVED'"
                 + " AND p.occupation_code IN (:codes)";
     return jdbc.sql(sql).param("codes", List.copyOf(codes)).query(UUID.class).list().stream()
         .map(JobPostingId::new)
@@ -328,14 +328,14 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
       where.append(" AND employer_id = :employer");
       params.put("employer", search.employerId().value());
     }
-    JdbcClient.StatementSpec count = jdbc.sql("SELECT count(*) FROM job_posting" + where);
+    JdbcClient.StatementSpec count = jdbc.sql("SELECT count(*) FROM job_posting.job_posting" + where);
     for (Map.Entry<String, Object> e : params.entrySet()) {
       count = count.param(e.getKey(), e.getValue());
     }
     long total = count.query(Long.class).single();
     JdbcClient.StatementSpec ids =
         jdbc.sql(
-            "SELECT id FROM job_posting"
+            "SELECT id FROM job_posting.job_posting"
                 + where
                 + " ORDER BY published_at DESC NULLS LAST, id LIMIT :limit OFFSET :offset");
     for (Map.Entry<String, Object> e : params.entrySet()) {
@@ -350,7 +350,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
   public List<JobPosting> findPublishedBetween(Instant from, Instant to) {
     List<UUID> ids =
         jdbc.sql(
-                "SELECT id FROM job_posting WHERE status IN ('ACTIVE', 'PAUSED', 'EXPIRED',"
+                "SELECT id FROM job_posting.job_posting WHERE status IN ('ACTIVE', 'PAUSED', 'EXPIRED',"
                     + " 'ARCHIVED', 'SUSPENDED') AND published_at >= :from AND published_at < :to"
                     + " ORDER BY published_at, id")
             .param("from", Timestamp.from(from))
@@ -374,14 +374,14 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
       return List.of();
     }
     Map<UUID, Root> roots = new HashMap<>();
-    jdbc.sql("SELECT " + ROOT_COLUMNS + " FROM job_posting WHERE id IN (:ids)")
+    jdbc.sql("SELECT " + ROOT_COLUMNS + " FROM job_posting.job_posting WHERE id IN (:ids)")
         .param("ids", ids)
         .query((rs, n) -> new Root(rs))
         .list()
         .forEach(r -> roots.put(r.id, r));
     Map<UUID, Set<RequiredSkill>> skills = new HashMap<>();
     jdbc.sql(
-            "SELECT job_posting_id, skill_code, importance FROM job_posting_skill"
+            "SELECT job_posting_id, skill_code, importance FROM job_posting.job_posting_skill"
                 + " WHERE job_posting_id IN (:ids) ORDER BY skill_code")
         .param("ids", ids)
         .query(
@@ -394,7 +394,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
             });
     Map<UUID, Set<LanguageProficiency>> languages = new HashMap<>();
     jdbc.sql(
-            "SELECT job_posting_id, language, level_code FROM job_posting_language"
+            "SELECT job_posting_id, language, level_code FROM job_posting.job_posting_language"
                 + " WHERE job_posting_id IN (:ids) ORDER BY language")
         .param("ids", ids)
         .query(
@@ -406,7 +406,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
     Map<UUID, List<StatusHistoryEntry>> history = new HashMap<>();
     jdbc.sql(
             "SELECT job_posting_id, sequence, from_status, to_status, at, actor, actor_id, reason,"
-                + " moderator_note FROM job_posting_status_history WHERE job_posting_id IN (:ids)"
+                + " moderator_note FROM job_posting.job_posting_status_history WHERE job_posting_id IN (:ids)"
                 + " ORDER BY job_posting_id, sequence")
         .param("ids", ids)
         .query(
@@ -426,7 +426,7 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
             });
     Map<UUID, Set<RetiredCodeFlag>> flags = new HashMap<>();
     jdbc.sql(
-            "SELECT job_posting_id, code_type, code, retired_in_version FROM job_posting_flagged_code"
+            "SELECT job_posting_id, code_type, code, retired_in_version FROM job_posting.job_posting_flagged_code"
                 + " WHERE job_posting_id IN (:ids)")
         .param("ids", ids)
         .query(

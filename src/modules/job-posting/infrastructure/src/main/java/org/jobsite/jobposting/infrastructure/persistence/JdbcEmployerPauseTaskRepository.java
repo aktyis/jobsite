@@ -22,7 +22,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   @Override
   public boolean addIfAbsent(EmployerId employerId, JobPostingId jobPostingId, Instant createdAt) {
     return jdbc.sql(
-                "INSERT INTO employer_pause_task (employer_id, job_posting_id, status, attempts,"
+                "INSERT INTO job_posting.employer_pause_task (employer_id, job_posting_id, status, attempts,"
                     + " created_at) VALUES (:e, :p, 'PENDING', 0, :at) ON CONFLICT DO NOTHING")
             .param("e", employerId.value())
             .param("p", jobPostingId.value())
@@ -34,7 +34,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   @Override
   public List<JobPostingId> findPending(int limit) {
     return jdbc.sql(
-            "SELECT job_posting_id FROM employer_pause_task WHERE status = 'PENDING'"
+            "SELECT job_posting_id FROM job_posting.employer_pause_task WHERE status = 'PENDING'"
                 + " ORDER BY created_at, job_posting_id LIMIT :limit")
         .param("limit", limit)
         .query(UUID.class)
@@ -47,7 +47,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   @Override
   public boolean lockPending(JobPostingId jobPostingId) {
     return !jdbc.sql(
-            "SELECT 1 FROM employer_pause_task WHERE job_posting_id = :p AND status = 'PENDING'"
+            "SELECT 1 FROM job_posting.employer_pause_task WHERE job_posting_id = :p AND status = 'PENDING'"
                 + " FOR UPDATE SKIP LOCKED")
         .param("p", jobPostingId.value())
         .query(Integer.class)
@@ -58,7 +58,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   @Override
   public void markDone(JobPostingId jobPostingId, Instant doneAt) {
     jdbc.sql(
-            "UPDATE employer_pause_task SET status = 'DONE', done_at = :at"
+            "UPDATE job_posting.employer_pause_task SET status = 'DONE', done_at = :at"
                 + " WHERE job_posting_id = :p")
         .param("at", Timestamp.from(doneAt))
         .param("p", jobPostingId.value())
@@ -68,7 +68,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   @Override
   public int recordFailure(JobPostingId jobPostingId) {
     return jdbc.sql(
-            "UPDATE employer_pause_task SET attempts = attempts + 1 WHERE job_posting_id = :p"
+            "UPDATE job_posting.employer_pause_task SET attempts = attempts + 1 WHERE job_posting_id = :p"
                 + " RETURNING attempts")
         .param("p", jobPostingId.value())
         .query(Integer.class)

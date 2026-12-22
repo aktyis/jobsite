@@ -48,7 +48,10 @@ CREATE TABLE job_posting (
 CREATE UNIQUE INDEX uq_job_posting_partner_ref
   ON job_posting (partner_id, external_job_ref) WHERE source_type = 'PARTNER';
 CREATE INDEX ix_job_posting_employer_status ON job_posting (employer_id, status);
-CREATE INDEX ix_job_posting_expiry ON job_posting (status, auto_close, deadline_date);
+-- Partial: only ACTIVE auto-close postings can fall due, so the index stays small and the
+-- published-window scans (ix_job_posting_status_published) are not confused with it.
+CREATE INDEX ix_job_posting_expiry ON job_posting (status, auto_close, deadline_date)
+  WHERE status = 'ACTIVE' AND auto_close;
 CREATE INDEX ix_job_posting_status_published ON job_posting (status, published_at);
 
 CREATE TABLE job_posting_skill (
