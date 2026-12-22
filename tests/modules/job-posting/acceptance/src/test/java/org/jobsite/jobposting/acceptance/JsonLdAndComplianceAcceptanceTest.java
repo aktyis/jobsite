@@ -59,7 +59,7 @@ class JsonLdAndComplianceAcceptanceTest {
           "salaryCurrency",
           "totalJobOpenings");
 
-  private JsonNode jsonLd(JobPostingId id) throws Exception {
+  private JsonNode jsonLdOf(JobPostingId id) throws Exception {
     String doc =
         h.reader.findSchemaOrgJsonLd(id).orElseThrow(() -> new AssertionError("no JSON-LD"));
     return json.readTree(doc);
@@ -88,7 +88,7 @@ class JsonLdAndComplianceAcceptanceTest {
     assertSuccess(h.bus.send(new PauseJobPostingCommand(e.actor(), paused)));
     JobPostingId draft = h.givenDraft(e);
 
-    JsonNode doc = jsonLd(id);
+    JsonNode doc = jsonLdOf(id);
 
     assertThat(doc.path("@context").asText()).contains("schema.org");
     assertThat(doc.path("@type").asText()).isEqualTo("JobPosting");
@@ -118,11 +118,11 @@ class JsonLdAndComplianceAcceptanceTest {
             ContractType.PROJECT_BASED, "CONTRACTOR");
     for (Map.Entry<ContractType, String> m : expected.entrySet()) {
       JobPostingId id = h.givenActive(e, h.details().contractType(m.getKey()));
-      assertThat(texts(jsonLd(id).path("employmentType"))).as(m.getKey().name()).containsExactly(m.getValue());
+      assertThat(texts(jsonLdOf(id).path("employmentType"))).as(m.getKey().name()).containsExactly(m.getValue());
     }
 
     JobPostingId partner = h.givenPartnerPosting("R-1");
-    JsonNode doc = jsonLd(partner);
+    JsonNode doc = jsonLdOf(partner);
     assertThat(doc.path("hiringOrganization").path("name").asText()).isEqualTo("Partner Trading Co");
     assertThat(doc.path("identifier").toString()).contains("R-1");
     assertThat(doc.path("url").asText()).isEqualTo("https://samplejobsite.ps/jobs/R-1");
@@ -182,7 +182,7 @@ class JsonLdAndComplianceAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC07-A18 AC-BC07-30 P3-BC07-DEFAULTS standardSchema(): one field per CanonicalJobPosting component, property = component name (BC-08 Q-BC08-P03), Schema.org property and AR/EN descriptions present; requiredForPartner true for exactly the §7 partner set among the listed fields; requiredForEmployer true for title, description, datePosted, validThrough, employmentType, false for hiringOrganizationName, url, identifier")
+      "T-BC07-A18 AC-BC07-30 P3-BC07-DEFAULTS standardSchema(): one field per CanonicalJobPosting component, property = component name (BC-08 Q-BC08-P03), Schema.org property and AR/EN descriptions present; requiredForPartner true for exactly the §7 partner set plus jobLocation (false for jobLocationType; BC-08 P3-BC08-N2 depends on it) among the listed fields; requiredForEmployer true for title, description, datePosted, validThrough, employmentType, false for hiringOrganizationName, url, identifier")
   void standardSchema() {
     List<StandardFieldView> fields = h.compliance.standardSchema().fields();
     Set<String> components =
@@ -206,6 +206,13 @@ class JsonLdAndComplianceAcceptanceTest {
     for (String p : OPTIONAL) {
       assertThat(byName.get(p).requiredForPartner()).as(p).isFalse();
     }
+    // P3-BC08-N2 / Q-BC08-P03: BC-08 builds its location mapping group from these two flags (its
+    // locked StubJobSchemaCompliance flags jobLocation required and jobLocationType optional).
+    assertThat(byName.get("jobLocation").requiredForPartner()).as("jobLocation partner").isTrue();
+    assertThat(byName.get("jobLocation").requiredForEmployer()).as("jobLocation employer").isTrue();
+    assertThat(byName.get("jobLocationType").requiredForPartner())
+        .as("jobLocationType partner")
+        .isFalse();
     for (String p : List.of("title", "description", "datePosted", "validThrough", "employmentType")) {
       assertThat(byName.get(p).requiredForEmployer()).as(p).isTrue();
     }

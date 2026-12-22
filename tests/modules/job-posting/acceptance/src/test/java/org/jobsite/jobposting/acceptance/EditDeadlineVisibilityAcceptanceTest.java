@@ -75,30 +75,32 @@ class EditDeadlineVisibilityAcceptanceTest {
   void changedFieldsVocabulary() {
     Emp e = h.givenEmployer();
     JobPostingId id = h.givenActive(e);
-    Map<String, Details> steps =
-        new java.util.LinkedHashMap<>();
-    steps.put(
-        "location",
-        h.details()
-            .work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.RAMALLAH, null));
-    steps.put(
-        "location ",
-        h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.HEBRON, null));
-    steps.put(
-        "workFormat",
-        h.details().work(WorkArrangement.HYBRID, FakeTaxonomyCodeChecker.HEBRON, null));
-    Details headcount =
-        h.details().work(WorkArrangement.HYBRID, FakeTaxonomyCodeChecker.HEBRON, null).headcount(9);
-    steps.put("headcount", headcount);
+    record Step(String changedField, Details details) {}
+    List<Step> steps =
+        List.of(
+            new Step(
+                "location",
+                h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.RAMALLAH, null)),
+            new Step(
+                "location",
+                h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.HEBRON, null)),
+            new Step(
+                "workFormat",
+                h.details().work(WorkArrangement.HYBRID, FakeTaxonomyCodeChecker.HEBRON, null)),
+            new Step(
+                "headcount",
+                h.details()
+                    .work(WorkArrangement.HYBRID, FakeTaxonomyCodeChecker.HEBRON, null)
+                    .headcount(9)));
 
-    for (Map.Entry<String, Details> step : steps.entrySet()) {
+    for (Step step : steps) {
       h.events.clear();
-      assertSuccess(edit(e, id, step.getValue()));
+      assertSuccess(edit(e, id, step.details()));
       List<JobUpdated> updated = h.events(JobUpdated.class, id);
-      assertThat(updated).as(step.getKey()).hasSize(1);
+      assertThat(updated).as(step.changedField()).hasSize(1);
       assertThat(updated.get(0).changedFields())
-          .as(step.getKey())
-          .containsExactly(step.getKey().strip());
+          .as(step.changedField())
+          .containsExactly(step.changedField());
     }
   }
 
@@ -155,6 +157,7 @@ class EditDeadlineVisibilityAcceptanceTest {
     JobPostingId id = h.givenActive(a);
     JobPostingId partner = h.givenPartnerPosting("R-7");
     long v = version(a, id);
+    long partnerVersion = assertSuccess(h.getAs(JobPostingHarness.admin(), partner)).version();
     Actor intruder = b.actor();
     h.events.clear();
     Map<String, Supplier<Result<Void>>> calls = new java.util.LinkedHashMap<>();
@@ -185,7 +188,7 @@ class EditDeadlineVisibilityAcceptanceTest {
         () ->
             h.bus.send(
                 new EditJobPostingCommand(
-                    a.actor(), partner, h.details().title("Mine now").build(), 0L)));
+                    a.actor(), partner, h.details().title("Mine now").build(), partnerVersion)));
 
     for (Map.Entry<String, Supplier<Result<Void>>> call : calls.entrySet()) {
       Result<Void> r = call.getValue().get();
@@ -203,8 +206,8 @@ class EditDeadlineVisibilityAcceptanceTest {
 
   @Test
   @DisplayName(
-      "AC-BC07-05 INV-BC07-13 U30 an edit of an ACTIVE posting that drops a required field is refused (JOB_POSTING_VALIDATION_FAILED or JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT, both listed for EditJobPosting); the posting stays as it was, no event")
-  void editCannotMakeActiveNonCompliant() {
+      "AC-BC07-05 INV-BC07-13 U30 an edit of an ACTIVE posting that drops a required field is refused (JOB_POSTING_VALIDATION_FAILED naming contractType, VALIDATION; INV-13 form validation runs on every save, before compliance); the posting stays as it was, no event")
+  void editCannotMakeActiveInvalid() {
     Emp e = h.givenEmployer();
     JobPostingId id = h.givenActive(e);
     h.events.clear();
@@ -212,9 +215,26 @@ class EditDeadlineVisibilityAcceptanceTest {
     Result<Void> r = edit(e, id, h.details().contractType(null));
 
     assertThat(r.isFailure()).isTrue();
-    assertThat(r.error().code())
-        .isIn(Codes.VALIDATION_FAILED, Codes.SCHEMA_ORG_NONCOMPLIANT);
+    assertThat(r.error().code()).isEqualTo(Codes.VALIDATION_FAILED);
+    assertThat(r.error().kind()).isEqualTo(ErrorKind.VALIDATION);
+    assertThat(r.error().message()).contains("contractType");
     assertThat(h.view(id).contractType()).isEqualTo(ContractType.FULL_TIME.name());
+    assertThat(h.events.events()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC07-05 INV-BC07-03 U30 an edit of an ACTIVE posting that passes the form rules but fails Schema.org compliance (deadline on the publication date, so validThrough is not after datePosted) -> JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT (VALIDATION); the posting keeps its deadline; no event")
+  void editCannotMakeActiveNonCompliant() {
+    Emp e = h.givenEmployer();
+    JobPostingId id = h.givenActive(e);
+    LocalDate before = h.view(id).deadline();
+    h.events.clear();
+
+    Result<Void> r = edit(e, id, h.details().deadline(h.today(), true));
+
+    assertFailure(r, Codes.SCHEMA_ORG_NONCOMPLIANT, ErrorKind.VALIDATION);
+    assertThat(h.view(id).deadline()).isEqualTo(before);
     assertThat(h.events.events()).isEmpty();
   }
 

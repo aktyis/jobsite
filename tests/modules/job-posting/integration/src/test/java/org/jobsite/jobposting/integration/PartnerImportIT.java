@@ -62,7 +62,12 @@ class PartnerImportIT extends JobPostingIntegrationTest {
     deliver(PARTNER_INTEGRATION, envelope);
     await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(envelope, IMPORT_HANDLER)));
     deliver(PARTNER_INTEGRATION, envelope);
-    await(Duration.ofSeconds(2)).pollDelay(Duration.ofMillis(500)).until(() -> true);
+    // barrier: a distinct marker envelope delivered after the duplicate is processed too, so the
+    // duplicate has been handled (and dropped) by then
+    EventEnvelope<JobImportedFromPartner> marker =
+        imported(new PartnerId(UUID.randomUUID()), "I05-marker", canonical("I05-marker"));
+    deliver(PARTNER_INTEGRATION, marker);
+    await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(marker, IMPORT_HANDLER)));
 
     assertThat(postingsOf(partner)).isOne();
     JobPostingId id = new JobPostingId(partnerPostingId(partner, "I05-1"));

@@ -279,6 +279,39 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
 
   @Test
   @DisplayName(
+      "AC-BC07-05 INV-BC07-03 POST /{id}/resume on a PAUSED posting and POST /{id}/renew on an EXPIRED posting whose stored contract type is missing (crafted rows; loading a persisted row must not re-run form validation) -> 422 JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT with violations[{field: employmentType}]; the status does not change")
+  void resumeAndRenewReCheckCompliance() throws Exception {
+    Emp e = newEmployer();
+
+    JobPostingId paused = createActive(e);
+    assertThat(call(post(path(paused) + "/pause").header(STUB_HEADER, owner(e))).getStatus()).isEqualTo(200);
+    jdbc.sql("UPDATE job_posting.job_posting SET contract_type = NULL WHERE id = :id")
+        .param("id", paused.value())
+        .update();
+    MockHttpServletResponse resume =
+        call(post(path(paused) + "/resume").header(STUB_HEADER, owner(e)));
+    assertProblem(resume, 422, "JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT");
+    assertThat(texts(body(resume).path("violations"), "field")).contains("employmentType");
+    assertThat(status(paused)).isEqualTo("PAUSED");
+
+    JobPostingId expired = createActive(e);
+    jdbc.sql("UPDATE job_posting.job_posting SET status = 'EXPIRED', contract_type = NULL WHERE id = :id")
+        .param("id", expired.value())
+        .update();
+    MockHttpServletResponse renew =
+        call(
+            post(path(expired) + "/renew")
+                .header(STUB_HEADER, owner(e))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"newDeadline\":\"" + today().plusDays(60) + "\",\"autoClose\":true}"));
+    assertProblem(renew, 422, "JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT");
+    assertThat(texts(body(renew).path("violations"), "field")).contains("employmentType");
+    assertThat(status(expired)).isEqualTo("EXPIRED");
+  }
+
+  @Test
+  @DisplayName(
       "AC-BC07-19 AC-BC07-25 P3-BC07-C28 GET /{id}/status-history: owner and ADMIN (MFA) -> 200 ordered entries; the moderator note is in the ADMIN response only; another employer -> 403; PUT, POST and DELETE on it -> 405 (no write endpoint)")
   void statusHistory() throws Exception {
     Emp e = newEmployer();
@@ -293,6 +326,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     assertThat(texts(body(own), "to")).containsExactly("DRAFT", "ACTIVE", "SUSPENDED");
     assertThat(texts(body(own), "reason")).contains("MISLEADING_OR_FRAUDULENT");
     assertThat(own.getContentAsString()).doesNotContain("note for admins only");
+    assertThat(call(get(path(id)).header(STUB_HEADER, owner(e))).getContentAsString())
+        .doesNotContain("note for admins only");
 
     MockHttpServletResponse adminView =
         call(get(path(id) + "/status-history").header(STUB_HEADER, admin()));

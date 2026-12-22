@@ -37,40 +37,45 @@ class AdminQueriesIT extends JobPostingIntegrationTest {
                 + " FROM job_posting.job_posting p, generate_series(1, 1000) g WHERE p.id = :src")
         .param("src", source.value())
         .update();
-    Instant to = FROM.plus(Duration.ofMinutes(1000));
+    try {
+      Instant to = FROM.plus(Duration.ofMinutes(1000));
 
-    List<GroupCountView> byGovernorate =
-        assertSuccess(adminReader.countPublished("GOVERNORATE", FROM, to));
-    assertThat(byGovernorate)
-        .containsExactly(
-            new GroupCountView(FakeUpstreamTaxonomyReader.GAZA, 333),
-            new GroupCountView(FakeUpstreamTaxonomyReader.HEBRON, 333),
-            new GroupCountView(FakeUpstreamTaxonomyReader.RAMALLAH, 333));
-    assertThat(assertSuccess(adminReader.countPublished("REGION", FROM, to)))
-        .containsExactly(new GroupCountView("WEST_BANK", 666), new GroupCountView("GAZA", 333));
-    assertThat(assertSuccess(adminReader.countPublished("POSTING_SOURCE", FROM, to)))
-        .containsExactly(new GroupCountView("EMPLOYER", 999));
-    assertThat(assertSuccess(adminReader.countPublished("CONTRACT_TYPE", FROM, to)))
-        .containsExactly(new GroupCountView("FULL_TIME", 999));
-    assertThat(
-            assertSuccess(
-                adminReader.countPublished("OCCUPATION", FROM, FROM.plus(Duration.ofMinutes(11)))))
-        .containsExactly(new GroupCountView(FakeUpstreamTaxonomyReader.DEVELOPER, 10));
+      List<GroupCountView> byGovernorate =
+          assertSuccess(adminReader.countPublished("GOVERNORATE", FROM, to));
+      assertThat(byGovernorate)
+          .containsExactly(
+              new GroupCountView(FakeUpstreamTaxonomyReader.GAZA, 333),
+              new GroupCountView(FakeUpstreamTaxonomyReader.HEBRON, 333),
+              new GroupCountView(FakeUpstreamTaxonomyReader.RAMALLAH, 333));
+      assertThat(assertSuccess(adminReader.countPublished("REGION", FROM, to)))
+          .containsExactly(new GroupCountView("WEST_BANK", 666), new GroupCountView("GAZA", 333));
+      assertThat(assertSuccess(adminReader.countPublished("POSTING_SOURCE", FROM, to)))
+          .containsExactly(new GroupCountView("EMPLOYER", 999));
+      assertThat(assertSuccess(adminReader.countPublished("CONTRACT_TYPE", FROM, to)))
+          .containsExactly(new GroupCountView("FULL_TIME", 999));
+      assertThat(
+              assertSuccess(
+                  adminReader.countPublished("OCCUPATION", FROM, FROM.plus(Duration.ofMinutes(11)))))
+          .containsExactly(new GroupCountView(FakeUpstreamTaxonomyReader.DEVELOPER, 10));
 
-    jdbc.sql("ANALYZE job_posting.job_posting").update();
-    List<String> plan =
-        tx.execute(status -> {
-          jdbc.sql("SET LOCAL enable_seqscan = off").update();
-          return jdbc.sql(
-                  "EXPLAIN SELECT location_governorate, count(*) FROM job_posting.job_posting"
-                      + " WHERE status IN ('ACTIVE', 'PAUSED', 'EXPIRED', 'ARCHIVED', 'SUSPENDED')"
-                      + " AND published_at >= timestamptz '2001-03-01 00:00:00+00'"
-                      + " AND published_at < timestamptz '2001-03-01 16:40:00+00'"
-                      + " GROUP BY location_governorate")
-              .query(String.class)
-              .list();
-        });
-    assertThat(String.join("\n", plan)).contains("ix_job_posting_status_published");
+      jdbc.sql("ANALYZE job_posting.job_posting").update();
+      List<String> plan =
+          tx.execute(status -> {
+            jdbc.sql("SET LOCAL enable_seqscan = off").update();
+            return jdbc.sql(
+                    "EXPLAIN SELECT location_governorate, count(*) FROM job_posting.job_posting"
+                        + " WHERE status IN ('ACTIVE', 'PAUSED', 'EXPIRED', 'ARCHIVED', 'SUSPENDED')"
+                        + " AND published_at >= timestamptz '2001-03-01 00:00:00+00'"
+                        + " AND published_at < timestamptz '2001-03-01 16:40:00+00'"
+                        + " GROUP BY location_governorate")
+                .query(String.class)
+                .list();
+          });
+      assertThat(String.join("\n", plan)).contains("ix_job_posting_status_published");
+    } finally {
+      // the copies carry no history, skill or language rows: do not leave them for other tests
+      jdbc.sql("DELETE FROM job_posting.job_posting WHERE published_at >= timestamptz '2001-03-01 00:00:00+00' AND published_at < timestamptz '2001-03-02 00:00:00+00'").update();
+    }
   }
 
   @Test

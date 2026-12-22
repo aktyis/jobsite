@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
@@ -28,6 +29,7 @@ import org.jobsite.jobposting.application.command.ExtendDeadlineCommand;
 import org.jobsite.jobposting.application.command.PauseJobPostingCommand;
 import org.jobsite.jobposting.application.command.RenewJobPostingCommand;
 import org.jobsite.jobposting.application.command.ResumeJobPostingCommand;
+import org.jobsite.jobposting.application.query.ListJobPostingsQuery;
 import org.jobsite.jobposting.application.query.StatusHistoryEntryView;
 import org.jobsite.jobposting.contracts.api.JobPostingStatusChangeView;
 import org.jobsite.jobposting.contracts.events.JobArchived;
@@ -198,6 +200,11 @@ class ModerationAcceptanceTest {
       assertThat(event.toString()).doesNotContain("Rana").doesNotContain("0599123456");
     }
     assertThat(h.view(id).toString()).doesNotContain("Rana");
+    assertThat(assertSuccess(h.getAs(e.actor(), id)).toString()).doesNotContain("Rana");
+    assertThat(
+            assertSuccess(h.bus.ask(new ListJobPostingsQuery(e.actor(), Set.of(), null, 0, 20)))
+                .toString())
+        .doesNotContain("Rana");
     assertThat(h.history(id)).allSatisfy(c -> assertThat(String.valueOf(c.reason())).doesNotContain("Rana"));
 
     List<StatusHistoryEntryView> employerView = assertSuccess(h.historyAs(e.actor(), id));
@@ -219,12 +226,13 @@ class ModerationAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC07-U15 AC-BC07-17 INV-BC07-06 on a SUSPENDED posting the owner's resume, edit, extend, archive and visibility change -> JOB_POSTING_SUSPENDED_LOCKED (INVALID_STATE); pause and renew are refused too (INVALID_STATE); only reinstate returns it to ACTIVE")
+      "T-BC07-U15 AC-BC07-17 INV-BC07-06 on a SUSPENDED posting the owner's resume, edit, extend, archive and visibility change -> JOB_POSTING_SUSPENDED_LOCKED (INVALID_STATE); pause and renew -> JOB_POSTING_INVALID_TRANSITION (INVALID_STATE; package §10 lists no SUSPENDED_LOCKED for them); only reinstate returns it to ACTIVE")
   void employerLocked() {
     Emp e = h.givenEmployer();
     JobPostingId id = h.givenActive(e);
-    long version = assertSuccess(h.getAs(e.actor(), id)).version();
     h.givenSuspended(id);
+    // read the version AFTER the suspension: holds for any check order and any version scheme
+    long version = assertSuccess(h.getAs(e.actor(), id)).version();
     h.events.clear();
     Map<String, Supplier<Result<Void>>> locked = new java.util.LinkedHashMap<>();
     locked.put("resume", () -> h.bus.send(new ResumeJobPostingCommand(e.actor(), id)));
@@ -252,7 +260,7 @@ class ModerationAcceptanceTest {
             h.bus.send(new PauseJobPostingCommand(e.actor(), id)),
             h.bus.send(new RenewJobPostingCommand(e.actor(), id, h.today().plusDays(60), true)))) {
       assertThat(r.isFailure()).isTrue();
-      assertThat(r.error().code()).isIn(Codes.SUSPENDED_LOCKED, Codes.INVALID_TRANSITION);
+      assertThat(r.error().code()).isEqualTo(Codes.INVALID_TRANSITION);
       assertThat(r.error().kind()).isEqualTo(ErrorKind.INVALID_STATE);
     }
     assertThat(h.view(id).status()).isEqualTo("SUSPENDED");

@@ -138,12 +138,18 @@ class PersistenceIT extends JobPostingIntegrationTest {
         .hasMessageContaining("uq_job_posting_partner_ref");
 
     JobPostingId employerPosting = createDraft(newEmployer(), form());
-    assertThat(
-            jdbc.sql(copy)
-                .param(1, UUID.randomUUID().toString())
-                .param(2, employerPosting.value())
-                .update())
-        .isOne();
+    UUID employerCopy = UUID.randomUUID();
+    try {
+      assertThat(
+              jdbc.sql(copy)
+                  .param(1, employerCopy.toString())
+                  .param(2, employerPosting.value())
+                  .update())
+          .isOne();
+    } finally {
+      // a copy without history, skills or languages must not stay for later tests
+      jdbc.sql("DELETE FROM job_posting.job_posting WHERE id = :id").param("id", employerCopy).update();
+    }
   }
 
   @Test

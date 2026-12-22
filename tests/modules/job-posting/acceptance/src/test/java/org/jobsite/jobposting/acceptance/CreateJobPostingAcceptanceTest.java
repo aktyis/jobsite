@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.jobsite.buildingblocks.domain.ErrorKind;
@@ -256,6 +257,10 @@ class CreateJobPostingAcceptanceTest {
       assertThat(r.isFailure()).as("%s -> expected %s", c.name(), c.code()).isTrue();
       assertThat(r.error().code()).as(c.name()).isEqualTo(c.code());
       assertThat(r.error().kind()).as(c.name()).isEqualTo(ErrorKind.VALIDATION);
+      if (Set.of("title", "summary", "contractType", "educationLevel", "requiredSkills", "headcount", "deadline")
+          .contains(c.name())) {
+        assertThat(r.error().message()).as(c.name() + " names the field").contains(c.name());
+      }
     }
     assertThat(h.postings.count()).isZero();
     assertThat(h.events.events()).isEmpty();
