@@ -206,7 +206,13 @@ public final class PartnerJobTranslator {
 
   private static URI uri(StandardField f, String text) throws Failure {
     try {
-      return new URI(text);
+      URI uri = new URI(text);
+      String scheme = uri.getScheme();
+      if (!uri.isAbsolute()
+          || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+        throw new Failure(f, "the URL must be an absolute http or https link");
+      }
+      return uri;
     } catch (java.net.URISyntaxException e) {
       throw new Failure(f, "the value is not a valid URL");
     }

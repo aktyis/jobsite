@@ -1,6 +1,5 @@
 package org.jobsite.partnerintegration.domain.service;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -17,10 +16,11 @@ import org.jobsite.partnerintegration.domain.model.TaggedJob;
 import org.jobsite.partnerintegration.domain.port.JobSchemaCompliancePort;
 
 /**
- * {@code importJob} of the package (§7): INV-BC08-05, translate, tag, compliance check, then the
- * partner records #35 (INV-BC08-06: on any refusal no event). Lives in a domain service because the
- * aggregate must not depend on the translator, the tagger or the port (no package cycle, R13).
- * Changes no partner state.
+ * {@code importJob} of the package (§7), first half: INV-BC08-05, translate, tag, compliance check.
+ * The caller decides (hash check) and then calls {@link PartnerJobSite#recordImported}, so no event
+ * is raised and discarded (INV-BC08-06). Lives in a domain service because the aggregate must not
+ * depend on the translator, the tagger or the port (no package cycle, R13). Changes no partner
+ * state.
  */
 public final class PartnerJobImporter {
 
@@ -35,7 +35,7 @@ public final class PartnerJobImporter {
     this.compliance = Objects.requireNonNull(compliance, "compliance");
   }
 
-  public Attempt<TaggedJob> importJob(PartnerJobSite partner, RawPartnerJob raw, Instant now) {
+  public Attempt<TaggedJob> prepare(PartnerJobSite partner, RawPartnerJob raw) {
     Result<DataMappingVersion> mapping = partner.importableMapping();
     if (mapping.isFailure()) {
       return Attempt.rejected(mapping.error().code(), null, mapping.error().message());
@@ -58,7 +58,6 @@ public final class PartnerJobImporter {
           singleField(outcome.issues()),
           describe(outcome.issues()));
     }
-    partner.recordImported(tagged.value(), now);
     return tagged;
   }
 

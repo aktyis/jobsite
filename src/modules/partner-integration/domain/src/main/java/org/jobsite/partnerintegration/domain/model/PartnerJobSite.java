@@ -233,8 +233,15 @@ public final class PartnerJobSite extends AggregateRoot<PartnerId> {
         .orElseGet(() -> Result.failure(PartnerIntegrationErrors.noActiveMapping()));
   }
 
-  /** Records #35 for a translated, tagged and compliant row (INV-BC08-06: only then). */
-  public void recordImported(TaggedJob tagged, Instant now) {
+  /**
+   * Records #35 for a translated, tagged and compliant row (INV-BC08-06: only then). Re-checks
+   * INV-BC08-05, so no caller can raise the event for a partner that may not import.
+   */
+  public Result<Void> recordImported(TaggedJob tagged, Instant now) {
+    Result<DataMappingVersion> importable = importableMapping();
+    if (importable.isFailure()) {
+      return Result.failure(importable.error());
+    }
     raise(
         new PartnerEvent.JobImported(
             id(),
@@ -243,6 +250,7 @@ public final class PartnerJobSite extends AggregateRoot<PartnerId> {
             tagged.attribution().backlinkUrl(),
             tagged.attribution().sourceName(),
             now));
+    return Result.success();
   }
 
   /** Domain events raised since the last pull (the handler maps them to contracts). */

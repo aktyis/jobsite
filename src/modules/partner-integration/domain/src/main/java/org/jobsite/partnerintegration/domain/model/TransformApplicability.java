@@ -8,7 +8,7 @@ import java.util.Set;
 import org.jobsite.buildingblocks.domain.Error;
 
 /** Which transforms fit which standard fields, and the validity of a mapping (Q-BC08-P15). */
-public final class TransformApplicability {
+final class TransformApplicability {
 
   private static final Set<StandardField> DATE_FIELDS =
       EnumSet.of(StandardField.DATE_POSTED, StandardField.VALID_THROUGH);

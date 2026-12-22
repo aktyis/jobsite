@@ -45,6 +45,15 @@ class ImportServicesTest {
     return DataMappingVersion.restore(1, m, MappingState.ACTIVE, NOW, NOW, null);
   }
 
+  /** prepare, then record, as the import handler does after its hash check. */
+  private Attempt<TaggedJob> importJob(PartnerJobSite p, RawPartnerJob raw) {
+    Attempt<TaggedJob> a = importer.prepare(p, raw);
+    if (a.isOk()) {
+      assertThat(p.recordImported(a.value(), NOW).isSuccess()).isTrue();
+    }
+    return a;
+  }
+
   private DataMappingVersion standard() {
     return mapping(Fixtures.completeMappings());
   }
@@ -416,7 +425,7 @@ class ImportServicesTest {
   void u18Imported() {
     PartnerJobSite p = Fixtures.importReady();
 
-    Attempt<TaggedJob> a = importer.importJob(p, validRow(), NOW);
+    Attempt<TaggedJob> a = importJob(p, validRow());
 
     assertThat(a.isOk()).isTrue();
     assertThat(p.pullEvents())
@@ -440,7 +449,7 @@ class ImportServicesTest {
     PartnerJobSite p = Fixtures.importReady();
     port.issues = List.of(new ComplianceIssue("validThrough", "NOT_IN_PAST", "raw message"));
 
-    Attempt<TaggedJob> one = importer.importJob(p, validRow(), NOW);
+    Attempt<TaggedJob> one = importJob(p, validRow());
 
     assertThat(one.rejection().code()).isEqualTo(PartnerIntegrationErrors.SCHEMA_ORG_NONCOMPLIANT);
     assertThat(one.rejection().field()).isEqualTo("validThrough");
@@ -449,10 +458,52 @@ class ImportServicesTest {
 
     port.issues =
         List.of(new ComplianceIssue("a", "R1", "m"), new ComplianceIssue(null, "R2", "m"));
-    Attempt<TaggedJob> two = importer.importJob(p, validRow(), NOW);
+    Attempt<TaggedJob> two = importJob(p, validRow());
     assertThat(two.rejection().field()).isNull();
     assertThat(two.rejection().message()).isEqualTo("a:R1; R2");
     assertThat(p.domainEvents()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("recordImported re-checks INV-BC08-05: a suspended partner raises no event")
+  void recordGuard() {
+    PartnerJobSite p = Fixtures.importReady();
+    TaggedJob tagged = importer.prepare(p, validRow()).value();
+    p.suspend(Fixtures.ADMIN, "abuse", NOW);
+
+    assertThat(p.recordImported(tagged, NOW).error().code())
+        .isEqualTo(PartnerIntegrationErrors.PARTNER_NOT_APPROVED);
+    assertThat(p.domainEvents()).isEmpty();
+    assertThat(importer.prepare(p, validRow()).isOk()).isFalse();
+  }
+
+  @Test
+  @DisplayName("backlink must be an absolute http or https URL")
+  void backlinkScheme() {
+    for (String link : List.of("/j/1", "javascript:alert(1)", "ftp://x.ps/1")) {
+      Attempt<CanonicalJobPosting> a =
+          translator.translate(
+              row(
+                  1,
+                  "job_id",
+                  "R-1",
+                  "title",
+                  "T",
+                  "details",
+                  "D",
+                  "posted",
+                  "01/12/2026",
+                  "deadline",
+                  "31/12/2026",
+                  "type",
+                  "Full time",
+                  "city",
+                  "Hebron",
+                  "link",
+                  link),
+              standard());
+      assertThat(a.rejection().field()).as(link).isEqualTo("URL");
+    }
   }
 
   @Test
@@ -461,14 +512,14 @@ class ImportServicesTest {
   void importGate() {
     PartnerJobSite p = Fixtures.registered();
 
-    Attempt<TaggedJob> a = importer.importJob(p, validRow(), NOW);
+    Attempt<TaggedJob> a = importJob(p, validRow());
 
     assertThat(a.rejection().code()).isEqualTo(PartnerIntegrationErrors.PARTNER_NOT_APPROVED);
     assertThat(a.rejection().field()).isNull();
     assertThat(port.calls).isZero();
     assertThat(p.domainEvents()).isEmpty();
     PartnerJobSite noMapping = Fixtures.approved();
-    assertThat(importer.importJob(noMapping, validRow(), NOW).rejection().code())
+    assertThat(importJob(noMapping, validRow()).rejection().code())
         .isEqualTo(PartnerIntegrationErrors.NO_ACTIVE_MAPPING);
   }
 
@@ -478,7 +529,7 @@ class ImportServicesTest {
     PartnerJobSite p = Fixtures.importReady();
     RawPartnerJob bad = row(1, "job_id", "R-1");
 
-    assertThat(importer.importJob(p, bad, NOW).rejection().code())
+    assertThat(importJob(p, bad).rejection().code())
         .isEqualTo(PartnerIntegrationErrors.TRANSFORM_FAILED);
     assertThat(port.calls).isZero();
     CanonicalJobPosting noUrl = translator.translate(validRow(), standard()).value();
@@ -502,7 +553,7 @@ class ImportServicesTest {
             "Hebron",
             "link",
             "");
-    assertThat(importer.importJob(p, noLink, NOW).rejection().code())
+    assertThat(importJob(p, noLink).rejection().code())
         .isEqualTo(PartnerIntegrationErrors.BACKLINK_MISSING);
     assertThat(port.calls).isZero();
   }
@@ -512,8 +563,8 @@ class ImportServicesTest {
   void hasher() {
     PartnerJobSite p = Fixtures.importReady();
     PayloadHasher hasher = new PayloadHasher();
-    TaggedJob a = importer.importJob(p, validRow(), NOW).value();
-    TaggedJob same = importer.importJob(p, validRow(), NOW).value();
+    TaggedJob a = importJob(p, validRow()).value();
+    TaggedJob same = importJob(p, validRow()).value();
     RawPartnerJob changed =
         row(
             1,
@@ -533,7 +584,7 @@ class ImportServicesTest {
             "Hebron",
             "link",
             "https://samplejobsite.ps/j/42");
-    TaggedJob b = importer.importJob(p, changed, NOW).value();
+    TaggedJob b = importJob(p, changed).value();
 
     assertThat(hasher.hash(a))
         .matches("[0-9a-f]{64}")

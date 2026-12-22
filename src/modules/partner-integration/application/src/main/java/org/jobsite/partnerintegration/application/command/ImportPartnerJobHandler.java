@@ -2,7 +2,6 @@ package org.jobsite.partnerintegration.application.command;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jobsite.buildingblocks.application.CommandHandler;
@@ -65,8 +64,7 @@ public final class ImportPartnerJobHandler
     PartnerJobSite partner = found.get();
     partner.pullEvents();
     Instant now = clock.instant();
-    Attempt<TaggedJob> attempt = importer.importJob(partner, c.raw(), now);
-    List<DomainEvent> raised = partner.pullEvents();
+    Attempt<TaggedJob> attempt = importer.prepare(partner, c.raw());
     if (!attempt.isOk()) {
       return Result.success(
           new RowOutcome.Rejected(
@@ -81,7 +79,12 @@ public final class ImportPartnerJobHandler
         && references.findHash(c.partnerId(), ref).filter(hash::equals).isPresent()) {
       return Result.success(new RowOutcome.Unchanged(ref));
     }
-    for (DomainEvent e : raised) {
+    Result<Void> recorded = partner.recordImported(tagged, now);
+    if (recorded.isFailure()) {
+      return Result.success(
+          new RowOutcome.Rejected(recorded.error().code(), null, recorded.error().message()));
+    }
+    for (DomainEvent e : partner.pullEvents()) {
       DomainEvents.map(e).ifPresent(events::publish);
     }
     references.upsert(c.partnerId(), ref, hash, now);

@@ -52,11 +52,22 @@ public final class ImportRunWorker {
     if (claim.isFailure() || claim.value().isEmpty()) {
       return false;
     }
-    process(claim.value().get());
+    ClaimedImportRun run = claim.value().get();
+    try {
+      process(run);
+    } catch (RuntimeException e) {
+      // never leave the run RUNNING (it would be reclaimed forever); no exception text is logged
+      LOG.log(System.Logger.Level.ERROR, "partner import run failed runId=" + run.id());
+      send(new FailImportRunCommand(run.id()));
+    }
     return true;
   }
 
   private void process(ClaimedImportRun run) {
+    if (run.content() == null) {
+      send(new FailImportRunCommand(run.id()));
+      return;
+    }
     List<RawPartnerJob> rows;
     try (Stream<RawPartnerJob> stream =
         feed.read(new UploadedFile(run.fileName(), "text/csv", run.content()))) {
@@ -87,7 +98,9 @@ public final class ImportRunWorker {
   private RowOutcome importRow(ClaimedImportRun run, RawPartnerJob row) {
     try {
       Result<RowOutcome> r =
-          send(new ImportPartnerJobCommand(run.partnerId(), row, run.ignoreUnchangedHash()));
+          send(
+              new ImportPartnerJobCommand(
+                  run.partnerId(), run.id(), row, run.ignoreUnchangedHash()));
       if (r.isSuccess()) {
         return r.value();
       }
