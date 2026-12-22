@@ -23,6 +23,7 @@ public final class FakeSeekerProfileReader implements SeekerProfileReader {
   private final Map<JobSeekerId, Result<Optional<ConfirmedSeekerData>>> profiles = new HashMap<>();
   private final Map<String, Result<List<ParseDecision>>> decisions = new HashMap<>();
   private int profileCalls;
+  private final Map<JobSeekerId, Integer> profileCallsBySeeker = new HashMap<>();
   private int decisionCalls;
 
   public FakeSeekerProfileReader profile(ConfirmedSeekerData data) {
@@ -52,6 +53,10 @@ public final class FakeSeekerProfileReader implements SeekerProfileReader {
     return profileCalls;
   }
 
+  public int profileCallsFor(JobSeekerId seeker) {
+    return profileCallsBySeeker.getOrDefault(seeker, 0);
+  }
+
   public int decisionCalls() {
     return decisionCalls;
   }
@@ -63,6 +68,7 @@ public final class FakeSeekerProfileReader implements SeekerProfileReader {
   @Override
   public Result<Optional<ConfirmedSeekerData>> findConfirmedProfile(JobSeekerId id) {
     profileCalls++;
+    profileCallsBySeeker.merge(id, 1, Integer::sum);
     return profiles.getOrDefault(id, Result.success(Optional.empty()));
   }
 

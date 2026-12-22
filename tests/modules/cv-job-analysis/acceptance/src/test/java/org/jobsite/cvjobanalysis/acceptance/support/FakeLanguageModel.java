@@ -37,7 +37,9 @@ public final class FakeLanguageModel implements LanguageModel {
   }
 
   public FakeLanguageModel unavailableWhenContains(String needle) {
+    // a failure override takes precedence over earlier success rules (first match wins)
     rules.add(
+        0,
         new Rule(needle, Result.failure(Error.unavailable("LANGUAGE_MODEL_UNAVAILABLE", "down"))));
     return this;
   }

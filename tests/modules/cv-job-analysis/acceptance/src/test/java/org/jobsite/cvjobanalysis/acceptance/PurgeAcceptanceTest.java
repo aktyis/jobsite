@@ -148,7 +148,7 @@ class PurgeAcceptanceTest {
     Cv late = cv("Excel");
     assertSuccess(h.purge(seeker));
     int extractions = h.extractor.calls();
-    int profileReads = h.seekerProfiles.profileCalls();
+    int profileReads = h.seekerProfiles.profileCallsFor(seeker);
     int decisionReads = h.seekerProfiles.decisionCalls();
     long locks = h.seekerLock.lockCount(seeker);
 
@@ -178,7 +178,9 @@ class PurgeAcceptanceTest {
         .noneMatch(
             e -> e.aggregateId().equals(seeker.toString()) && !(e instanceof SeekerDataPurged));
     assertThat(h.extractor.calls()).as("the guard runs before any work").isEqualTo(extractions);
-    assertThat(h.seekerProfiles.profileCalls()).isEqualTo(profileReads);
+    assertThat(h.seekerProfiles.profileCallsFor(seeker))
+        .as("the purged seeker is never read from BC-04 (the other seeker's task may be)")
+        .isEqualTo(profileReads);
     assertThat(h.seekerProfiles.decisionCalls()).isEqualTo(decisionReads);
     assertThat(h.seekerLock.lockCount(seeker))
         .as("seeker-keyed handlers take the lock")
