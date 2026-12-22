@@ -22,7 +22,7 @@ import org.jobsite.employer.application.command.ReinstateEmployerCommand;
 import org.jobsite.employer.application.command.RejectVerificationCommand;
 import org.jobsite.employer.application.command.ReturnToManualReviewCommand;
 import org.jobsite.employer.application.command.RevokeVerificationCommand;
-import org.jobsite.employer.application.command.SyncEmployerVerificationStatusCommand;
+import org.jobsite.employer.application.process.StatusSync;
 import org.jobsite.employer.application.query.FindMembershipQuery;
 import org.jobsite.employer.application.query.FindOpenVerificationCaseQuery;
 import org.jobsite.employer.application.query.FindPublicProfileQuery;
@@ -129,11 +129,7 @@ public final class EmployerFacade
   private Result<Void> thenSync(EmployerId employerId, Command<Void> decision) {
     Result<Void> r = commands.send(decision);
     if (r.isSuccess()) {
-      try {
-        commands.send(new SyncEmployerVerificationStatusCommand(employerId));
-      } catch (RuntimeException ex) {
-        // repaired by the reconciler (SAGA-EV-4)
-      }
+      StatusSync.bestEffort(commands, employerId);
     }
     return r;
   }

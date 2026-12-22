@@ -24,7 +24,7 @@ public record EmployerProperties(
       int registryThreads) {
 
     public Verification {
-      autoCheckDelay = autoCheckDelay == null ? Duration.ofSeconds(30) : autoCheckDelay;
+      autoCheckDelay = autoCheckDelay == null ? Duration.ofSeconds(5) : autoCheckDelay;
       reconcileInterval = reconcileInterval == null ? Duration.ofMinutes(5) : reconcileInterval;
       registryTimeout = registryTimeout == null ? Duration.ofSeconds(3) : registryTimeout;
       claimLease = claimLease == null ? Duration.ofSeconds(60) : claimLease;

@@ -33,6 +33,7 @@ import org.jobsite.employer.domain.model.MembershipRole;
 import org.jobsite.employer.domain.model.RegistryCheckResult;
 import org.jobsite.employer.domain.model.VerificationRequest;
 import org.jobsite.employer.domain.model.VerificationState;
+import org.jobsite.employer.domain.model.VerificationStatus;
 import org.jobsite.employer.domain.policy.EmployerAccess;
 import org.jobsite.employer.domain.policy.UploadRules;
 import org.jobsite.employer.domain.port.DocumentStore;
@@ -136,12 +137,24 @@ public final class EmployerQueries {
           VerificationState state =
               requests.findLatestByEmployer(id).map(VerificationRequest::state).orElse(null);
           return new VerificationStatusDto(
-              e.verificationStatus().name(), state == null ? null : state.name(), nextStep(state));
+              e.verificationStatus().name(),
+              state == null ? null : state.name(),
+              nextStep(e.verificationStatus(), state));
         });
   }
 
-  /** Q-BC05-P16 message keys. */
-  static String nextStep(VerificationState state) {
+  /**
+   * Q-BC05-P16 message keys. The employer's status decides first (review S6): a REVOKED or VERIFIED
+   * employer is told so whatever the last request was; otherwise the latest request's state guides
+   * the next step.
+   */
+  static String nextStep(VerificationStatus status, VerificationState state) {
+    if (status == VerificationStatus.REVOKED) {
+      return "verification.revoked";
+    }
+    if (status == VerificationStatus.VERIFIED) {
+      return "verification.verified";
+    }
     if (state == null) {
       return "verification.request-again";
     }
@@ -149,8 +162,11 @@ public final class EmployerQueries {
       case AUTO_CHECK_PENDING -> "verification.auto-check";
       case MANUAL_REVIEW -> "verification.manual-review";
       case CONTACTED -> "verification.contacted";
-      case VERIFIED -> "verification.verified";
       case REJECTED -> "verification.rejected";
+      case VERIFIED ->
+          status == VerificationStatus.PENDING
+              ? "verification.verified"
+              : "verification.request-again";
     };
   }
 

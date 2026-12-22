@@ -15,6 +15,7 @@ import org.jobsite.employer.domain.model.ContactInfo;
 import org.jobsite.employer.domain.model.EmailAddress;
 import org.jobsite.employer.domain.model.Employer;
 import org.jobsite.employer.domain.model.EmployerErrors;
+import org.jobsite.employer.domain.model.FieldLimits;
 import org.jobsite.employer.domain.model.MobileNumber;
 import org.jobsite.employer.domain.model.RegistrationNumber;
 import org.jobsite.employer.domain.model.VatNumber;
@@ -68,7 +69,9 @@ public final class RegisterEmployerHandler
   }
 
   private Result<EmployerId> register(RegisterEmployerCommand c) {
-    if (c.companyName() == null || c.companyName().isBlank()) {
+    if (c.companyName() == null
+        || c.companyName().isBlank()
+        || FieldLimits.check("companyName", c.companyName(), FieldLimits.NAME).isFailure()) {
       return Result.failure(EmployerErrors.fieldInvalid("companyName"));
     }
     Result<EmailAddress> email = EmailAddress.of(c.email());

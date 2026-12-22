@@ -91,6 +91,10 @@ public final class VerificationRequest extends AggregateRoot<VerificationRequest
     if (reason == null || reason.isBlank()) {
       return Result.failure(EmployerErrors.verificationReasonRequired());
     }
+    Result<Void> length = FieldLimits.check("reason", reason, FieldLimits.DECISION_REASON);
+    if (length.isFailure()) {
+      return length;
+    }
     String why = reason.trim();
     Result<Void> r = decide(officer, DecisionType.REJECTED, why, now, VerificationState.REJECTED);
     r.onSuccess(v -> raise(new EmployerEvent.VerificationRejected(employerId, why, now)));
@@ -101,6 +105,10 @@ public final class VerificationRequest extends AggregateRoot<VerificationRequest
   public Result<Void> markContacted(UserAccountId officer, String note, Instant now) {
     if (state != VerificationState.MANUAL_REVIEW) {
       return Result.failure(EmployerErrors.verificationInvalidTransition());
+    }
+    Result<Void> length = FieldLimits.check("note", note, FieldLimits.DECISION_REASON);
+    if (length.isFailure()) {
+      return length;
     }
     return decide(officer, DecisionType.CONTACTED, note, now, VerificationState.CONTACTED);
   }

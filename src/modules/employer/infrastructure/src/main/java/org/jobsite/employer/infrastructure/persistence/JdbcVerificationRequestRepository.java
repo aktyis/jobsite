@@ -14,6 +14,7 @@ import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.employer.domain.model.CheckOutcome;
 import org.jobsite.employer.domain.model.DecisionType;
+import org.jobsite.employer.domain.model.EmployerErrors;
 import org.jobsite.employer.domain.model.RegistryCheckResult;
 import org.jobsite.employer.domain.model.VerificationDecision;
 import org.jobsite.employer.domain.model.VerificationRequest;
@@ -21,8 +22,8 @@ import org.jobsite.employer.domain.model.VerificationRequestId;
 import org.jobsite.employer.domain.model.VerificationState;
 import org.jobsite.employer.domain.repository.VerificationRequestRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
  * {@link VerificationRequestRepository} on plain JDBC. The claim leases requests with {@code FOR
@@ -73,21 +74,29 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
   @Override
   public Result<Void> add(VerificationRequest request) {
     try {
-      jdbc.sql(
-              "INSERT INTO employer.verification_request ("
-                  + COLUMNS
-                  + ") VALUES (:id, :employerId, :state, :reg, :vat, :mobile, :checkedAt,"
-                  + " :openedAt, :closedAt, 0)")
-          .param("id", request.id().value())
-          .param("employerId", request.employerId().value())
-          .param("state", request.state().name())
-          .param("reg", outcome(request.autoCheckResult(), 0))
-          .param("vat", outcome(request.autoCheckResult(), 1))
-          .param("mobile", outcome(request.autoCheckResult(), 2))
-          .param("checkedAt", checkedAt(request))
-          .param("openedAt", Timestamp.from(request.openedAt()))
-          .param("closedAt", timestamp(request.closedAt()))
-          .update();
+      int inserted =
+          jdbc.sql(
+                  "INSERT INTO employer.verification_request ("
+                      + COLUMNS
+                      + ") VALUES (:id, :employerId, :state, :reg, :vat, :mobile, :checkedAt,"
+                      + " :openedAt, :closedAt, 0)"
+                      + " ON CONFLICT (employer_id)"
+                      + " WHERE state IN ('AUTO_CHECK_PENDING', 'MANUAL_REVIEW', 'CONTACTED')"
+                      + " DO NOTHING")
+              .param("id", request.id().value())
+              .param("employerId", request.employerId().value())
+              .param("state", request.state().name())
+              .param("reg", outcome(request.autoCheckResult(), 0))
+              .param("vat", outcome(request.autoCheckResult(), 1))
+              .param("mobile", outcome(request.autoCheckResult(), 2))
+              .param("checkedAt", checkedAt(request))
+              .param("openedAt", Timestamp.from(request.openedAt()))
+              .param("closedAt", timestamp(request.closedAt()))
+              .update();
+      if (inserted == 0) {
+        // INV-07 without a failed statement: the inbox transaction stays usable (review S-1).
+        return Result.failure(EmployerErrors.verificationOpenExists());
+      }
       insertDecisions(request, 0);
       return Result.success();
     } catch (DataIntegrityViolationException ex) {
@@ -116,8 +125,8 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
               .param("version", request.version())
               .update();
       if (updated == 0) {
-        throw new ObjectOptimisticLockingFailureException(
-            VerificationRequest.class, request.id().value().toString());
+        throw new OptimisticLockingFailureException(
+            "VerificationRequest " + request.id().value().toString() + " was changed concurrently");
       }
       int stored =
           jdbc.sql(
@@ -160,9 +169,10 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
                 + " WHERE e.status = 'ACTIVE' AND ("
                 + " (r.state IN "
                 + OPEN
-                + " AND e.verification_status <> 'PENDING')"
+                + " AND e.verification_status NOT IN ('PENDING', 'VERIFIED'))"
                 + " OR (r.state IN ('VERIFIED', 'REJECTED')"
-                + " AND e.last_applied_verification_request_id IS DISTINCT FROM r.id))"
+                + " AND (e.last_applied_verification_request_id IS DISTINCT FROM r.id"
+                + " OR e.verification_status = 'PENDING')))"
                 + " ORDER BY e.id LIMIT :limit")
         .param("limit", limit)
         .query((rs, n) -> new EmployerId(rs.getObject(1, UUID.class)))

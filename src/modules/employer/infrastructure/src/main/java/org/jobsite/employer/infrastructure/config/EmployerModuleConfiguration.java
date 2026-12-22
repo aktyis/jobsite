@@ -34,7 +34,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Spring wiring of BC-05 (Foundations §3.1, §5.8): module descriptor (Flyway schema {@code
@@ -43,7 +42,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * scheduled worker and reconciler.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
 @EnableConfigurationProperties(EmployerProperties.class)
 @Import({
   IdentityProvisioningAdapter.class,
@@ -141,7 +139,13 @@ public class EmployerModuleConfiguration {
 
   @Bean
   VerificationSchedulers employerVerificationSchedulers(
-      VerificationAutoCheckWorker worker, VerificationStatusReconciler reconciler) {
-    return new VerificationSchedulers(worker, reconciler);
+      VerificationAutoCheckWorker worker,
+      VerificationStatusReconciler reconciler,
+      EmployerProperties properties) {
+    return new VerificationSchedulers(
+        worker,
+        reconciler,
+        properties.verification().autoCheckDelay(),
+        properties.verification().reconcileInterval());
   }
 }

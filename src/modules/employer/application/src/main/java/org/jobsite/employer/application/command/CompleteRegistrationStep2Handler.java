@@ -6,6 +6,7 @@ import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.application.EventPublisher;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.employer.domain.model.Employer;
+import org.jobsite.employer.domain.model.FieldLimits;
 import org.jobsite.employer.domain.port.TaxonomyReader;
 import org.jobsite.employer.domain.repository.EmployerRepository;
 
@@ -33,6 +34,12 @@ public final class CompleteRegistrationStep2Handler
 
   @Override
   public Result<Void> handle(CompleteRegistrationStep2Command c) {
+    Result<Void> lengths =
+        FieldLimits.checkProfile(
+            null, c.description(), c.industryCode(), c.companySizeCode(), c.address(), c.website());
+    if (lengths.isFailure()) {
+      return lengths;
+    }
     Result<Employer> loaded = Employers.loadAsOwner(employers, c.id(), c.actor());
     if (loaded.isFailure()) {
       return Result.failure(loaded.error());

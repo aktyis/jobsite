@@ -45,9 +45,15 @@ public final class RemoveMemberHandler implements CommandHandler<RemoveMemberCom
     if (revoked.isFailure()) {
       return revoked;
     }
-    Result<Void> saved =
-        e.removeMember(c.userAccountId(), c.actor().userAccountId(), clock.instant())
-            .flatMap(v -> employers.save(e));
+    Result<Void> saved;
+    try {
+      saved =
+          e.removeMember(c.userAccountId(), c.actor().userAccountId(), clock.instant())
+              .flatMap(v -> employers.save(e));
+    } catch (RuntimeException ex) {
+      iam.grantEmployerRole(c.userAccountId(), member.value().role());
+      throw ex;
+    }
     if (saved.isFailure()) {
       iam.grantEmployerRole(c.userAccountId(), member.value().role());
     }

@@ -1,6 +1,7 @@
 package org.jobsite.employer.domain.model;
 
 import org.jobsite.buildingblocks.domain.Error;
+import org.jobsite.buildingblocks.domain.ErrorKind;
 
 /** Error catalogue of BC-05, prefix {@code EMPLOYER_} (package §10, plan rule 7). */
 public final class EmployerErrors {
@@ -76,6 +77,14 @@ public final class EmployerErrors {
 
   public static Error forbidden() {
     return Error.forbidden("EMPLOYER_FORBIDDEN", "Access to the company documents is denied.");
+  }
+
+  /** The activated account's employer is not visible yet; the inbox retries (UNAVAILABLE). */
+  public static Error ownerNotFoundYet() {
+    return new Error(
+        "EMPLOYER_OWNER_NOT_FOUND_YET",
+        "No employer for the activated account yet.",
+        ErrorKind.UNAVAILABLE);
   }
 
   public static Error fieldInvalid(String field) {

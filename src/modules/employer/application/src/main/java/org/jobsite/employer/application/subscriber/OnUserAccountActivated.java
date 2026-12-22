@@ -6,12 +6,12 @@ import java.util.Objects;
 import org.jobsite.buildingblocks.application.EventPublisher;
 import org.jobsite.buildingblocks.application.IntegrationEventHandler;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
-import org.jobsite.buildingblocks.domain.Error;
-import org.jobsite.buildingblocks.domain.ErrorKind;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.employer.application.command.DomainEvents;
 import org.jobsite.employer.domain.model.Employer;
+import org.jobsite.employer.domain.model.EmployerErrors;
 import org.jobsite.employer.domain.model.EmployerStatus;
+import org.jobsite.employer.domain.model.MembershipRole;
 import org.jobsite.employer.domain.repository.EmployerRepository;
 import org.jobsite.identityaccess.contracts.events.AccountType;
 import org.jobsite.identityaccess.contracts.events.UserAccountActivated;
@@ -56,11 +56,7 @@ public final class OnUserAccountActivated implements IntegrationEventHandler<Use
     Employer e = employers.findByMemberUserAccountId(event.userAccountId()).orElse(null);
     if (e == null) {
       if (envelope.occurredAt().plus(RETRY_WINDOW).isAfter(clock.instant())) {
-        return Result.failure(
-            new Error(
-                "EMPLOYER_OWNER_NOT_FOUND_YET",
-                "no employer for the activated account yet",
-                ErrorKind.UNAVAILABLE));
+        return Result.failure(EmployerErrors.ownerNotFoundYet());
       }
       LOG.log(
           System.Logger.Level.WARNING,
@@ -68,7 +64,12 @@ public final class OnUserAccountActivated implements IntegrationEventHandler<Use
           event.userAccountId());
       return Result.success();
     }
-    if (e.status() == EmployerStatus.ACTIVE) {
+    boolean owner =
+        e.membershipOf(event.userAccountId())
+            .map(m -> m.role() == MembershipRole.OWNER)
+            .orElse(false);
+    if (!owner || e.status() == EmployerStatus.ACTIVE) {
+      // Only the OWNER's activation activates the employer (review N2).
       return Result.success();
     }
     if (e.status() != EmployerStatus.PENDING_ACTIVATION) {
