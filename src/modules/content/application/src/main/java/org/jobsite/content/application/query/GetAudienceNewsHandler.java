@@ -1,14 +1,14 @@
 package org.jobsite.content.application.query;
 
 import java.util.Objects;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.domain.model.ContentErrors;
 import org.jobsite.content.domain.port.ContentReader;
 
 /** GetAudienceNews: the INV-04 selection for a given role. */
 public final class GetAudienceNewsHandler
-    implements QueryHandler<GetAudienceNews, DashboardNewsView> {
+    implements NonTransactionalQueryHandler<GetAudienceNews, DashboardNewsView> {
 
   private final ContentReader reader;
 

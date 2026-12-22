@@ -2,7 +2,7 @@ package org.jobsite.content.application.query;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ContentErrors;
@@ -12,7 +12,8 @@ import org.jobsite.content.domain.policy.LanguageFallbackPolicy;
 import org.jobsite.content.domain.port.ContentReader;
 
 /** GetNewsArticle: visible version in the requested language, else the other (INV-01, -02). */
-public final class GetNewsArticleHandler implements QueryHandler<GetNewsArticle, NewsArticleView> {
+public final class GetNewsArticleHandler
+    implements NonTransactionalQueryHandler<GetNewsArticle, NewsArticleView> {
 
   private final ContentReader reader;
   private final ContentViews views;

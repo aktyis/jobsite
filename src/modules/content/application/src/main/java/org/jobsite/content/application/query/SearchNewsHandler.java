@@ -5,7 +5,7 @@ import java.lang.System.Logger.Level;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.contracts.api.NewsSummaryView;
@@ -20,7 +20,8 @@ import org.jobsite.content.domain.port.ContentReader;
  * SearchNews: validation, the CMS query, visibility re-applied on the page (INV-01, Q-BC06-PL-11);
  * no age filter (INV-03).
  */
-public final class SearchNewsHandler implements QueryHandler<SearchNews, Page<NewsSummaryView>> {
+public final class SearchNewsHandler
+    implements NonTransactionalQueryHandler<SearchNews, Page<NewsSummaryView>> {
 
   private static final Logger LOG = System.getLogger(SearchNewsHandler.class.getName());
   static final LocalDate MIN_DATE = LocalDate.of(2000, 1, 1);

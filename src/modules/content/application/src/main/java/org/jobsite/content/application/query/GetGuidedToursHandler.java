@@ -3,7 +3,7 @@ package org.jobsite.content.application.query;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.AudienceRole;
@@ -17,7 +17,7 @@ import org.jobsite.content.domain.port.ContentReader;
  * other language when the requested one has none (INV-02).
  */
 public final class GetGuidedToursHandler
-    implements QueryHandler<GetGuidedTours, List<GuidedTourView>> {
+    implements NonTransactionalQueryHandler<GetGuidedTours, List<GuidedTourView>> {
 
   private static final Comparator<GuidedTour> BY_KEY =
       Comparator.comparing(GuidedTour::tourKey, Comparator.nullsLast(Comparator.naturalOrder()));

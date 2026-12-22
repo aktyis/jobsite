@@ -2,7 +2,7 @@ package org.jobsite.content.application.query;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ContentErrors;
@@ -16,7 +16,8 @@ import org.jobsite.content.domain.port.ContentReader;
  * GetHelpArticle: slug first, then ref (Q-BC06-PL-09), each with language fallback; retired or
  * draft is {@code CONTENT_NOT_FOUND} (INV-01).
  */
-public final class GetHelpArticleHandler implements QueryHandler<GetHelpArticle, HelpArticleView> {
+public final class GetHelpArticleHandler
+    implements NonTransactionalQueryHandler<GetHelpArticle, HelpArticleView> {
 
   private final ContentReader reader;
   private final ContentViews views;

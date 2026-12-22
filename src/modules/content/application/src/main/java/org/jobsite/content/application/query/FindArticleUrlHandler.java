@@ -3,14 +3,15 @@ package org.jobsite.content.application.query;
 import java.net.URI;
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.domain.model.ContentErrors;
 import org.jobsite.content.domain.port.ContentReader;
 import org.jobsite.content.domain.service.ArticleUrlResolver;
 
 /** FindArticleUrl: ArticleUrlResolver over the cached reader (help first, INV-13). */
-public final class FindArticleUrlHandler implements QueryHandler<FindArticleUrl, Optional<URI>> {
+public final class FindArticleUrlHandler
+    implements NonTransactionalQueryHandler<FindArticleUrl, Optional<URI>> {
 
   private final ContentReader reader;
   private final URI publicBaseUrl;
