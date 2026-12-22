@@ -269,7 +269,7 @@
       "folder": "job-posting",
       "type": "Supporting",
       "wave": 3,
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "slices": []
     },
     {
@@ -278,7 +278,7 @@
       "folder": "partner-integration",
       "type": "Supporting",
       "wave": 3,
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "slices": []
     },
     {
@@ -364,7 +364,7 @@
         "BC-03"
       ],
       "why": "upstream OHS / generic ports; no sync dependencies",
-      "status": "IN_PROGRESS"
+      "status": "DONE"
     },
     {
       "wave": 2,
@@ -374,7 +374,7 @@
         "BC-06"
       ],
       "why": "call IAM provisioning, TaxonomyReader, DocumentStore",
-      "status": "TODO"
+      "status": "DONE"
     },
     {
       "wave": 3,
@@ -383,7 +383,7 @@
         "BC-08"
       ],
       "why": "JobPosting calls Employer (owner check) + Taxonomy; Partner Integration feeds JobPosting",
-      "status": "TODO"
+      "status": "IN_PROGRESS"
     },
     {
       "wave": 4,
@@ -432,6 +432,16 @@
       "status": "PASSED",
       "date": "2026-11-30",
       "record": "build/questions.md §H, §I"
+    },
+    "G-W1": {
+      "status": "PASSED",
+      "date": "2026-12-08",
+      "record": "build/reviews/wave-1.report.md"
+    },
+    "G-W2": {
+      "status": "PASSED",
+      "date": "2026-12-22",
+      "record": "build/reviews/wave-2.report.md; build/questions.md P3-KERNEL-NONTX-QUERY, P3-OUTBOX-PII, P3-BC05-ARCH-ROLE, P3-BC05-CR-B1"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
