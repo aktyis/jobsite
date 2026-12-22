@@ -19,6 +19,12 @@ import org.jobsite.matching.domain.service.CandidateRanker;
 public final class GetRankedCandidatesHandler
     implements QueryHandler<GetRankedCandidates, Page<CandidateCardView>> {
 
+  /**
+   * The ranked list is built from the best {@code MATCH_WINDOW} above-threshold matches of the job
+   * (score order). Candidates beyond this window are not reachable through this query and the total
+   * is capped with it; employers narrow with candidate search instead. Deliberate cap (code review
+   * S4), revisit with the indexed search pre-filter in Phase 5.
+   */
   static final int MATCH_WINDOW = 5000;
 
   private final QueryDependencies d;
