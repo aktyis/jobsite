@@ -222,3 +222,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 R26 @StaffOnly merged + architecture suite re-locked (human-approved): 3 edited + 6 new files, 170 files
 - 2026-12-22 clean-worktree gate all PASS after R26 lock. BC-08 plan written (8 slices S0-S7); P02 decided by human (accept #35 free text as public ad); defaults accepted → test-designer
 - 2026-12-22 BC-07 plan written (11 slices S0-S10, ACs 36/36, no stubs); P01 decided by human: #28 reason code only → architect contract change before red tests
+- 2026-12-22 #28 reason-code contract merged (3b086bf; build/arch/system PASS per architect); in-place v1 exception logged P3-BC07-C28
