@@ -33,13 +33,18 @@ public final class JdbcRecalculationTaskRepository implements RecalculationTaskR
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
   }
 
+  /**
+   * A new task is due at once: its {@code available_at} is never later than the database clock, so
+   * a node whose clock runs ahead cannot create a task that the other nodes may not claim yet.
+   */
   @Override
   public boolean enqueue(TaskType type, UUID target, Instant now) {
     return jdbc.sql(
                 "INSERT INTO "
                     + T
                     + "recalculation_task (task_type, target_id, status, attempts, available_at,"
-                    + " created_at) VALUES (:type, :target, 'PENDING', 0, :now, :now)"
+                    + " created_at) VALUES (:type, :target, 'PENDING', 0, LEAST(CAST(:now AS timestamptz),"
+                    + " now()), :now)"
                     + " ON CONFLICT (task_type, coalesce(target_id, '"
                     + ZERO_UUID
                     + "')) WHERE status = 'PENDING' DO NOTHING")
