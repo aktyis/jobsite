@@ -164,4 +164,112 @@ class CompensationTest {
     assertThat(store.deleted).containsExactly(store.stored.get(1));
     assertThat(store.deleted).doesNotContain(first);
   }
+
+  private RegisterEmployerCommand registration(String companyId) {
+    return new RegisterEmployerCommand(
+        "Acme",
+        "o@acme.test",
+        "+970599000001",
+        companyId,
+        null,
+        null,
+        "Secret-1234".toCharArray(),
+        org.jobsite.buildingblocks.sharedkernel.Language.EN);
+  }
+
+  @Test
+  void registrationDeletesTheNewOwnerAccountWhenTheInsertThrows() {
+    employers.throwOnAdd = clash;
+
+    assertThatThrownBy(() ->
+            new RegisterEmployerHandler(
+                    employers,
+                    iam,
+                    new RecordingEventPublisher(),
+                    clock,
+                    new org.jobsite.buildingblocks.testing.SequentialIdGenerator())
+                .handle(registration("C-K2")))
+        .isSameAs(clash);
+
+    assertThat(iam.calls).containsExactly("create", "delete");
+  }
+
+  @Test
+  void registrationDeletesTheNewOwnerAccountWhenTheInsertFails() {
+    employers.failAdd = org.jobsite.employer.domain.model.EmployerErrors.companyIdTaken();
+    RecordingEventPublisher published = new RecordingEventPublisher();
+
+    Result<?> r =
+        new RegisterEmployerHandler(
+                employers,
+                iam,
+                published,
+                clock,
+                new org.jobsite.buildingblocks.testing.SequentialIdGenerator())
+            .handle(registration("C-K3"));
+
+    assertThat(r.error().code()).isEqualTo("EMPLOYER_COMPANY_ID_TAKEN");
+    assertThat(iam.calls).containsExactly("create", "delete");
+    assertThat(published.events()).isEmpty();
+  }
+
+  @Test
+  void uploadDeletesTheNewFileWhenTheSaveReturnsAFailure() {
+    Store store = new Store();
+    org.jobsite.buildingblocks.domain.Error down =
+        org.jobsite.buildingblocks.domain.Error.unavailable("EMPLOYER_STORE_DOWN", "down");
+    employers.failSave = down;
+
+    Result<DocumentId> r =
+        new UploadCompanyDocumentHandler(employers, store, new RecordingEventPublisher(), clock)
+            .handle(
+                new UploadCompanyDocumentCommand(
+                    employer.id(),
+                    CompanyDocumentType.OTHER,
+                    "Certificate",
+                    "application/pdf",
+                    10,
+                    new ByteArrayInputStream(new byte[10]),
+                    TestActors.employerOwner(owner)));
+
+    assertThat(r.isFailure()).isTrue();
+    assertThat(r.error()).isEqualTo(down);
+    assertThat(store.stored).hasSize(1);
+    assertThat(store.deleted).isEqualTo(store.stored);
+  }
+
+  @Test
+  void removeMemberPassesAnIamFailureThroughAndSavesNothing() {
+    UserAccountId recruiter = new UserAccountId(UUID.randomUUID());
+    employer.addMember(recruiter, MembershipRole.RECRUITER, owner, Fixtures.T0);
+    org.jobsite.buildingblocks.domain.Error down =
+        org.jobsite.buildingblocks.domain.Error.unavailable(
+            "EMPLOYER_IDENTITY_UNAVAILABLE", "down");
+    iam.failRevoke = down;
+
+    Result<Void> r =
+        new RemoveMemberHandler(employers, iam, clock)
+            .handle(
+                new RemoveMemberCommand(employer.id(), recruiter, TestActors.employerOwner(owner)));
+
+    assertThat(r.isFailure()).isTrue();
+    assertThat(r.error()).isEqualTo(down);
+    assertThat(iam.calls).containsExactly("revoke:RECRUITER");
+    assertThat(employers.saves).isZero();
+    assertThat(employer.membershipOf(recruiter)).isPresent();
+  }
+
+  @Test
+  void theLastOwnerCannotRemoveItselfWhileARecruiterRemains() {
+    UserAccountId recruiter = new UserAccountId(UUID.randomUUID());
+    employer.addMember(recruiter, MembershipRole.RECRUITER, owner, Fixtures.T0);
+
+    Result<Void> r =
+        new RemoveMemberHandler(employers, iam, clock)
+            .handle(new RemoveMemberCommand(employer.id(), owner, TestActors.employerOwner(owner)));
+
+    assertThat(r.error().code()).isEqualTo("EMPLOYER_LAST_OWNER");
+    assertThat(iam.calls).isEmpty();
+    assertThat(employers.saves).isZero();
+  }
 }
