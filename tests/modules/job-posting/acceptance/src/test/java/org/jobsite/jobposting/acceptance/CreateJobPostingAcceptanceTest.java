@@ -75,8 +75,7 @@ class CreateJobPostingAcceptanceTest {
   void notAMember() {
     Actor stranger = TestActors.employerOwner(h.newUser());
 
-    assertFailure(
-        h.create(stranger, h.details()), Codes.NOT_EMPLOYER_MEMBER, ErrorKind.FORBIDDEN);
+    assertFailure(h.create(stranger, h.details()), Codes.NOT_EMPLOYER_MEMBER, ErrorKind.FORBIDDEN);
 
     assertThat(h.postings.count()).isZero();
     assertThat(h.events.events()).isEmpty();
@@ -109,7 +108,10 @@ class CreateJobPostingAcceptanceTest {
             .contractType(ContractType.PROJECT_BASED)
             .education(FakeTaxonomyCodeChecker.DIPLOMA)
             .experience(1, 3)
-            .work(WorkArrangement.HYBRID, FakeTaxonomyCodeChecker.HEBRON, FakeTaxonomyCodeChecker.DURA)
+            .work(
+                WorkArrangement.HYBRID,
+                FakeTaxonomyCodeChecker.HEBRON,
+                FakeTaxonomyCodeChecker.DURA)
             .gender(GenderRequirementType.MALE, "Heavy lifting under labour law art. 101")
             .headcount(3)
             .languages(new LanguageInput(Language.AR, "FLUENT"))
@@ -147,7 +149,9 @@ class CreateJobPostingAcceptanceTest {
     assertThat(v.genderRequirement()).isEqualTo("MALE");
     assertThat(v.headcount()).isEqualTo(3);
     assertThat(v.languageRequirements())
-        .extracting(l -> l.language().toUpperCase(java.util.Locale.ROOT), LanguageRequirementView::levelCode)
+        .extracting(
+            l -> l.language().toUpperCase(java.util.Locale.ROOT),
+            LanguageRequirementView::levelCode)
         .containsExactly(org.assertj.core.groups.Tuple.tuple("AR", "FLUENT"));
     assertThat(v.salaryMin()).isEqualByComparingTo(new BigDecimal("3500"));
     assertThat(v.salaryMax()).isEqualByComparingTo(new BigDecimal("4500"));
@@ -231,7 +235,9 @@ class CreateJobPostingAcceptanceTest {
                 d -> d.work(WorkArrangement.PHYSICAL, null, null),
                 Codes.LOCATION_REQUIRED),
             new Case(
-                "location", d -> d.work(WorkArrangement.HYBRID, null, null), Codes.LOCATION_REQUIRED),
+                "location",
+                d -> d.work(WorkArrangement.HYBRID, null, null),
+                Codes.LOCATION_REQUIRED),
             new Case(
                 "genderJustification",
                 d -> d.gender(GenderRequirementType.FEMALE, null),
@@ -257,7 +263,14 @@ class CreateJobPostingAcceptanceTest {
       assertThat(r.isFailure()).as("%s -> expected %s", c.name(), c.code()).isTrue();
       assertThat(r.error().code()).as(c.name()).isEqualTo(c.code());
       assertThat(r.error().kind()).as(c.name()).isEqualTo(ErrorKind.VALIDATION);
-      if (Set.of("title", "summary", "contractType", "educationLevel", "requiredSkills", "headcount", "deadline")
+      if (Set.of(
+              "title",
+              "summary",
+              "contractType",
+              "educationLevel",
+              "requiredSkills",
+              "headcount",
+              "deadline")
           .contains(c.name())) {
         assertThat(r.error().message()).as(c.name() + " names the field").contains(c.name());
       }
@@ -284,7 +297,8 @@ class CreateJobPostingAcceptanceTest {
         assertSuccess(
             h.create(
                 e.actor(),
-                h.details().gender(GenderRequirementType.FEMALE, "Women's shelter staff (NFR-158)")));
+                h.details()
+                    .gender(GenderRequirementType.FEMALE, "Women's shelter staff (NFR-158)")));
     assertThat(h.view(female).genderRequirement()).isEqualTo("FEMALE");
     JobPostingId noSalary = assertSuccess(h.create(e.actor(), h.details().salary(null, null)));
     assertThat(h.view(noSalary).salaryMin()).isNull();

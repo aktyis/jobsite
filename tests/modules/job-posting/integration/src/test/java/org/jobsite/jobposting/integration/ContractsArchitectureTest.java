@@ -70,8 +70,7 @@ class ContractsArchitectureTest {
             .peek(c -> {
               Class<?> type = c.reflect();
               assertThat(type.isRecord()).as(type.getName()).isTrue();
-              assertThat(
-                      Arrays.stream(type.getRecordComponents()).map(RecordComponent::getType))
+              assertThat(Arrays.stream(type.getRecordComponents()).map(RecordComponent::getType))
                   .as(type.getName())
                   .doesNotContain(java.util.UUID.class);
             })

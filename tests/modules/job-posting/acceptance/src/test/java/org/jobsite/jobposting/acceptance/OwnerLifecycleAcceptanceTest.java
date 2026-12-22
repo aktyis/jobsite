@@ -75,11 +75,7 @@ class OwnerLifecycleAcceptanceTest {
         .containsExactly(
             new JobPaused(id),
             new JobPublished(
-                id,
-                e.employerId(),
-                PostingSourceType.EMPLOYER,
-                publishedAt,
-                h.view(id).deadline()),
+                id, e.employerId(), PostingSourceType.EMPLOYER, publishedAt, h.view(id).deadline()),
             new JobArchived(id));
     List<JobPostingStatusChangeView> history = h.history(id);
     assertThat(history)
@@ -90,10 +86,11 @@ class OwnerLifecycleAcceptanceTest {
             org.assertj.core.groups.Tuple.tuple("ACTIVE", "PAUSED"),
             org.assertj.core.groups.Tuple.tuple("PAUSED", "ACTIVE"),
             org.assertj.core.groups.Tuple.tuple("ACTIVE", "ARCHIVED"));
-    assertThat(history).allSatisfy(c -> {
-      assertThat(c.actorType()).isEqualTo("EMPLOYER");
-      assertThat(c.actorId()).isEqualTo(e.owner().value());
-    });
+    assertThat(history)
+        .allSatisfy(c -> {
+          assertThat(c.actorType()).isEqualTo("EMPLOYER");
+          assertThat(c.actorId()).isEqualTo(e.owner().value());
+        });
     assertThat(history.get(2).at()).isEqualTo(pausedAt);
     for (int i = 1; i < history.size(); i++) {
       assertThat(history.get(i).sequence()).isEqualTo(history.get(i - 1).sequence() + 1);
@@ -165,9 +162,7 @@ class OwnerLifecycleAcceptanceTest {
                     e.actor(), archived, h.details().title("New").build(), archivedVersion)));
     assertInvalidTransition(
         "extend ARCHIVED",
-        () ->
-            h.bus.send(
-                new ExtendDeadlineCommand(e.actor(), archived, h.today().plusDays(90))));
+        () -> h.bus.send(new ExtendDeadlineCommand(e.actor(), archived, h.today().plusDays(90))));
     assertInvalidTransition(
         "visibility ARCHIVED",
         () ->
@@ -219,7 +214,8 @@ class OwnerLifecycleAcceptanceTest {
     assertThat(own.get(1).actor()).isEqualTo("EMPLOYER");
     assertThat(own.get(1).actorId()).isEqualTo(a.owner().value());
     assertThat(own.get(1).at()).isEqualTo(JobPostingHarness.T0);
-    assertThat(admin).extracting(StatusHistoryEntryView::sequence)
+    assertThat(admin)
+        .extracting(StatusHistoryEntryView::sequence)
         .containsExactlyElementsOf(own.stream().map(StatusHistoryEntryView::sequence).toList());
     assertFailure(
         h.historyAs(a.actor(), new JobPostingId(UUID.randomUUID())),
@@ -280,7 +276,9 @@ class OwnerLifecycleAcceptanceTest {
             h.bus.ask(
                 new ListJobPostingsQuery(
                     h.givenRecruiter(a), Set.of(JobPostingStatus.ACTIVE), null, 0, 20)));
-    assertThat(onlyActive.items()).extracting(JobPostingSummaryView::id).containsExactly(active.value());
+    assertThat(onlyActive.items())
+        .extracting(JobPostingSummaryView::id)
+        .containsExactly(active.value());
 
     Page<JobPostingSummaryView> paged =
         assertSuccess(h.bus.ask(new ListJobPostingsQuery(a.actor(), Set.of(), null, 1, 2)));
@@ -289,8 +287,7 @@ class OwnerLifecycleAcceptanceTest {
 
     assertFailure(
         h.bus.ask(
-            new ListJobPostingsQuery(
-                TestActors.employerOwner(h.newUser()), Set.of(), null, 0, 20)),
+            new ListJobPostingsQuery(TestActors.employerOwner(h.newUser()), Set.of(), null, 0, 20)),
         Codes.NOT_EMPLOYER_MEMBER,
         ErrorKind.FORBIDDEN);
     assertFailure(

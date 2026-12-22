@@ -27,7 +27,6 @@ import org.jobsite.jobposting.contracts.api.JobPostingStatusChangeView;
 import org.jobsite.jobposting.contracts.api.JobPostingView;
 import org.jobsite.jobposting.contracts.api.RequiredSkillView;
 import org.jobsite.jobposting.contracts.events.JobPublished;
-import org.jobsite.jobposting.contracts.events.JobSuspensionReason;
 import org.jobsite.jobposting.contracts.events.JobUpdated;
 import org.jobsite.jobposting.contracts.events.PostingSourceType;
 import org.jobsite.partnerintegration.contracts.events.JobImportedFromPartner;
@@ -52,7 +51,9 @@ class PartnerImportAcceptanceTest {
 
   private static void assertRejected(Result<Void> r, String code) {
     assertFailure(r, code);
-    assertThat(r.error().kind()).as("REJECTED, not retried (KF-2)").isNotEqualTo(ErrorKind.UNAVAILABLE);
+    assertThat(r.error().kind())
+        .as("REJECTED, not retried (KF-2)")
+        .isNotEqualTo(ErrorKind.UNAVAILABLE);
   }
 
   @Test
@@ -96,7 +97,8 @@ class PartnerImportAcceptanceTest {
   @DisplayName(
       "AC-BC07-34 U32 G-XQ-39 partner postings may omit occupation, skills, education and contract type (employmentType TEMPORARY maps to none); present codes are stored; employmentType INTERN -> TRAINING, CONTRACTOR -> PROJECT_BASED (G-XQ-38 reverse mapping)")
   void optionalStructuredFields() {
-    assertSuccess(importWith("R-1", Canonical.compliant("R-1", h.today()).employmentType("TEMPORARY")));
+    assertSuccess(
+        importWith("R-1", Canonical.compliant("R-1", h.today()).employmentType("TEMPORARY")));
     assertSuccess(
         importWith(
             "R-2",
@@ -106,7 +108,8 @@ class PartnerImportAcceptanceTest {
                     FakeTaxonomyCodeChecker.DEVELOPER,
                     FakeTaxonomyCodeChecker.BACHELOR,
                     FakeTaxonomyCodeChecker.JAVA)));
-    assertSuccess(importWith("R-3", Canonical.compliant("R-3", h.today()).employmentType("CONTRACTOR")));
+    assertSuccess(
+        importWith("R-3", Canonical.compliant("R-3", h.today()).employmentType("CONTRACTOR")));
 
     JobPostingView bare = h.view(h.partnerPosting(PARTNER, "R-1"));
     assertThat(bare.status()).isEqualTo("ACTIVE");
@@ -131,7 +134,8 @@ class PartnerImportAcceptanceTest {
     JobPostingId id = h.givenPartnerPosting("R-1");
     h.events.clear();
 
-    assertSuccess(importWith("R-1", Canonical.compliant("R-1", h.today()).title("Senior Accountant")));
+    assertSuccess(
+        importWith("R-1", Canonical.compliant("R-1", h.today()).title("Senior Accountant")));
 
     assertThat(h.partnerPosting(PARTNER, "R-1")).isEqualTo(id);
     assertThat(h.postings.count()).isOne();
@@ -139,7 +143,8 @@ class PartnerImportAcceptanceTest {
     assertThat(h.eventsFor(id)).containsExactly(new JobUpdated(id, List.of("title")));
 
     h.events.clear();
-    assertSuccess(importWith("R-1", Canonical.compliant("R-1", h.today()).title("Senior Accountant")));
+    assertSuccess(
+        importWith("R-1", Canonical.compliant("R-1", h.today()).title("Senior Accountant")));
     assertThat(h.events.events()).isEmpty();
   }
 
@@ -148,9 +153,11 @@ class PartnerImportAcceptanceTest {
       "T-BC07-A19 T-SAGA-PartnerJobIngest-05 AC-BC07-32 known ref, EXPIRED, validThrough in the future -> renewed: ACTIVE, history EXPIRED->ACTIVE (PARTNER_IMPORT), JobPublished(new deadline); EXPIRED with a past validThrough -> silent update, stays EXPIRED")
   void expiredRenewedByImport() {
     assertSuccess(
-        importWith("R-1", Canonical.compliant("R-1", h.today()).validThrough(h.today().plusDays(1))));
+        importWith(
+            "R-1", Canonical.compliant("R-1", h.today()).validThrough(h.today().plusDays(1))));
     assertSuccess(
-        importWith("R-2", Canonical.compliant("R-2", h.today()).validThrough(h.today().plusDays(1))));
+        importWith(
+            "R-2", Canonical.compliant("R-2", h.today()).validThrough(h.today().plusDays(1))));
     JobPostingId renewed = h.partnerPosting(PARTNER, "R-1");
     JobPostingId silent = h.partnerPosting(PARTNER, "R-2");
     Instant firstPublished = h.view(renewed).publishedAt();
@@ -161,7 +168,8 @@ class PartnerImportAcceptanceTest {
     h.events.clear();
     LocalDate newDeadline = h.today().plusDays(20);
 
-    assertSuccess(importWith("R-1", Canonical.compliant("R-1", h.today()).validThrough(newDeadline)));
+    assertSuccess(
+        importWith("R-1", Canonical.compliant("R-1", h.today()).validThrough(newDeadline)));
     Canonical past = Canonical.compliant("R-2", h.today()).title("Accountant (closed)");
     past.datePosted = h.today().minusDays(10);
     past.validThrough = h.today().minusDays(1);
@@ -177,7 +185,8 @@ class PartnerImportAcceptanceTest {
     assertThat(last.actorId()).isEqualTo(PARTNER.value());
     assertThat(h.eventsFor(renewed))
         .containsExactly(
-            new JobPublished(renewed, null, PostingSourceType.PARTNER, firstPublished, newDeadline));
+            new JobPublished(
+                renewed, null, PostingSourceType.PARTNER, firstPublished, newDeadline));
     assertThat(h.view(silent).status()).isEqualTo("EXPIRED");
     assertThat(h.view(silent).title()).isEqualTo("Accountant (closed)");
     assertThat(h.eventsFor(silent)).isEmpty();
@@ -191,7 +200,8 @@ class PartnerImportAcceptanceTest {
     h.givenSuspended(id);
     h.events.clear();
 
-    assertSuccess(importWith("R-1", Canonical.compliant("R-1", h.today()).title("Chief Accountant")));
+    assertSuccess(
+        importWith("R-1", Canonical.compliant("R-1", h.today()).title("Chief Accountant")));
 
     assertThat(h.view(id).title()).isEqualTo("Chief Accountant");
     assertThat(h.view(id).status()).isEqualTo("SUSPENDED");
@@ -239,7 +249,10 @@ class PartnerImportAcceptanceTest {
     assertThat(warnings).hasSize(1);
     assertThat(warnings.get(0).message()).contains(Codes.SCHEMA_ORG_NONCOMPLIANT);
     assertThat(texts)
-        .noneMatch(t -> t.contains("Keep the books") || t.contains(SOURCE_NAME) || t.contains("Partner Trading Co"));
+        .noneMatch(t ->
+            t.contains("Keep the books")
+                || t.contains(SOURCE_NAME)
+                || t.contains("Partner Trading Co"));
   }
 
   @Test
@@ -251,7 +264,8 @@ class PartnerImportAcceptanceTest {
     Result<Void> first =
         importWith(
             "R-1",
-            Canonical.compliant("R-1", h.today()).structured(null, null, FakeTaxonomyCodeChecker.WELDING));
+            Canonical.compliant("R-1", h.today())
+                .structured(null, null, FakeTaxonomyCodeChecker.WELDING));
     Result<Void> second = importWith("R-2", Canonical.compliant("R-2", h.today()));
 
     assertRejected(first, Codes.INACTIVE_TAXONOMY_CODE);
@@ -280,11 +294,9 @@ class PartnerImportAcceptanceTest {
   }
 
   @Test
-  @DisplayName(
-      "AC-BC07-29 the same #35 envelope delivered twice: one posting, one JobPublished")
+  @DisplayName("AC-BC07-29 the same #35 envelope delivered twice: one posting, one JobPublished")
   void duplicateDelivery() {
-    EventEnvelope<JobImportedFromPartner> envelope =
-        h.imported(PARTNER, "R-1", h.canonical("R-1"));
+    EventEnvelope<JobImportedFromPartner> envelope = h.imported(PARTNER, "R-1", h.canonical("R-1"));
 
     assertSuccess(h.deliverImport(envelope));
     assertSuccess(h.deliverImport(envelope));
@@ -318,11 +330,17 @@ class PartnerImportAcceptanceTest {
           h.deliverImport(
               h.envelopes.envelope(
                   new JobImportedFromPartner(
-                      PARTNER, ref, job, URI.create("https://samplejobsite.ps/jobs/" + ref), SOURCE_NAME)));
+                      PARTNER,
+                      ref,
+                      job,
+                      URI.create("https://samplejobsite.ps/jobs/" + ref),
+                      SOURCE_NAME)));
 
       assertThat(imported.isSuccess()).as(variant.getKey()).isEqualTo(compliant);
       if (!compliant) {
-        assertThat(imported.error().code()).as(variant.getKey()).isEqualTo(Codes.SCHEMA_ORG_NONCOMPLIANT);
+        assertThat(imported.error().code())
+            .as(variant.getKey())
+            .isEqualTo(Codes.SCHEMA_ORG_NONCOMPLIANT);
       }
     }
     assertThat(h.postings.count()).isEqualTo(3);

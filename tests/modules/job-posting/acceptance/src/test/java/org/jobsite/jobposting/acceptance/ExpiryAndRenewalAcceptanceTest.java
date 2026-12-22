@@ -82,7 +82,11 @@ class ExpiryAndRenewalAcceptanceTest {
     Emp e = h.givenEmployer();
     LocalDate d = h.today().plusDays(1);
     JobPostingId id = h.givenActive(e, h.details().deadline(d, true));
-    assertThat(ZoneId.of("Asia/Hebron").getRules().getOffset(d.atStartOfDay().toInstant(java.time.ZoneOffset.UTC)).getTotalSeconds())
+    assertThat(
+            ZoneId.of("Asia/Hebron")
+                .getRules()
+                .getOffset(d.atStartOfDay().toInstant(java.time.ZoneOffset.UTC))
+                .getTotalSeconds())
         .as("winter offset of Asia/Hebron")
         .isEqualTo(7200);
 

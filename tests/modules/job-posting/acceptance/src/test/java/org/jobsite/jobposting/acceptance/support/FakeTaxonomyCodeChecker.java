@@ -15,9 +15,9 @@ import org.jobsite.jobposting.domain.port.TaxonomyCodeChecker;
 
 /**
  * Fake {@link TaxonomyCodeChecker} (plan S0/S1, Q-BC07-P10): active and retired skills and
- * occupations, and the reference lists EDUCATION_LEVEL (rank = order), GOVERNORATE (with the
- * {@code region} attribute, G-XQ-24), LOCALITY and the BC-02 {@code LANGUAGE_LEVEL} seed {@code
- * BASIC, INTERMEDIATE, ADVANCED, FLUENT, NATIVE} (CX-04). A code missing from a list is invalid.
+ * occupations, and the reference lists EDUCATION_LEVEL (rank = order), GOVERNORATE (with the {@code
+ * region} attribute, G-XQ-24), LOCALITY and the BC-02 {@code LANGUAGE_LEVEL} seed {@code BASIC,
+ * INTERMEDIATE, ADVANCED, FLUENT, NATIVE} (CX-04). A code missing from a list is invalid.
  */
 public final class FakeTaxonomyCodeChecker implements TaxonomyCodeChecker {
 

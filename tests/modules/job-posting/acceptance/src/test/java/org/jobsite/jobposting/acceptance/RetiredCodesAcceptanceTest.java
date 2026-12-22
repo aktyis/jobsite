@@ -83,24 +83,26 @@ class RetiredCodesAcceptanceTest {
     assertThat(h.flagTasks.size()).isZero();
     for (JobPostingId id : List.of(active, draft, paused)) {
       assertThat(flags(e, id))
-          .extracting(FlaggedCodeView::codeType, FlaggedCodeView::code, FlaggedCodeView::retiredInVersion)
+          .extracting(
+              FlaggedCodeView::codeType, FlaggedCodeView::code, FlaggedCodeView::retiredInVersion)
           .containsExactly(Tuple.tuple("SKILL", JAVA, 7L));
-      assertThat(h.view(id).requiredSkills()).extracting(RequiredSkillView::skillCode).contains(JAVA);
+      assertThat(h.view(id).requiredSkills())
+          .extracting(RequiredSkillView::skillCode)
+          .contains(JAVA);
     }
     assertThat(flags(e, welder))
         .extracting(FlaggedCodeView::codeType, FlaggedCodeView::code)
         .containsExactly(Tuple.tuple("OCCUPATION", WELDER));
     assertThat(h.view(welder).occupationCode()).isEqualTo(WELDER);
-    assertThat(flagsAsAdmin(partner))
-        .extracting(FlaggedCodeView::code)
-        .containsExactly(JAVA);
+    assertThat(flagsAsAdmin(partner)).extracting(FlaggedCodeView::code).containsExactly(JAVA);
     assertThat(flags(e, archived)).isEmpty();
     assertThat(flags(e, unaffected)).isEmpty();
     assertThat(h.view(active).status()).isEqualTo("ACTIVE");
     assertThat(h.events.events()).isEmpty();
 
     List<JobPostingSummaryView> mine =
-        assertSuccess(h.bus.ask(new ListJobPostingsQuery(e.actor(), Set.of(), null, 0, 50))).items();
+        assertSuccess(h.bus.ask(new ListJobPostingsQuery(e.actor(), Set.of(), null, 0, 50)))
+            .items();
     assertThat(mine)
         .filteredOn(JobPostingSummaryView::hasFlaggedCodes)
         .extracting(JobPostingSummaryView::id)
@@ -142,8 +144,7 @@ class RetiredCodesAcceptanceTest {
   }
 
   @Test
-  @DisplayName(
-      "AC-BC07-28 a release without retired SKILL/OCCUPATION codes records no task")
+  @DisplayName("AC-BC07-28 a release without retired SKILL/OCCUPATION codes records no task")
   void nothingRetired() {
     Emp e = h.givenEmployer();
     h.givenActive(e);
@@ -154,7 +155,8 @@ class RetiredCodesAcceptanceTest {
                 3,
                 List.of(
                     new TaxonomyChange(TaxonomyItemType.SKILL, JAVA, ChangeType.SYNONYM_CHANGED),
-                    new TaxonomyChange(TaxonomyItemType.TRAINING_PROGRAM, "TP-1", ChangeType.RETIRED),
+                    new TaxonomyChange(
+                        TaxonomyItemType.TRAINING_PROGRAM, "TP-1", ChangeType.RETIRED),
                     new TaxonomyChange(TaxonomyItemType.SKILL, EXCEL, ChangeType.ADDED)))));
 
     assertThat(h.flagTasks.size()).isZero();

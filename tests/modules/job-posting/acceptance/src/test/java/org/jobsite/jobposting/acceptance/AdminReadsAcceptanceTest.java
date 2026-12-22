@@ -59,7 +59,10 @@ class AdminReadsAcceptanceTest {
         .extracting(JobPostingAdminSummary::jobPostingId)
         .containsExactlyInAnyOrder(s1, s2, partner);
     JobPostingAdminSummary p =
-        page.items().stream().filter(i -> i.jobPostingId().equals(partner)).findFirst().orElseThrow();
+        page.items().stream()
+            .filter(i -> i.jobPostingId().equals(partner))
+            .findFirst()
+            .orElseThrow();
     assertThat(p.sourceType()).isEqualTo("PARTNER");
     assertThat(p.partnerId()).isEqualTo(JobPostingHarness.PARTNER);
     assertThat(p.employerId()).isNull();
@@ -138,8 +141,15 @@ class AdminReadsAcceptanceTest {
     Instant from = h.clock.instant();
     JobPostingId r1 = h.givenActive(e);
     h.givenActive(e);
-    h.givenActive(e, h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.GAZA, FakeTaxonomyCodeChecker.RIMAL));
-    h.givenActive(e, h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.GAZA, null));
+    h.givenActive(
+        e,
+        h.details()
+            .work(
+                WorkArrangement.PHYSICAL,
+                FakeTaxonomyCodeChecker.GAZA,
+                FakeTaxonomyCodeChecker.RIMAL));
+    h.givenActive(
+        e, h.details().work(WorkArrangement.PHYSICAL, FakeTaxonomyCodeChecker.GAZA, null));
     assertSuccess(h.bus.send(new PauseJobPostingCommand(e.actor(), r1)));
     h.clock.advance(Duration.ofHours(1));
     Instant to = h.clock.instant();
@@ -179,7 +189,8 @@ class AdminReadsAcceptanceTest {
 
     assertThat(assertSuccess(h.adminReader.countPublished("GOVERNORATE", from, to)))
         .containsExactly(
-            new GroupCountView(FakeTaxonomyCodeChecker.HEBRON, 1), new GroupCountView("UNSPECIFIED", 1));
+            new GroupCountView(FakeTaxonomyCodeChecker.HEBRON, 1),
+            new GroupCountView("UNSPECIFIED", 1));
     assertThat(assertSuccess(h.adminReader.countPublished("OCCUPATION", from, to)))
         .containsExactly(
             new GroupCountView(FakeTaxonomyCodeChecker.DEVELOPER, 1),

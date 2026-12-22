@@ -44,7 +44,8 @@ public final class Details {
   public Integer headcount = 2;
   public List<LanguageInput> languageRequirements =
       new ArrayList<>(
-          List.of(new LanguageInput(Language.AR, "NATIVE"), new LanguageInput(Language.EN, "FLUENT")));
+          List.of(
+              new LanguageInput(Language.AR, "NATIVE"), new LanguageInput(Language.EN, "FLUENT")));
   public BigDecimal salaryMin = new BigDecimal("4000.00");
   public BigDecimal salaryMax = new BigDecimal("6000.00");
   public String salaryCurrency = "ILS";

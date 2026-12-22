@@ -72,13 +72,13 @@ class ModerationAcceptanceTest {
     h.clock.advance(Duration.ofHours(2));
     Instant suspendedAt = h.clock.instant();
 
-    assertSuccess(h.moderation.suspend(id, ADMIN, JobSuspensionReason.MISLEADING_OR_FRAUDULENT, NOTE));
+    assertSuccess(
+        h.moderation.suspend(id, ADMIN, JobSuspensionReason.MISLEADING_OR_FRAUDULENT, NOTE));
 
     assertThat(h.view(id).status()).isEqualTo("SUSPENDED");
     assertThat(h.view(id).searchable()).isFalse();
     assertThat(h.eventsFor(id))
-        .containsExactly(
-            new JobSuspended(id, JobSuspensionReason.MISLEADING_OR_FRAUDULENT, ADMIN));
+        .containsExactly(new JobSuspended(id, JobSuspensionReason.MISLEADING_OR_FRAUDULENT, ADMIN));
     JobPostingStatusChangeView suspended = last(id);
     assertThat(suspended.fromStatus()).isEqualTo("ACTIVE");
     assertThat(suspended.toStatus()).isEqualTo("SUSPENDED");
@@ -114,7 +114,8 @@ class ModerationAcceptanceTest {
   void suspendFromPausedAndEveryCode() {
     Emp e = h.givenEmployer();
     JobPostingId paused = h.givenPaused(e);
-    assertSuccess(h.moderation.suspend(paused, ADMIN, JobSuspensionReason.LABOR_LAW_VIOLATION, null));
+    assertSuccess(
+        h.moderation.suspend(paused, ADMIN, JobSuspensionReason.LABOR_LAW_VIOLATION, null));
     assertThat(last(paused).fromStatus()).isEqualTo("PAUSED");
     assertThat(h.events(JobSuspended.class, paused))
         .containsExactly(new JobSuspended(paused, JobSuspensionReason.LABOR_LAW_VIOLATION, ADMIN));
@@ -136,12 +137,14 @@ class ModerationAcceptanceTest {
     JobPostingId id = h.givenActive(e);
     h.events.clear();
 
-    assertFailure(h.moderation.suspend(id, ADMIN, null, NOTE), Codes.REASON_REQUIRED, ErrorKind.VALIDATION);
+    assertFailure(
+        h.moderation.suspend(id, ADMIN, null, NOTE), Codes.REASON_REQUIRED, ErrorKind.VALIDATION);
     assertThat(h.view(id).status()).isEqualTo("ACTIVE");
 
     h.givenSuspended(id);
     h.events.clear();
-    assertFailure(h.moderation.remove(id, ADMIN, "  "), Codes.REASON_REQUIRED, ErrorKind.VALIDATION);
+    assertFailure(
+        h.moderation.remove(id, ADMIN, "  "), Codes.REASON_REQUIRED, ErrorKind.VALIDATION);
     assertFailure(h.moderation.remove(id, ADMIN, null), Codes.REASON_REQUIRED);
     assertThat(h.view(id).status()).isEqualTo("SUSPENDED");
     assertThat(h.events.events()).isEmpty();
@@ -187,14 +190,16 @@ class ModerationAcceptanceTest {
     JobPostingId id = h.givenActive(e);
 
     try (LogCapture logs = new LogCapture()) {
-      assertSuccess(h.moderation.suspend(id, ADMIN, JobSuspensionReason.INAPPROPRIATE_CONTENT, NOTE));
+      assertSuccess(
+          h.moderation.suspend(id, ADMIN, JobSuspensionReason.INAPPROPRIATE_CONTENT, NOTE));
       assertSuccess(h.moderation.reinstate(id, ADMIN));
       assertSuccess(h.moderation.suspend(id, ADMIN, JobSuspensionReason.POLICY_VIOLATION, NOTE));
 
       assertThat(logs.texts()).noneMatch(t -> t.contains("Rana") || t.contains("0599123456"));
     }
 
-    assertThat(Arrays.stream(JobSuspended.class.getRecordComponents()).map(RecordComponent::getName))
+    assertThat(
+            Arrays.stream(JobSuspended.class.getRecordComponents()).map(RecordComponent::getName))
         .containsExactly("jobPostingId", "reasonCode", "moderatorId");
     for (IntegrationEvent event : h.events.events()) {
       assertThat(event.toString()).doesNotContain("Rana").doesNotContain("0599123456");
@@ -205,17 +210,20 @@ class ModerationAcceptanceTest {
             assertSuccess(h.bus.ask(new ListJobPostingsQuery(e.actor(), Set.of(), null, 0, 20)))
                 .toString())
         .doesNotContain("Rana");
-    assertThat(h.history(id)).allSatisfy(c -> assertThat(String.valueOf(c.reason())).doesNotContain("Rana"));
+    assertThat(h.history(id))
+        .allSatisfy(c -> assertThat(String.valueOf(c.reason())).doesNotContain("Rana"));
 
     List<StatusHistoryEntryView> employerView = assertSuccess(h.historyAs(e.actor(), id));
-    assertThat(employerView).allSatisfy(v -> {
-      assertThat(v.moderatorNote()).isNull();
-      assertThat(v.toString()).doesNotContain("Rana");
-    });
+    assertThat(employerView)
+        .allSatisfy(v -> {
+          assertThat(v.moderatorNote()).isNull();
+          assertThat(v.toString()).doesNotContain("Rana");
+        });
     StatusHistoryEntryView employerLast = employerView.get(employerView.size() - 1);
     assertThat(employerLast.reason()).isEqualTo("POLICY_VIOLATION");
 
-    List<StatusHistoryEntryView> adminView = assertSuccess(h.historyAs(JobPostingHarness.admin(), id));
+    List<StatusHistoryEntryView> adminView =
+        assertSuccess(h.historyAs(JobPostingHarness.admin(), id));
     List<StatusHistoryEntryView> suspensions =
         adminView.stream().filter(v -> "SUSPENDED".equals(v.to())).toList();
     assertThat(suspensions).hasSize(2);
@@ -243,7 +251,8 @@ class ModerationAcceptanceTest {
                 new EditJobPostingCommand(
                     e.actor(), id, h.details().title("Sneaky").build(), version)));
     locked.put(
-        "extend", () -> h.bus.send(new ExtendDeadlineCommand(e.actor(), id, h.today().plusDays(90))));
+        "extend",
+        () -> h.bus.send(new ExtendDeadlineCommand(e.actor(), id, h.today().plusDays(90))));
     locked.put("archive", () -> h.bus.send(new ArchiveJobPostingCommand(e.actor(), id)));
     locked.put(
         "visibility",
@@ -279,13 +288,15 @@ class ModerationAcceptanceTest {
     Instant publishedAt = h.view(id).publishedAt();
     h.events.clear();
 
-    assertSuccess(h.moderation.suspend(id, ADMIN, JobSuspensionReason.DISCRIMINATORY_REQUIREMENT, null));
+    assertSuccess(
+        h.moderation.suspend(id, ADMIN, JobSuspensionReason.DISCRIMINATORY_REQUIREMENT, null));
     assertSuccess(h.moderation.reinstate(id, ADMIN));
 
     assertThat(h.eventsFor(id))
         .containsExactly(
             new JobSuspended(id, JobSuspensionReason.DISCRIMINATORY_REQUIREMENT, ADMIN),
-            new JobPublished(id, null, PostingSourceType.PARTNER, publishedAt, h.view(id).deadline()));
+            new JobPublished(
+                id, null, PostingSourceType.PARTNER, publishedAt, h.view(id).deadline()));
     JobPostingId unknown = new JobPostingId(UUID.randomUUID());
     assertFailure(
         h.moderation.suspend(unknown, ADMIN, JobSuspensionReason.POLICY_VIOLATION, null),

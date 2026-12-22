@@ -58,7 +58,8 @@ class EmployerPauseIT extends JobPostingIntegrationTest {
     List<JobPostingId> active = List.of(createActive(e), createActive(e), createActive(e));
     JobPostingId draft = createDraft(e, form());
     EventEnvelope<EmployerDeactivated> envelope =
-        envelopes.envelope(new EmployerDeactivated(e.employerId(), "Banned: complaint by Khalil Nasser"));
+        envelopes.envelope(
+            new EmployerDeactivated(e.employerId(), "Banned: complaint by Khalil Nasser"));
 
     Runnable drop = failTaskInsert(e.employerId());
     try {

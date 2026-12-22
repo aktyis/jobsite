@@ -53,8 +53,11 @@ class TaxonomyCodeCheckerAdapterTest {
     assertThat(adapter.isValidReferenceCode(ReferenceKind.EDUCATION_LEVEL, BACHELOR)).isTrue();
     assertThat(adapter.isValidReferenceCode(ReferenceKind.EDUCATION_LEVEL, "PHD-X")).isFalse();
     assertThat(adapter.isValidReferenceCode(ReferenceKind.GOVERNORATE, RAMALLAH)).isTrue();
-    assertThat(adapter.isValidReferenceCode(ReferenceKind.GOVERNORATE, RETIRED_GOVERNORATE)).isFalse();
-    assertThat(adapter.isValidReferenceCode(ReferenceKind.LOCALITY, FakeUpstreamTaxonomyReader.DURA)).isTrue();
+    assertThat(adapter.isValidReferenceCode(ReferenceKind.GOVERNORATE, RETIRED_GOVERNORATE))
+        .isFalse();
+    assertThat(
+            adapter.isValidReferenceCode(ReferenceKind.LOCALITY, FakeUpstreamTaxonomyReader.DURA))
+        .isTrue();
     assertThat(adapter.isValidReferenceCode(ReferenceKind.LANGUAGE_LEVEL, "FLUENT")).isTrue();
     assertThat(adapter.isValidReferenceCode(ReferenceKind.LANGUAGE_LEVEL, "OBSOLETE")).isFalse();
     assertThat(adapter.isValidReferenceCode(ReferenceKind.LANGUAGE_LEVEL, "C2")).isFalse();

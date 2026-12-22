@@ -77,7 +77,9 @@ class SchemaIT extends JobPostingIntegrationTest {
         .contains("status")
         .contains("auto_close")
         .contains("deadline_date");
-    assertThat(indexDef("ix_job_posting_status_published")).contains("status").contains("published_at");
+    assertThat(indexDef("ix_job_posting_status_published"))
+        .contains("status")
+        .contains("published_at");
     assertThat(indexDef("ix_pause_task_pending")).contains("created_at").contains("PENDING");
     assertThat(columnCount("inbox", "status")).isOne();
     assertThat(columnCount("inbox", "last_error")).isOne();
@@ -120,7 +122,9 @@ class SchemaIT extends JobPostingIntegrationTest {
                     + " WHERE conrelid = 'job_posting.job_posting'::regclass AND contype = 'c'")
             .query(String.class)
             .list();
-    assertThat(checks).anySatisfy(c -> assertThat(c).contains("source_type").contains("EMPLOYER").contains("PARTNER"));
+    assertThat(checks)
+        .anySatisfy(
+            c -> assertThat(c).contains("source_type").contains("EMPLOYER").contains("PARTNER"));
     assertThat(checks).anySatisfy(c -> assertThat(c).contains("employer_id"));
     assertThat(checks).anySatisfy(c -> assertThat(c).contains("title_language"));
   }
@@ -140,7 +144,8 @@ class SchemaIT extends JobPostingIntegrationTest {
                 .update())
         .isInstanceOf(Exception.class);
     assertThatThrownBy(() ->
-            jdbc.sql("DELETE FROM job_posting.job_posting_status_history WHERE job_posting_id = :id")
+            jdbc.sql(
+                    "DELETE FROM job_posting.job_posting_status_history WHERE job_posting_id = :id")
                 .param("id", id.value())
                 .update())
         .isInstanceOf(Exception.class);

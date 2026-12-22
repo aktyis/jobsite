@@ -30,9 +30,9 @@ import org.jobsite.jobposting.domain.model.SourceType;
 import org.jobsite.jobposting.domain.repository.JobPostingRepository;
 
 /**
- * Fake {@link JobPostingRepository} (Foundations §10.3): a map by id that mirrors the database guard
- * {@code uq_job_posting_partner_ref} (INV-14). It stores references and is NOT rolled back by a
- * failed send (K-41): fault injection therefore throws on a read, before the handler mutates
+ * Fake {@link JobPostingRepository} (Foundations §10.3): a map by id that mirrors the database
+ * guard {@code uq_job_posting_partner_ref} (INV-14). It stores references and is NOT rolled back by
+ * a failed send (K-41): fault injection therefore throws on a read, before the handler mutates
  * anything.
  *
  * <p>Unit spy (T-BC07-A12, plan S9): {@link UnitTrackingBus} opens a tracked unit around every
@@ -93,9 +93,10 @@ public final class InMemoryJobPostingRepository implements JobPostingRepository 
   public synchronized Optional<JobPosting> findByPartnerRef(
       PartnerId partnerId, ExternalJobRef ref) {
     return byId.values().stream()
-        .filter(p -> p.source() instanceof PartnerSource s
-            && s.partnerId().equals(partnerId)
-            && s.externalJobRef().equals(ref))
+        .filter(p ->
+            p.source() instanceof PartnerSource s
+                && s.partnerId().equals(partnerId)
+                && s.externalJobRef().equals(ref))
         .findFirst();
   }
 
@@ -123,13 +124,14 @@ public final class InMemoryJobPostingRepository implements JobPostingRepository 
   public synchronized List<JobPostingId> findUsingCodes(CodeType type, Set<String> codes) {
     return byId.values().stream()
         .filter(p -> p.status() != JobPostingStatus.ARCHIVED)
-        .filter(p -> switch (type) {
-          case SKILL ->
-              p.requiredSkills().stream()
-                  .map(RequiredSkill::code)
-                  .anyMatch(c -> codes.contains(c.value()));
-          case OCCUPATION -> p.occupation() != null && codes.contains(p.occupation().value());
-        })
+        .filter(p ->
+            switch (type) {
+              case SKILL ->
+                  p.requiredSkills().stream()
+                      .map(RequiredSkill::code)
+                      .anyMatch(c -> codes.contains(c.value()));
+              case OCCUPATION -> p.occupation() != null && codes.contains(p.occupation().value());
+            })
         .map(JobPosting::id)
         .toList();
   }
@@ -138,13 +140,15 @@ public final class InMemoryJobPostingRepository implements JobPostingRepository 
   public synchronized JobPostingPage search(JobPostingSearch search, int page, int size) {
     List<JobPosting> matching =
         byId.values().stream()
-            .filter(p -> search.statuses() == null
-                || search.statuses().isEmpty()
-                || search.statuses().contains(p.status()))
+            .filter(p ->
+                search.statuses() == null
+                    || search.statuses().isEmpty()
+                    || search.statuses().contains(p.status()))
             .filter(p -> search.source() == null || sourceOf(p) == search.source())
-            .filter(p -> search.employerId() == null
-                || (p.source() instanceof EmployerSource s
-                    && s.employerId().equals(search.employerId())))
+            .filter(p ->
+                search.employerId() == null
+                    || (p.source() instanceof EmployerSource s
+                        && s.employerId().equals(search.employerId())))
             .sorted(
                 Comparator.comparing(
                         JobPosting::publishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -158,9 +162,10 @@ public final class InMemoryJobPostingRepository implements JobPostingRepository 
   @Override
   public synchronized List<JobPosting> findPublishedBetween(Instant from, Instant to) {
     return byId.values().stream()
-        .filter(p -> p.publishedAt() != null
-            && !p.publishedAt().isBefore(from)
-            && p.publishedAt().isBefore(to))
+        .filter(p ->
+            p.publishedAt() != null
+                && !p.publishedAt().isBefore(from)
+                && p.publishedAt().isBefore(to))
         .toList();
   }
 

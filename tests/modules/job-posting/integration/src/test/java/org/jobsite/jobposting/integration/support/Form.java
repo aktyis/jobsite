@@ -37,7 +37,8 @@ public final class Form {
   public String locality = FakeUpstreamTaxonomyReader.AL_BIREH;
   public List<LanguageInput> languages =
       new ArrayList<>(
-          List.of(new LanguageInput(Language.AR, "NATIVE"), new LanguageInput(Language.EN, "FLUENT")));
+          List.of(
+              new LanguageInput(Language.AR, "NATIVE"), new LanguageInput(Language.EN, "FLUENT")));
   public BigDecimal salaryMin = new BigDecimal("3500.00");
   public BigDecimal salaryMax = new BigDecimal("5500.00");
   public LocalDate deadline;
@@ -141,29 +142,45 @@ public final class Form {
     }
     langs.append(']');
     return "{"
-        + "\"title\":" + q(title)
+        + "\"title\":"
+        + q(title)
         + ",\"titleLanguage\":\"EN\""
-        + ",\"summary\":" + q(summary)
+        + ",\"summary\":"
+        + q(summary)
         + ",\"summaryLanguage\":\"EN\""
-        + ",\"occupationCode\":" + q(occupationCode)
-        + ",\"requiredSkills\":" + skillsJson
-        + ",\"contractType\":" + q(contractType == null ? null : contractType.name())
-        + ",\"educationLevel\":" + q(educationLevel)
+        + ",\"occupationCode\":"
+        + q(occupationCode)
+        + ",\"requiredSkills\":"
+        + skillsJson
+        + ",\"contractType\":"
+        + q(contractType == null ? null : contractType.name())
+        + ",\"educationLevel\":"
+        + q(educationLevel)
         + ",\"experienceMin\":1,\"experienceMax\":4"
-        + ",\"workArrangement\":" + q(workArrangement.name())
-        + ",\"governorate\":" + q(governorate)
-        + ",\"locality\":" + q(locality)
+        + ",\"workArrangement\":"
+        + q(workArrangement.name())
+        + ",\"governorate\":"
+        + q(governorate)
+        + ",\"locality\":"
+        + q(locality)
         + ",\"genderRequirement\":\"ANY\""
         + ",\"genderJustification\":null"
         + ",\"headcount\":3"
-        + ",\"languageRequirements\":" + langs
-        + ",\"salaryMin\":" + (salaryMin == null ? "null" : salaryMin.toPlainString())
-        + ",\"salaryMax\":" + (salaryMax == null ? "null" : salaryMax.toPlainString())
+        + ",\"languageRequirements\":"
+        + langs
+        + ",\"salaryMin\":"
+        + (salaryMin == null ? "null" : salaryMin.toPlainString())
+        + ",\"salaryMax\":"
+        + (salaryMax == null ? "null" : salaryMax.toPlainString())
         + ",\"salaryCurrency\":\"ILS\""
-        + ",\"deadline\":" + q(deadline.toString())
-        + ",\"autoClose\":" + autoClose
-        + ",\"visibility\":" + q(visibility.name())
-        + ",\"visibilityAudience\":" + q(visibilityAudience)
+        + ",\"deadline\":"
+        + q(deadline.toString())
+        + ",\"autoClose\":"
+        + autoClose
+        + ",\"visibility\":"
+        + q(visibility.name())
+        + ",\"visibilityAudience\":"
+        + q(visibilityAudience)
         + ",\"externalLink\":\"https://careers.example.test/jobs/1\""
         + "}";
   }

@@ -25,6 +25,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
+import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.buildingblocks.sharedkernel.schemaorg.CanonicalJobPosting;
@@ -32,7 +33,6 @@ import org.jobsite.buildingblocks.sharedkernel.schemaorg.CanonicalLocation;
 import org.jobsite.buildingblocks.testing.EnvelopeFactory;
 import org.jobsite.buildingblocks.testing.MutableClock;
 import org.jobsite.buildingblocks.testing.TestActors;
-import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.jobposting.application.command.CreateJobPostingCommand;
 import org.jobsite.jobposting.application.command.PublishJobPostingCommand;
 import org.jobsite.jobposting.application.process.EmployerPostingPauseWorker;
@@ -203,7 +203,8 @@ public abstract class JobPostingIntegrationTest {
   }
 
   protected Map<String, Object> inboxRow(EventEnvelope<?> envelope, String handler) {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             "SELECT status, attempts, last_error FROM job_posting.inbox"
                 + " WHERE event_id = :e AND handler_name = :h")
         .param("e", envelope.eventId())

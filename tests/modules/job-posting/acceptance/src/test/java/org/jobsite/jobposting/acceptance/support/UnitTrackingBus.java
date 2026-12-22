@@ -10,8 +10,8 @@ import org.jobsite.buildingblocks.testing.InMemoryBus;
 /**
  * The {@link CommandBus} handed to the module's workers: forwards to the {@link InMemoryBus} and
  * opens one tracked unit in {@link InMemoryJobPostingRepository} per top-level send, so a test can
- * read which postings each transaction wrote (the "repository spy" of T-BC07-A12; observable
- * state, not a Mockito verify).
+ * read which postings each transaction wrote (the "repository spy" of T-BC07-A12; observable state,
+ * not a Mockito verify).
  */
 public final class UnitTrackingBus implements CommandBus {
 
