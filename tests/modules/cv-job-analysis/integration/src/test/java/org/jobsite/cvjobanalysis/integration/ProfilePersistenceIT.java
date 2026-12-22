@@ -39,8 +39,21 @@ import org.junit.jupiter.api.Test;
 /** Slices S2, S4, S5: aggregates with jsonb profiles, code indexes, settings (I03, I08, A27). */
 class ProfilePersistenceIT extends CvJobAnalysisIntegrationTest {
 
+  /**
+   * Restores 70 through the module itself (a #39 with a later occurredAt), so that a policy the
+   * module holds in memory is reset too, and only then rewinds the row's {@code changed_at}.
+   */
   @AfterEach
   void resetSetting() {
+    EnvelopeFactory later =
+        new EnvelopeFactory(
+            Clock.fixed(Instant.now().plus(Duration.ofHours(3)), java.time.ZoneOffset.UTC),
+            new org.jobsite.buildingblocks.testing.SequentialIdGenerator(0x70000));
+    var reset =
+        later.envelope(
+            new SystemSettingChanged(THRESHOLD_KEY, "70", new AdminId(UUID.randomUUID())));
+    deliver(BACK_OFFICE, reset);
+    awaitInbox(reset, ON_SETTING_CHANGED, "PROCESSED");
     jdbc.sql(
             "UPDATE cv_job_analysis.analysis_setting SET setting_value = '70', changed_at ="
                 + " timestamptz '2000-01-01 00:00:00+00' WHERE setting_key = :k")
