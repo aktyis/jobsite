@@ -5,4 +5,6 @@ dependencies {
   implementation(project(":employer-contracts"))
   implementation(project(":taxonomy-contracts"))
   implementation(project(":partner-integration-contracts"))
+  // Micrometer counter jobposting_partner_import_rejected_total (G-XQ-41).
+  implementation(libs.spring.boot.starter.actuator)
 }
