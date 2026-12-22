@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class RetiredSkillFlagRunnerTest {
 
   /** Task queue with attempts and retry times. */
-  static final class Tasks implements RetiredSkillTaskRepository {
+  static class Tasks implements RetiredSkillTaskRepository {
     final Map<JobSeekerId, RetiredSkillTask> rows = new LinkedHashMap<>();
     final Map<JobSeekerId, Integer> attempts = new LinkedHashMap<>();
     final Map<JobSeekerId, Instant> retryAt = new LinkedHashMap<>();
@@ -159,5 +159,26 @@ class RetiredSkillFlagRunnerTest {
         };
     assertThat(plain.findDue(5, T0)).isEmpty();
     assertThat(plain.recordFailure(poison, new TaxonomyVersion(1), n -> T0)).isEqualTo(1);
+  }
+
+  @Test
+  void runEndsWhenTheSameFailingTaskIsAlwaysDue() {
+    Tasks stuck =
+        new Tasks() {
+          @Override
+          public List<RetiredSkillTask> findDue(int limit, Instant now) {
+            return findBatch(limit);
+          }
+        };
+    stuck.addIfAbsent(
+        new RetiredSkillTask(poison, new TaxonomyVersion(7), Set.of(new SkillCode("COBOL")), T0));
+    bus.answer = c -> Result.failure(Error.unavailable("X", "down"));
+
+    org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+        Duration.ofSeconds(5),
+        () -> new RetiredSkillFlagRunner(stuck, bus, Clock.fixed(T0, ZoneOffset.UTC)).run());
+
+    assertThat(bus.sent).hasSize(1);
+    assertThat(stuck.attempts.get(poison)).isEqualTo(1);
   }
 }
