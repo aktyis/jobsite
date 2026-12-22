@@ -100,7 +100,14 @@ class ReconcileAccountDeletionHandlerTest {
     assertThat(o.escalated()).isFalse();
     assertThat(o.retryCount()).isEqualTo(1);
     assertThat(o.deadlineAt()).isEqualTo(deadline);
-    assertThat(o.missing()).hasSize(DeletionContext.values().length - 1);
+    assertThat(o.missing())
+        .containsExactly(
+            DeletionContext.MR,
+            DeletionContext.JD,
+            DeletionContext.ACT,
+            DeletionContext.APP,
+            DeletionContext.IAM,
+            DeletionContext.DLS);
 
     AccountDeletion d = deletions.rows.get(id);
     assertThat(d.state()).isEqualTo(AccountDeletionState.STALLED);
