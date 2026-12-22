@@ -66,7 +66,9 @@ public final class ActivityTrackingApplicationModule {
             d.ids(),
             d.events());
     var consent = new RecordConsentService(d.consents(), d.purgedSeekers());
-    var purge = new PurgeSeekerActivityService(d.records(), d.consents(), d.purgedSeekers());
+    var purge =
+        new PurgeSeekerActivityService(
+            d.records(), d.consents(), d.purgedSeekers(), d.queuedSignals());
 
     List<IntegrationEventHandler<?>> subscribers = new ArrayList<>();
     subscribers.add(new OnJobSeekerRegistered(track));

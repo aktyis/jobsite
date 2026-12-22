@@ -14,7 +14,14 @@ public final class KeywordNormalizer {
     if (raw == null) {
       return "";
     }
-    String collapsed = raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-    return collapsed.length() > MAX_LENGTH ? collapsed.substring(0, MAX_LENGTH) : collapsed;
+    String collapsed = raw.toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+", " ").strip();
+    if (collapsed.length() <= MAX_LENGTH) {
+      return collapsed;
+    }
+    int end = MAX_LENGTH;
+    if (Character.isHighSurrogate(collapsed.charAt(end - 1))) {
+      end--;
+    }
+    return collapsed.substring(0, end).strip();
   }
 }

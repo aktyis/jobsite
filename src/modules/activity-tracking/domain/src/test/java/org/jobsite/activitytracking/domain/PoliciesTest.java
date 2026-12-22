@@ -181,6 +181,16 @@ class PoliciesTest {
   }
 
   @Test
+  @DisplayName("keywords: Unicode whitespace collapses; the cut never splits a surrogate pair")
+  void keywordsUnicode() {
+    assertThat(KeywordNormalizer.normalize("\u00a0nurse\u00a0\u00a0 day\u2003"))
+        .isEqualTo("nurse day");
+    String cutInPair = "a".repeat(99) + "\uD83D\uDE00"; // emoji starts at index 99
+    assertThat(KeywordNormalizer.normalize(cutInPair)).isEqualTo("a".repeat(99));
+    assertThat(KeywordNormalizer.normalize("a".repeat(99) + " b")).isEqualTo("a".repeat(99));
+  }
+
+  @Test
   @DisplayName("BehaviorSignalFactory weights the candidate and keeps the source's time and id")
   void signalFactory() {
     UUID source = UUID.randomUUID();

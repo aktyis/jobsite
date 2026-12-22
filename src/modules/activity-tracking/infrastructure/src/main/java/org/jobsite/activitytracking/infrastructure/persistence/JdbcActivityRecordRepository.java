@@ -97,20 +97,11 @@ public final class JdbcActivityRecordRepository implements ActivityRecordReposit
   }
 
   @Override
-  public int deleteQueuedSignalsOfSeeker(JobSeekerId seeker) {
-    return jdbc.sql(
-            "DELETE FROM activity_tracking.outbox WHERE event_type = 'BehaviorSignalRecorded' AND"
-                + " aggregate_id = :s")
-        .param("s", seeker.value().toString())
-        .update();
-  }
-
-  @Override
   public int deleteExpiredBatch(ActivityType type, Instant cutoff, int limit) {
     return jdbc.sql(
             "DELETE FROM activity_tracking.activity_record WHERE (id, occurred_at) IN (SELECT id,"
                 + " occurred_at FROM activity_tracking.activity_record WHERE activity_type = :type"
-                + " AND occurred_at < :cutoff ORDER BY occurred_at LIMIT :limit)")
+                + " AND occurred_at < :cutoff ORDER BY occurred_at LIMIT :limit FOR UPDATE SKIP LOCKED)")
         .param("type", type.name())
         .param("cutoff", Timestamp.from(cutoff))
         .param("limit", limit)

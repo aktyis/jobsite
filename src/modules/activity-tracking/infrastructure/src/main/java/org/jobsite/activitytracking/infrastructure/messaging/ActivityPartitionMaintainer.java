@@ -11,9 +11,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * Creates the monthly partitions of {@code activity_record} for the current month and the next
  * {@code partitions-ahead} months (UTC), named {@code activity_record_yYYYYmMM} like V1.
- * Idempotent. A month whose range the default partition already holds rows for cannot be attached
- * (Q-BC10-P14): logged at ERROR, skipped, retried by the next run. Each statement runs on its own,
- * outside any transaction.
+ * Idempotent; checks {@code to_regclass} first. A month whose range the default partition already
+ * holds rows for cannot be attached (Q-BC10-P14): logged at ERROR, skipped, retried by the next
+ * run. Each statement runs on its own, outside any transaction.
  */
 public class ActivityPartitionMaintainer {
 
@@ -45,6 +45,9 @@ public class ActivityPartitionMaintainer {
     String name =
         String.format(
             Locale.ROOT, "activity_record_y%04dm%02d", month.getYear(), month.getMonthValue());
+    if (exists(name)) {
+      return;
+    }
     String sql =
         "CREATE TABLE IF NOT EXISTS activity_tracking."
             + name
@@ -56,12 +59,28 @@ public class ActivityPartitionMaintainer {
     try {
       jdbc.sql(sql).update();
     } catch (DataAccessException e) {
+      // another node may have created it between the check and the statement
+      System.Logger.Level level =
+          exists(name) ? System.Logger.Level.WARNING : System.Logger.Level.ERROR;
       LOG.log(
-          System.Logger.Level.ERROR,
+          level,
           "partition "
               + name
               + " not created, retried by the next run: "
               + e.getClass().getSimpleName());
+    }
+  }
+
+  /** A pure read: the daily run takes no lock on the hot parent table when nothing is missing. */
+  private boolean exists(String name) {
+    try {
+      return Boolean.TRUE.equals(
+          jdbc.sql("SELECT to_regclass(:name) IS NOT NULL")
+              .param("name", "activity_tracking." + name)
+              .query(Boolean.class)
+              .single());
+    } catch (DataAccessException e) {
+      return false;
     }
   }
 

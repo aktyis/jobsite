@@ -5,9 +5,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
+import javax.sql.DataSource;
 import org.jobsite.activitytracking.application.ActivityTrackingApplicationModule;
 import org.jobsite.activitytracking.application.ActivityTrackingDependencies;
 import org.jobsite.activitytracking.application.ActivityTrackingSettings;
+import org.jobsite.activitytracking.application.command.QueuedSignalPurger;
 import org.jobsite.activitytracking.application.process.RetentionPurgeProcess;
 import org.jobsite.activitytracking.contracts.api.ActivityReportReader;
 import org.jobsite.activitytracking.contracts.api.PurgeRunReader;
@@ -21,11 +23,15 @@ import org.jobsite.activitytracking.domain.repository.PurgeRunRepository;
 import org.jobsite.activitytracking.domain.repository.PurgedSeekerRepository;
 import org.jobsite.activitytracking.domain.repository.SeekerConsentRepository;
 import org.jobsite.activitytracking.infrastructure.messaging.ActivityPartitionMaintainer;
-import org.jobsite.activitytracking.infrastructure.messaging.RetentionPurgeScheduler;
+import org.jobsite.activitytracking.infrastructure.messaging.ClusterLock;
+import org.jobsite.activitytracking.infrastructure.messaging.CronTrigger;
+import org.jobsite.activitytracking.infrastructure.messaging.RetentionPurgeJob;
+import org.jobsite.activitytracking.infrastructure.messaging.StalePurgeRunReconciler;
 import org.jobsite.activitytracking.infrastructure.persistence.JdbcActivityRecordRepository;
 import org.jobsite.activitytracking.infrastructure.persistence.JdbcActivityReportRepository;
 import org.jobsite.activitytracking.infrastructure.persistence.JdbcPurgeRunRepository;
 import org.jobsite.activitytracking.infrastructure.persistence.JdbcPurgedSeekerRepository;
+import org.jobsite.activitytracking.infrastructure.persistence.JdbcQueuedSignalPurger;
 import org.jobsite.activitytracking.infrastructure.persistence.JdbcSeekerConsentRepository;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.HandlerSet;
@@ -94,6 +100,11 @@ public class ActivityTrackingModuleConfiguration {
   }
 
   @Bean
+  QueuedSignalPurger queuedSignalPurger(JdbcClient jdbc) {
+    return new JdbcQueuedSignalPurger(jdbc);
+  }
+
+  @Bean
   ActivityTrackingDependencies activityTrackingDependencies(
       ActivityRecordRepository records,
       SeekerConsentRepository consents,
@@ -103,7 +114,8 @@ public class ActivityTrackingModuleConfiguration {
       ActivityTrackingSettings settings,
       Clock clock,
       IdGenerator ids,
-      EventPublisherFactory publishers) {
+      EventPublisherFactory publishers,
+      QueuedSignalPurger queuedSignals) {
     return new ActivityTrackingDependencies(
         records,
         consents,
@@ -113,7 +125,8 @@ public class ActivityTrackingModuleConfiguration {
         settings,
         clock,
         ids,
-        publishers.forModule(ActivityTrackingModule.ID));
+        publishers.forModule(ActivityTrackingModule.ID),
+        queuedSignals);
   }
 
   @Bean
@@ -144,11 +157,38 @@ public class ActivityTrackingModuleConfiguration {
   }
 
   @Bean
-  RetentionPurgeScheduler retentionPurgeScheduler(
+  StalePurgeRunReconciler stalePurgeRunReconciler(JdbcClient jdbc, Clock clock) {
+    return new StalePurgeRunReconciler(jdbc, clock, Duration.ofHours(6));
+  }
+
+  @Bean
+  RetentionPurgeJob retentionPurgeJob(
       RetentionPurgeProcess process,
-      ActivityPartitionMaintainer maintainer,
-      Clock clock,
-      ActivityTrackingProperties properties) {
-    return new RetentionPurgeScheduler(process, maintainer, clock, properties.purgeCron());
+      StalePurgeRunReconciler reconciler,
+      DataSource dataSource,
+      Clock clock) {
+    return new RetentionPurgeJob(
+        process,
+        reconciler,
+        new ClusterLock(dataSource, "activity-tracking.retention-purge"),
+        clock);
+  }
+
+  @Bean
+  CronTrigger retentionPurgeTrigger(
+      RetentionPurgeJob job, Clock clock, ActivityTrackingProperties properties) {
+    return new CronTrigger(
+        "activity-retention-purge", properties.purgeCron(), clock, false, job::tick);
+  }
+
+  @Bean
+  CronTrigger partitionMaintenanceTrigger(
+      ActivityPartitionMaintainer maintainer, Clock clock, ActivityTrackingProperties properties) {
+    return new CronTrigger(
+        "activity-partition-maintenance",
+        properties.partitionCron(),
+        clock,
+        true,
+        maintainer::runOnce);
   }
 }

@@ -2,6 +2,7 @@ package org.jobsite.activitytracking.application;
 
 import java.time.Clock;
 import java.util.Objects;
+import org.jobsite.activitytracking.application.command.QueuedSignalPurger;
 import org.jobsite.activitytracking.domain.repository.ActivityRecordRepository;
 import org.jobsite.activitytracking.domain.repository.ActivityReportRepository;
 import org.jobsite.activitytracking.domain.repository.PurgeRunRepository;
@@ -20,7 +21,8 @@ public record ActivityTrackingDependencies(
     ActivityTrackingSettings settings,
     Clock clock,
     IdGenerator ids,
-    EventPublisher events) {
+    EventPublisher events,
+    QueuedSignalPurger queuedSignals) {
 
   public ActivityTrackingDependencies {
     Objects.requireNonNull(records, "records");
@@ -32,5 +34,30 @@ public record ActivityTrackingDependencies(
     Objects.requireNonNull(clock, "clock");
     Objects.requireNonNull(ids, "ids");
     Objects.requireNonNull(events, "events");
+    Objects.requireNonNull(queuedSignals, "queuedSignals");
+  }
+
+  /** Deployment without an event queue to purge (in-memory publisher). */
+  public ActivityTrackingDependencies(
+      ActivityRecordRepository records,
+      SeekerConsentRepository consents,
+      PurgedSeekerRepository purgedSeekers,
+      PurgeRunRepository purgeRuns,
+      ActivityReportRepository reports,
+      ActivityTrackingSettings settings,
+      Clock clock,
+      IdGenerator ids,
+      EventPublisher events) {
+    this(
+        records,
+        consents,
+        purgedSeekers,
+        purgeRuns,
+        reports,
+        settings,
+        clock,
+        ids,
+        events,
+        QueuedSignalPurger.noQueue());
   }
 }

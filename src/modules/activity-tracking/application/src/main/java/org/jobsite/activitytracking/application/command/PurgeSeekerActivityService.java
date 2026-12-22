@@ -18,21 +18,24 @@ public final class PurgeSeekerActivityService {
   private final ActivityRecordRepository records;
   private final SeekerConsentRepository consents;
   private final PurgedSeekerRepository purgedSeekers;
+  private final QueuedSignalPurger queuedSignals;
 
   public PurgeSeekerActivityService(
       ActivityRecordRepository records,
       SeekerConsentRepository consents,
-      PurgedSeekerRepository purgedSeekers) {
+      PurgedSeekerRepository purgedSeekers,
+      QueuedSignalPurger queuedSignals) {
     this.records = Objects.requireNonNull(records, "records");
     this.consents = Objects.requireNonNull(consents, "consents");
     this.purgedSeekers = Objects.requireNonNull(purgedSeekers, "purgedSeekers");
+    this.queuedSignals = Objects.requireNonNull(queuedSignals, "queuedSignals");
   }
 
   public SeekerPurgeResult purge(JobSeekerId seeker, Instant purgedAt) {
     purgedSeekers.lockSeeker(seeker);
     int deleted = records.deleteNonBusinessForSeeker(seeker);
     int anonymized = records.anonymizeBusinessForSeeker(seeker);
-    records.deleteQueuedSignalsOfSeeker(seeker);
+    queuedSignals.deleteQueuedSignalsOf(seeker);
     consents.delete(seeker);
     purgedSeekers.upsert(new PurgedSeeker(seeker, purgedAt));
     return new SeekerPurgeResult(deleted, anonymized, purgedAt);
