@@ -251,3 +251,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 21:55 status: wave 3 closed (G-W3 passed); wave 4 planners BC-09/BC-10 active, no plan files yet
 - 2026-12-22 22:11 status: BC-09 planner active; BC-10 planner silent since 22:02, nudged via SendMessage; no plan files yet
 - 2026-12-22 BC-09 plan written (9 slices S0-S8, ACs 28/28), P01-P17 defaults accepted -> test-designer (3.2)
+- 2026-12-22 BC-10 plan written (8 slices S0-S7, ACs 16/16), P01-P15 defaults accepted, ActivityType count fixed to 19 -> test-designer (3.2)
