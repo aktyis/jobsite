@@ -4,10 +4,16 @@
 |---|---|
 | Scope | Cross-cutting contract for all 15 modules, the shared kernel (`src/building-blocks`), the host and the test suites |
 | Author | `architect` (Phase 0b step 1) |
-| Status | **REVISED (BC-01 erratum, 2026-12-08)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata and the wave 1 decisions) and the BC-01 erratum (2026-12-08) |
+| Status | **REVISED (BC-11 erratum, 2026-12-23)**; copied to `Vault/Handover_Packages/00-Shared-Foundations.md` after final human approval at G0 (and again after the G2 errata and the wave 1 decisions) and the BC-01 erratum (2026-12-08) |
 | Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03; wave 1 decisions 2026-12-03; BC-01 erratum 2026-12-08) |
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
+
+### Revision log (2026-12-23, BC-11 erratum)
+
+Status: REVISED. Scope: §6.2 (`build/plan/BC-11.slices.md` rule 6c, Q-BC11-P12; exception accepted at G0 §I BC-11 C-1). Text only; section numbers unchanged.
+
+- **§6.2 item 2:** new named multi-aggregate exception "BC-11: recommendations of one seeker (weekly issue of at most 10; open recommendations of one seeker-job pair on #40 / dismiss) in one transaction", bound: one seeker. The "until decided" note in BC-11 App. C-1 is stale. Needs the orchestrator copy to `Vault/Handover_Packages/00-Shared-Foundations.md`.
 
 ### Revision log (2026-12-08, BC-01 erratum)
 
@@ -746,6 +752,7 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | BC-09 cv-job-analysis | Seeker purge on #8 (all of the seeker's parsed resumes and matching profile) | one seeker |
    | BC-11 matching | Recalculation chunk (match rows of one seeker or one job) | ≤ 200 aggregates per transaction |
    | BC-11 matching | Seeker purge on #8 (matches, shortlist entries, talent-pool entries of the seeker) | one seeker |
+   | BC-11 matching | Recommendations of one seeker (weekly issue, at most 10; open recommendations of one seeker-job pair on #40 / dismiss) | one seeker |
 
    Any other multi-aggregate write is a review finding (BLOCKING). A new exception needs a question in `build/questions.md`.
 3. **Table** (created in every schema by kernel migration `db/kernel/V0_1__outbox_inbox.sql`):
