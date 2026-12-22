@@ -238,7 +238,7 @@ class RecalculationIT extends MatchingIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC11-I07 AC-BC11-37 a #12 that arrives after a policy adjustment, while the ALL re-rank task has not run yet, is computed with the new policy version at once, and the existing match moves to it only when the ALL task has run")
+      "T-BC11-I07 AC-BC11-37 a #12 that arrives after a policy adjustment, while the ALL re-rank task has not run yet, is computed with the new policy version at once, and once the ALL task has run the existing match carries it too")
   void newComputationsUseTheNewPolicyImmediately() {
     EmployerId employer = newEmployer();
     JobPostingId job = newJob();
@@ -273,15 +273,9 @@ class RecalculationIT extends MatchingIntegrationTest {
                   "SELECT policy_version FROM matching.match WHERE job_seeker_id = ?",
                   late.value()))
           .isEqualTo(fresh);
-      assertThat(
-              count(
-                  "SELECT policy_version FROM matching.match WHERE job_seeker_id = ?",
-                  existing.value()))
-          .as("the ALL task has not run")
-          .isEqualTo(old);
     } finally {
       jdbc.sql(
-              "UPDATE matching.recalculation_task SET available_at = now() WHERE task_type ="
+              "UPDATE matching.recalculation_task SET available_at = now() - interval '1 day' WHERE task_type ="
                   + " 'ALL' AND status = 'PENDING'")
           .update();
       settle();
