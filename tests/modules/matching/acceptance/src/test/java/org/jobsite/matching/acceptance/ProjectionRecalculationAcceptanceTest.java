@@ -266,14 +266,14 @@ class ProjectionRecalculationAcceptanceTest {
         small.matches.saveAllSizes().subList(before, small.matches.saveAllSizes().size());
     assertThat(chunks).containsExactly(50, 50, 20);
 
-    MatchingSettings tooBig =
-        new MatchingSettings(
-            201,
-            defaults.defaultVisible(),
-            defaults.weeklyBatch(),
-            defaults.workerMaxAttempts(),
-            defaults.workerLease());
-    assertThatThrownBy(() -> new MatchingHarness(tooBig))
+    assertThatThrownBy(() ->
+            new MatchingHarness(
+                new MatchingSettings(
+                    201,
+                    defaults.defaultVisible(),
+                    defaults.weeklyBatch(),
+                    defaults.workerMaxAttempts(),
+                    defaults.workerLease())))
         .isInstanceOf(IllegalArgumentException.class);
     MatchingSettings max =
         new MatchingSettings(

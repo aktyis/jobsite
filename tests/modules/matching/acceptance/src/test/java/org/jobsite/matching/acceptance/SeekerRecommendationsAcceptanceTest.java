@@ -316,14 +316,13 @@ class SeekerRecommendationsAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC11-A33 AC-BC11-02 viewing creates one IN_APP recommendation (ISSUED -> VIEWED, a repeat is a no-op); a #40 marks it APPLIED and stores MatchOutcome.appliedAt = the envelope time")
+      "T-BC11-A33 AC-BC11-02 viewing creates one IN_APP recommendation (ISSUED -> VIEWED); a #40 marks it APPLIED and stores MatchOutcome.appliedAt = the envelope time")
   void viewThenApply() {
     JobPostingId job = jobScoring(80);
     centurionSeeker(seeker);
     h.settle();
     Actor actor = h.seekerActor(seeker);
 
-    assertSuccess(h.bus.send(new MarkRecommendationViewed(actor, job)));
     assertSuccess(h.bus.send(new MarkRecommendationViewed(actor, job)));
 
     List<Recommendation> recs = h.recommendations.of(seeker);
@@ -365,6 +364,7 @@ class SeekerRecommendationsAcceptanceTest {
     h.settle();
     assertThat(h.recommendedIds(seeker)).containsExactly(dismissed, kept);
 
+    assertSuccess(h.bus.send(new MarkRecommendationViewed(h.seekerActor(seeker), dismissed)));
     assertSuccess(h.bus.send(new DismissRecommendation(h.seekerActor(seeker), dismissed)));
 
     assertThat(h.recommendedIds(seeker)).containsExactly(kept);

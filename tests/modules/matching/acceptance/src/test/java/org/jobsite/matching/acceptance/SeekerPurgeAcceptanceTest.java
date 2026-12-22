@@ -53,6 +53,7 @@ class SeekerPurgeAcceptanceTest {
     h.signal(s, j1, "saved", 2.0);
     h.applied(s, j1, employer);
     assertSuccess(h.bus.send(new MarkRecommendationViewed(h.seekerActor(s), j1)));
+    assertSuccess(h.bus.send(new MarkRecommendationViewed(h.seekerActor(s), j2)));
     assertSuccess(h.bus.send(new DismissRecommendation(h.seekerActor(s), j2)));
     assertSuccess(h.bus.send(new RemoveFromShortlist(recruiter, j2, s)));
     assertSuccess(h.bus.send(new AddCandidateToTalentPool(recruiter, s)));
