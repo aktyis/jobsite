@@ -110,6 +110,7 @@ class ReconcileAccountDeletionHandlerTest {
             DeletionContext.DLS);
 
     AccountDeletion d = deletions.rows.get(id);
+    assertThat(deletions.saves).isEqualTo(1);
     assertThat(d.state()).isEqualTo(AccountDeletionState.STALLED);
     assertThat(d.retryCount()).isEqualTo(1);
     assertThat(d.lastRetryAt()).isEqualTo(deadline);
@@ -133,8 +134,10 @@ class ReconcileAccountDeletionHandlerTest {
     runAt(escalation.minusMillis(1));
     assertThat(metrics.escalations).isZero();
 
+    int saves = deletions.saves;
     ReconcileOutcome o = runAt(escalation);
     assertThat(o.escalated()).isTrue();
+    assertThat(deletions.saves).isEqualTo(saves + 1);
     assertThat(o.legalDeadlineAt()).isEqualTo(T0.plus(Duration.ofDays(30)));
     AccountDeletion d = deletions.rows.get(id);
     assertThat(metrics.escalations).isEqualTo(1);

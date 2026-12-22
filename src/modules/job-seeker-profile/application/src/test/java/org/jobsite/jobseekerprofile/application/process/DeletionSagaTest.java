@@ -135,4 +135,14 @@ class DeletionSagaTest {
     assertThat(start.eventType()).isEqualTo(AccountDeletionRequested.class);
     assertThat(ack.eventType()).isEqualTo(SeekerDataPurged.class);
   }
+
+  @Test
+  void everyRecordedAckIsSaved() {
+    start.handle(envelope(id, new AccountDeletionRequested(id, T0)));
+    int saves = deletions.saves;
+    ack(PurgeContext.CVA);
+    assertThat(deletions.saves).isEqualTo(saves + 1);
+    ack(PurgeContext.MR);
+    assertThat(deletions.saves).isEqualTo(saves + 2);
+  }
 }
