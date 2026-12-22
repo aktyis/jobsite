@@ -44,11 +44,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * K-47 nested ask (a query asked inside a handler) under both transaction managers the host can
- * have: a plain {@link DataSourceTransactionManager} and Spring Boot's {@link JpaTransactionManager}
- * with {@code HibernateJpaDialect}, which cannot create savepoints (the T-SYS-33 defect: 500 with
- * {@code NestedTransactionNotSupportedException}). Semantics kept under both: the callee joins the
- * caller's transaction and context, sees its uncommitted rows, leaves no JDBC writes behind and
- * does not mark the caller rollback-only.
+ * have: a plain {@link DataSourceTransactionManager} and Spring Boot's {@link
+ * JpaTransactionManager} with {@code HibernateJpaDialect}, which cannot create savepoints (the
+ * T-SYS-33 defect: 500 with {@code NestedTransactionNotSupportedException}). Semantics kept under
+ * both: the callee joins the caller's transaction and context, sees its uncommitted rows, leaves no
+ * JDBC writes behind and does not mark the caller rollback-only.
  */
 class NestedQueryTransactionManagersIT {
 
@@ -76,7 +76,9 @@ class NestedQueryTransactionManagersIT {
     }
   }
 
-  /** Caller: inserts {@code id}, then runs {@code body} inside its handler and returns its result. */
+  /**
+   * Caller: inserts {@code id}, then runs {@code body} inside its handler and returns its result.
+   */
   record Insert(UUID id, Mode mode) implements Command<Boolean> {}
 
   enum Mode {
@@ -152,8 +154,7 @@ class NestedQueryTransactionManagersIT {
     StaticListableBeanFactory beans = new StaticListableBeanFactory();
     beans.addBean(
         "caller",
-        new HandlerSet(
-            CALLER, List.of(command(Insert.class, this::caller)), List.of(), List.of()));
+        new HandlerSet(CALLER, List.of(command(Insert.class, this::caller)), List.of(), List.of()));
     beans.addBean(
         "callee",
         new HandlerSet(
@@ -179,7 +180,7 @@ class NestedQueryTransactionManagersIT {
             beans.getBeanProvider(HandlerSet.class), () -> Set.of(CALLER, CALLEE));
     queryBus =
         new TransactionalQueryBus(
-            provider, transactions, scope, () -> ADMIN, UUID::randomUUID);
+            provider, transactions, dataSource, scope, () -> ADMIN, UUID::randomUUID);
     commandBus =
         new TransactionalCommandBus(provider, transactions, scope, () -> ADMIN, UUID::randomUUID);
   }
@@ -218,16 +219,19 @@ class NestedQueryTransactionManagersIT {
 
   private void insert(UUID id) {
     // JdbcClient over the DataSource: uses the transaction-bound connection under both managers
-    JdbcClient.create(dataSource).sql("INSERT INTO " + TABLE + " (id) VALUES (?)").param(id).update();
+    JdbcClient.create(dataSource)
+        .sql("INSERT INTO " + TABLE + " (id) VALUES (?)")
+        .param(id)
+        .update();
   }
 
   private boolean exists(UUID id) {
     seenByCallee = scope.current().context();
     return JdbcClient.create(dataSource)
-        .sql("SELECT count(*) FROM " + TABLE + " WHERE id = ?")
-        .param(id)
-        .query(Long.class)
-        .single()
+            .sql("SELECT count(*) FROM " + TABLE + " WHERE id = ?")
+            .param(id)
+            .query(Long.class)
+            .single()
         > 0;
   }
 

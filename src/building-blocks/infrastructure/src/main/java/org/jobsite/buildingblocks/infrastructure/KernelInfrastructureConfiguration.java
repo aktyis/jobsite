@@ -121,10 +121,11 @@ public class KernelInfrastructureConfiguration {
   TransactionalQueryBus queryBus(
       HandlerRegistryProvider handlers,
       PlatformTransactionManager transactions,
+      DataSource dataSource,
       ExecutionScope scope,
       CurrentUser currentUser,
       IdGenerator ids) {
-    return new TransactionalQueryBus(handlers, transactions, scope, currentUser, ids);
+    return new TransactionalQueryBus(handlers, transactions, dataSource, scope, currentUser, ids);
   }
 
   @Bean
