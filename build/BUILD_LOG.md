@@ -274,3 +274,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-09 unlock tests fixed (e62720c, 84/84 acc, re-locked 644 files); orchestrator verified locked/all PASS, mutation 564/695 (81%, Core gate >=80); code-reviewer + architect dispatched
 - 2026-12-23 BC-09 reviews: arch no module blocker (B1 host import, B2 UpstreamStandIns CVA duplicate descriptor -> needs unlock at integration), S1-S5; code 1B (renormalization queue no claim/status guards)/4S/8N; fix loop + unlock recheck dispatched
 - 2026-12-23 BC-09 fix loop 1 done (0c21e17): orchestrator verified locked/arch/all PASS, mutation 636/696 (91%); merged to main; deferrals P3-BC09-DEFER/INTEG
+- 2026-12-23 human approved UpstreamStandIns unlock (P3-W4-UNLOCK); wave 4 integration-engineer dispatched (worktree wave4-integration from main 09e8bf4)
