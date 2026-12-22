@@ -68,7 +68,7 @@ class FieldLengthTest {
                     null,
                     "IT",
                     "S",
-                    new Address("Gaza", "x".repeat(129), null),
+                    new Address("Gaza", "x".repeat(101), null),
                     null,
                     TestActors.employerOwner(owner))),
         "locality");
@@ -82,7 +82,7 @@ class FieldLengthTest {
                 new CompleteRegistrationStep2Command(
                     unknown,
                     null,
-                    "x".repeat(65),
+                    "x".repeat(101),
                     "S",
                     null,
                     null,
