@@ -14,4 +14,5 @@ dependencies {
   testImplementation(project(":building-blocks-testing"))
   testImplementation(project(":job-seeker-profile-infrastructure"))
   testImplementation(project(":content-contracts"))
+  testImplementation(project(":identity-access-contracts"))
 }
