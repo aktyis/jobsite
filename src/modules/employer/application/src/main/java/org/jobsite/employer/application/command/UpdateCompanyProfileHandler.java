@@ -8,6 +8,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.employer.domain.model.CompanyProfile;
 import org.jobsite.employer.domain.model.Employer;
 import org.jobsite.employer.domain.model.EmployerErrors;
+import org.jobsite.employer.domain.model.FieldLimits;
 import org.jobsite.employer.domain.port.TaxonomyReader;
 import org.jobsite.employer.domain.repository.EmployerRepository;
 
@@ -35,6 +36,17 @@ public final class UpdateCompanyProfileHandler
 
   @Override
   public Result<Void> handle(UpdateCompanyProfileCommand c) {
+    Result<Void> lengths =
+        FieldLimits.checkProfile(
+            c.name(),
+            c.description(),
+            c.industryCode(),
+            c.companySizeCode(),
+            c.address(),
+            c.website());
+    if (lengths.isFailure()) {
+      return lengths;
+    }
     Result<Employer> loaded = Employers.loadAsOwner(employers, c.id(), c.actor());
     if (loaded.isFailure()) {
       return Result.failure(loaded.error());

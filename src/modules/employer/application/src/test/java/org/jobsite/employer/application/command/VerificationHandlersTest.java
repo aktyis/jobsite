@@ -55,8 +55,50 @@ class VerificationHandlersTest {
           assertThat(c.employerId()).isEqualTo(employer.id());
           assertThat(c.companyIdentity()).isEqualTo(employer.companyIdentity());
           assertThat(c.mobile()).isEqualTo(employer.contact().mobile());
+          assertThat(c.leaseUntil()).isEqualTo(clock.instant().plusSeconds(60));
         });
     assertThat(requests.leases).containsExactly(Duration.ofSeconds(60));
+  }
+
+  @Test
+  void claimSkipsARequestWhoseEmployerIsMissing() {
+    requests.add(
+        VerificationRequest.open(
+            new VerificationRequestId(UUID.randomUUID()),
+            new org.jobsite.buildingblocks.sharedkernel.EmployerId(UUID.randomUUID()),
+            Fixtures.T0));
+
+    assertThat(
+            new ClaimAutoCheckBatchHandler(requests, employers, 20, Duration.ofSeconds(60), clock)
+                .handle(new ClaimAutoCheckBatchCommand())
+                .value())
+        .extracting(ClaimedAutoCheck::requestId)
+        .containsExactly(request.id());
+  }
+
+  @Test
+  void aLateRecordOnARequestThatLeftAutoCheckIsRefused() {
+    RecordAutoCheckResultHandler handler =
+        new RecordAutoCheckResultHandler(requests, events, clock);
+    RegistryCheckResult unavailable =
+        new RegistryCheckResult(
+            CheckOutcome.UNAVAILABLE,
+            CheckOutcome.UNAVAILABLE,
+            CheckOutcome.UNAVAILABLE,
+            clock.instant());
+    assertThat(handler.handle(new RecordAutoCheckResultCommand(request.id(), unavailable)).value())
+        .isEqualTo(VerificationState.MANUAL_REVIEW);
+    int saves = requests.saves;
+    events.clear();
+
+    var late = handler.handle(new RecordAutoCheckResultCommand(request.id(), allMatch()));
+
+    assertThat(late).isNotNull();
+    assertThat(late.isFailure()).isTrue();
+    assertThat(late.error().code()).isEqualTo("EMPLOYER_VERIFICATION_INVALID_TRANSITION");
+    assertThat(request.state()).isEqualTo(VerificationState.MANUAL_REVIEW);
+    assertThat(requests.saves).isEqualTo(saves);
+    assertThat(events.events()).isEmpty();
   }
 
   @Test

@@ -9,6 +9,7 @@ import org.jobsite.employer.domain.model.CompanyDocument;
 import org.jobsite.employer.domain.model.CompanyFilePurpose;
 import org.jobsite.employer.domain.model.Employer;
 import org.jobsite.employer.domain.model.EmployerErrors;
+import org.jobsite.employer.domain.model.FieldLimits;
 import org.jobsite.employer.domain.port.DocumentStore;
 import org.jobsite.employer.domain.repository.EmployerRepository;
 
@@ -30,6 +31,11 @@ public final class UploadCompanyDocumentHandler
 
   @Override
   public Result<DocumentId> handle(UploadCompanyDocumentCommand c) {
+    Result<Void> length =
+        FieldLimits.check("displayName", c.displayName(), FieldLimits.DISPLAY_NAME);
+    if (length.isFailure()) {
+      return Result.failure(length.error());
+    }
     Result<Employer> loaded = Employers.loadAsOwner(media.employers(), c.id(), c.actor());
     if (loaded.isFailure()) {
       return Result.failure(loaded.error());

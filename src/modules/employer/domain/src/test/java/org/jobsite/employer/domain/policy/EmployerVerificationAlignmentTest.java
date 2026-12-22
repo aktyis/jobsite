@@ -85,4 +85,97 @@ class EmployerVerificationAlignmentTest {
     assertThat(e.verificationStatus()).isEqualTo(VerificationStatus.UNVERIFIED);
     assertThat(EmployerVerificationAlignment.align(e, r, SYNC)).isFalse();
   }
+
+  /** REVOKED employer with an open second request in MANUAL_REVIEW, already synced to PENDING. */
+  private VerificationRequest reverifiedInManualReview(Employer e) {
+    VerificationRequest r1 = verified(e);
+    EmployerVerificationAlignment.align(e, r1, SYNC);
+    e.revokeVerification("fraud", SYNC);
+    e.pullDomainEvents();
+    VerificationRequest r2 =
+        VerificationRequest.open(new VerificationRequestId(UUID.randomUUID()), e.id(), SYNC);
+    assertThat(EmployerVerificationAlignment.align(e, r2, SYNC)).isTrue();
+    assertThat(e.verificationStatus()).isEqualTo(VerificationStatus.PENDING);
+    assertThat(e.lastAppliedVerificationRequestId())
+        .as("pending is not an applied outcome")
+        .isEqualTo(r1.id());
+    r2.recordAutoCheckResult(
+        new RegistryCheckResult(
+            CheckOutcome.UNAVAILABLE, CheckOutcome.MATCH, CheckOutcome.MATCH, SYNC),
+        SYNC);
+    return r2;
+  }
+
+  @Test
+  void reverificationThenApprovalVerifiesTheEmployerOnce() {
+    Employer e = Employers.active(owner);
+    VerificationRequest r2 = reverifiedInManualReview(e);
+    Instant later = SYNC.plus(Duration.ofHours(1));
+
+    r2.approve(Employers.user(), later);
+
+    assertThat(EmployerVerificationAlignment.align(e, r2, later)).isTrue();
+    assertThat(e.verificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+    assertThat(e.verificationMethod()).isEqualTo(VerificationMethod.MANUAL);
+    assertThat(e.verifiedAt()).isEqualTo(later);
+    assertThat(e.lastAppliedVerificationRequestId()).isEqualTo(r2.id());
+    assertThat(e.pullDomainEvents()).singleElement().isInstanceOf(EmployerEvent.Verified.class);
+    assertThat(EmployerVerificationAlignment.align(e, r2, later)).isFalse();
+  }
+
+  @Test
+  void reverificationThenRejectionMakesTheEmployerUnverified() {
+    Employer e = Employers.active(owner);
+    VerificationRequest r2 = reverifiedInManualReview(e);
+
+    r2.reject(Employers.user(), "documents invalid", SYNC);
+
+    assertThat(EmployerVerificationAlignment.align(e, r2, SYNC)).isTrue();
+    assertThat(e.verificationStatus()).isEqualTo(VerificationStatus.UNVERIFIED);
+    assertThat(e.lastAppliedVerificationRequestId()).isEqualTo(r2.id());
+    assertThat(EmployerVerificationAlignment.align(e, r2, SYNC)).isFalse();
+  }
+
+  @Test
+  void aPendingEmployerWhoseAppliedRequestIsTerminalIsRealigned() {
+    Employer e = Employers.active(owner);
+    VerificationRequest r = verified(e);
+    EmployerVerificationAlignment.align(e, r, SYNC);
+    Employer stale =
+        Employer.rehydrate(e.id(), e.version(), withStatus(e.state(), VerificationStatus.PENDING));
+
+    assertThat(EmployerVerificationAlignment.align(stale, r, SYNC)).isTrue();
+    assertThat(stale.verificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+  }
+
+  @Test
+  void anOpenRequestNeverDowngradesAVerifiedEmployer() {
+    Employer e = Employers.active(owner);
+    EmployerVerificationAlignment.align(e, verified(e), SYNC);
+    VerificationRequest stray =
+        VerificationRequest.open(new VerificationRequestId(UUID.randomUUID()), e.id(), SYNC);
+
+    assertThat(EmployerVerificationAlignment.align(e, stray, SYNC)).isFalse();
+    assertThat(e.verificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+  }
+
+  private static Employer.State withStatus(Employer.State s, VerificationStatus status) {
+    return new Employer.State(
+        s.companyIdentity(),
+        s.contact(),
+        s.preferredLanguage(),
+        s.registrationStep(),
+        s.status(),
+        s.statusReason(),
+        status,
+        s.verificationMethod(),
+        s.verifiedAt(),
+        s.lastAppliedVerificationRequestId(),
+        s.profile(),
+        s.logo(),
+        s.images(),
+        s.documents(),
+        s.members(),
+        s.registeredAt());
+  }
 }

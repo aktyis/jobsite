@@ -59,6 +59,10 @@ final class Fixtures {
   static final class Employers implements EmployerRepository {
     final Map<EmployerId, Employer> byId = new LinkedHashMap<>();
     int saves;
+    RuntimeException throwOnSave;
+    org.jobsite.buildingblocks.domain.Error failSave;
+    RuntimeException throwOnAdd;
+    org.jobsite.buildingblocks.domain.Error failAdd;
 
     Employer put(Employer e) {
       byId.put(e.id(), e);
@@ -88,12 +92,24 @@ final class Fixtures {
 
     @Override
     public Result<Void> add(Employer employer) {
+      if (throwOnAdd != null) {
+        throw throwOnAdd;
+      }
+      if (failAdd != null) {
+        return Result.failure(failAdd);
+      }
       byId.put(employer.id(), employer);
       return Result.success();
     }
 
     @Override
     public Result<Void> save(Employer employer) {
+      if (throwOnSave != null) {
+        throw throwOnSave;
+      }
+      if (failSave != null) {
+        return Result.failure(failSave);
+      }
       saves++;
       byId.put(employer.id(), employer);
       return Result.success();
@@ -108,6 +124,9 @@ final class Fixtures {
   static final class Requests implements VerificationRequestRepository {
     final Map<VerificationRequestId, VerificationRequest> byId = new LinkedHashMap<>();
     final List<Duration> leases = new ArrayList<>();
+    int saves;
+    org.jobsite.buildingblocks.domain.Error failAdd;
+    boolean hideFromReads;
 
     @Override
     public Optional<VerificationRequest> findById(VerificationRequestId id) {
@@ -116,6 +135,9 @@ final class Fixtures {
 
     @Override
     public Optional<VerificationRequest> findOpenByEmployer(EmployerId employerId) {
+      if (hideFromReads) {
+        return Optional.empty();
+      }
       return byId.values().stream()
           .filter(r -> r.employerId().equals(employerId) && r.state().isOpen())
           .findFirst();
@@ -123,6 +145,9 @@ final class Fixtures {
 
     @Override
     public Optional<VerificationRequest> findLatestByEmployer(EmployerId employerId) {
+      if (hideFromReads) {
+        return Optional.empty();
+      }
       return byId.values().stream()
           .filter(r -> r.employerId().equals(employerId))
           .max(Comparator.comparing(VerificationRequest::openedAt));
@@ -130,12 +155,16 @@ final class Fixtures {
 
     @Override
     public Result<Void> add(VerificationRequest request) {
+      if (failAdd != null) {
+        return Result.failure(failAdd);
+      }
       byId.put(request.id(), request);
       return Result.success();
     }
 
     @Override
     public Result<Void> save(VerificationRequest request) {
+      saves++;
       byId.put(request.id(), request);
       return Result.success();
     }
@@ -157,11 +186,14 @@ final class Fixtures {
 
   static final class Iam implements IdentityProvisioning {
     final List<String> calls = new ArrayList<>();
+    org.jobsite.buildingblocks.domain.Error failRevoke;
+    char[] passwordSeen;
 
     @Override
     public Result<UserAccountId> createEmployerOwnerAccount(
         String email, String mobileE164, char[] password, Language preferredLanguage) {
       calls.add("create");
+      passwordSeen = password;
       return Result.success(new UserAccountId(UUID.randomUUID()));
     }
 
@@ -180,7 +212,7 @@ final class Fixtures {
     @Override
     public Result<Void> revokeEmployerRole(UserAccountId target, MembershipRole role) {
       calls.add("revoke:" + role);
-      return Result.success();
+      return failRevoke == null ? Result.success() : Result.failure(failRevoke);
     }
   }
 }

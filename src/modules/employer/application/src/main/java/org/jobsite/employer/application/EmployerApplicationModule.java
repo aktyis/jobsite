@@ -199,7 +199,8 @@ public final class EmployerApplicationModule {
         commands,
         new AutomaticVerificationService(
             d.registry(), d.registryExecutor(), d.settings().registryTimeout(), d.clock()),
-        d.ids());
+        d.ids(),
+        d.clock());
   }
 
   public static VerificationStatusReconciler reconciler(

@@ -75,6 +75,8 @@ jobsite:
     # BC-06 content (Foundations §7.3): the stub serves the bundled seed content;
     # go-live sets cms (JOBSITE_CONTENT_READER) plus the cms.* values below.
     content-reader: ${JOBSITE_CONTENT_READER:stub}
+    # BC-05 (TD D9): no government registry is connected in Phase 1; every check is UNAVAILABLE.
+    government-registry: stub
   storage:
     root: ${JOBSITE_STORAGE_ROOT:./data/documents}
   document-language:
@@ -84,6 +86,19 @@ jobsite:
   # BC-06 content (package §11, slice plan rule 7). The prod profile refuses a localhost
   # public-base-url; with content-reader=cms the CMS URL, token and webhook secret (>= 16 bytes)
   # come from the environment.
+  # BC-05 employer (package §9.1, §11; Saga §3.1). The claim lease must outlast one claimed
+  # request's checks (the worker skips requests whose lease ran out, review S2). registry-timeout
+  # bounds each registry check; a real adapter must use connect/read timeouts no longer than it.
+  employer:
+    verification:
+      auto-check-delay: PT5S
+      auto-check-batch: 20
+      reconcile-interval: PT5M
+      registry-timeout: PT3S
+      claim-lease: PT60S
+    signed-url-ttl: PT5M
+    contact-url: /contact
+    recovery-url: /account/recovery
   content:
     public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
     cache-ttl: 60s

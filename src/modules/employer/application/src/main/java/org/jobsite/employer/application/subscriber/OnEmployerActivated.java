@@ -38,7 +38,9 @@ public final class OnEmployerActivated implements IntegrationEventHandler<Employ
   @Override
   public Result<Void> handle(EventEnvelope<EmployerActivated> envelope) {
     var employerId = envelope.payload().employerId();
-    if (requests.findOpenByEmployer(employerId).isPresent()) {
+    // A re-delivered #20 after the first request closed must not open a second one (review S5);
+    // later requests come only from the OWNER's re-verification.
+    if (requests.findLatestByEmployer(employerId).isPresent()) {
       return Result.success();
     }
     Result<Void> added =

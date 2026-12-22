@@ -23,15 +23,14 @@ public final class EmployerVerificationAlignment {
       if (employer.verificationStatus() == VerificationStatus.PENDING) {
         return false;
       }
-      employer.markPending(latest.id());
-      return true;
+      return employer.markPending().isSuccess();
     }
-    if (latest.id().equals(employer.lastAppliedVerificationRequestId())) {
+    if (latest.id().equals(employer.lastAppliedVerificationRequestId())
+        && employer.verificationStatus() != VerificationStatus.PENDING) {
       return false;
     }
     if (latest.state() == VerificationState.REJECTED) {
-      employer.markVerificationRejected(latest.id());
-      return true;
+      return employer.markVerificationRejected(latest.id()).isSuccess();
     }
     return employer.status() == EmployerStatus.ACTIVE
         && employer.markVerified(latest.method(), latest.id(), now).isSuccess();

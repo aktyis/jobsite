@@ -42,8 +42,8 @@ import org.jobsite.employer.domain.model.VerificationRequestId;
 import org.jobsite.employer.domain.model.VerificationStatus;
 import org.jobsite.employer.domain.repository.EmployerRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
  * {@link EmployerRepository} on plain JDBC over the {@code employer} schema. Optimistic locking by
@@ -283,8 +283,8 @@ public final class JdbcEmployerRepository implements EmployerRepository {
                   + " WHERE id = :id AND version = :version");
       int updated = bind(spec, employer).param("version", employer.version()).update();
       if (updated == 0) {
-        throw new ObjectOptimisticLockingFailureException(
-            Employer.class, employer.id().value().toString());
+        throw new OptimisticLockingFailureException(
+            "Employer " + employer.id().value().toString() + " was changed concurrently");
       }
       Set<UUID> existingMembers =
           new HashSet<>(

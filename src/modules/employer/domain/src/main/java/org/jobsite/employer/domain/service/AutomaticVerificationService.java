@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jobsite.employer.domain.model.CheckOutcome;
@@ -52,9 +54,30 @@ public final class AutomaticVerificationService {
     return CompletableFuture.completedFuture(CheckOutcome.UNAVAILABLE);
   }
 
+  /**
+   * Runs {@code call} on the registry executor, bounded by the timeout. A call that is rejected by
+   * a saturated executor is {@code UNAVAILABLE} without running on the caller's thread; on timeout
+   * the call is cancelled (interrupted) so the pool thread is freed (Q-BC05-P10b).
+   */
   private CompletableFuture<CheckOutcome> async(Supplier<CheckOutcome> call) {
-    return CompletableFuture.supplyAsync(call, executor)
+    CompletableFuture<CheckOutcome> outcome = new CompletableFuture<>();
+    FutureTask<Void> task =
+        new FutureTask<>(
+            () -> {
+              try {
+                outcome.complete(call.get());
+              } catch (RuntimeException e) {
+                outcome.complete(CheckOutcome.UNAVAILABLE);
+              }
+            },
+            null);
+    try {
+      executor.execute(task);
+    } catch (RejectedExecutionException e) {
+      return unavailable();
+    }
+    return outcome
         .completeOnTimeout(CheckOutcome.UNAVAILABLE, timeout.toMillis(), TimeUnit.MILLISECONDS)
-        .exceptionally(e -> CheckOutcome.UNAVAILABLE);
+        .whenComplete((v, e) -> task.cancel(true));
   }
 }
