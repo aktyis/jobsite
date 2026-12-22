@@ -271,3 +271,6 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-10 mutation audit REQUEST_CHANGES minor (15 GAP/1 EQ/49 ACC, 3f3fff9; builder's 'pit ignores unit tests' claim was wrong: pitUnit source set exists); GAP unit tests sent to builder
 - 2026-12-22 BC-10 mutation GAP tests merged (e332041); orchestrator verified locked/all PASS, mutation 304/314 (96%); BC-10 DONE-pending-G-W4 (integration open: P3-BC10-INTEG)
 - 2026-12-23 BC-09 builder done (41edd90): build/arch/integration/locked PASS; 81/84 acceptance, 3 locked-test defects; human approved unlock; test-designer dispatched (P3-BC09-UNLOCK)
+- 2026-12-23 BC-09 unlock tests fixed (e62720c, 84/84 acc, re-locked 644 files); orchestrator verified locked/all PASS, mutation 564/695 (81%, Core gate >=80); code-reviewer + architect dispatched
+- 2026-12-23 BC-09 reviews: arch no module blocker (B1 host import, B2 UpstreamStandIns CVA duplicate descriptor -> needs unlock at integration), S1-S5; code 1B (renormalization queue no claim/status guards)/4S/8N; fix loop + unlock recheck dispatched
+- 2026-12-23 BC-09 fix loop 1 done (0c21e17): orchestrator verified locked/arch/all PASS, mutation 636/696 (91%); merged to main; deferrals P3-BC09-DEFER/INTEG
