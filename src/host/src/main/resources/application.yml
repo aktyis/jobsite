@@ -22,9 +22,11 @@ spring:
     multipart:
       # Transport ceiling only (Foundations §7.2). Above the 5 MB BC-02 CSV limit so an oversize
       # import reaches the module and answers 413 TAXONOMY_CSV_TOO_LARGE (BC-02 tests review S-2);
-      # per-purpose upload limits stay with BC-03 uploadPolicy.
-      max-file-size: 8MB
-      max-request-size: 9MB
+      # per-purpose upload limits stay with BC-03 uploadPolicy. 10 MB covers the BC-08 partner
+      # import file limit jobsite.partner.import.max-bytes (Q-BC08-P04), so BC-08 answers 413
+      # PARTNER_INTEGRATION_FILE_TOO_LARGE itself.
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 management:
   # questions.md §N Q-SAGA-02: actuator (incl. the inbox dead-letter tool, ADMIN + MFA) runs on its
