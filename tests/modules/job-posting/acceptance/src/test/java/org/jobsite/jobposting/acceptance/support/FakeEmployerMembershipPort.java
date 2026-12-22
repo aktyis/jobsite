@@ -13,8 +13,8 @@ import org.jobsite.jobposting.domain.port.EmployerMembershipPort;
 
 /**
  * Fake {@link EmployerMembershipPort} (plan S1): user account → (employer, role). Every lookup is
- * recorded, so a test can observe which account the handler resolved (T-BC07-A26) without a
- * Mockito verify.
+ * recorded, so a test can observe which account the handler resolved (T-BC07-A26) without a Mockito
+ * verify.
  */
 public final class FakeEmployerMembershipPort implements EmployerMembershipPort {
 
@@ -29,7 +29,8 @@ public final class FakeEmployerMembershipPort implements EmployerMembershipPort 
 
   public synchronized void add(UserAccountId user, EmployerId employer, String role) {
     members.put(
-        Objects.requireNonNull(user), new EmployerMembership(Objects.requireNonNull(employer), role));
+        Objects.requireNonNull(user),
+        new EmployerMembership(Objects.requireNonNull(employer), role));
   }
 
   public synchronized void remove(UserAccountId user) {

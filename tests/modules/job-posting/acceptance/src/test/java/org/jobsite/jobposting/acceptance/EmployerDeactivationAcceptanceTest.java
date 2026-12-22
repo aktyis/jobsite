@@ -22,10 +22,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Slice S9 (SAGA-DC-1) — #21d EmployerDeactivated: the subscriber records one pause task per
- * ACTIVE posting; {@code EmployerPostingPauseWorker} pauses one posting per transaction. "Per
- * transaction" is read from the tracked units of {@code InMemoryJobPostingRepository}: every
- * top-level send of the worker and every delivery is one unit.
+ * Slice S9 (SAGA-DC-1) — #21d EmployerDeactivated: the subscriber records one pause task per ACTIVE
+ * posting; {@code EmployerPostingPauseWorker} pauses one posting per transaction. "Per transaction"
+ * is read from the tracked units of {@code InMemoryJobPostingRepository}: every top-level send of
+ * the worker and every delivery is one unit.
  */
 @Tag("BC-07")
 class EmployerDeactivationAcceptanceTest {
@@ -79,8 +79,7 @@ class EmployerDeactivationAcceptanceTest {
     List<Unit> writing = h.postings.units().stream().filter(u -> !u.written().isEmpty()).toList();
     assertThat(writing).hasSize(3);
     assertThat(writing).allSatisfy(u -> assertThat(u.written()).hasSize(1));
-    assertThat(writing.stream().map(u -> u.written().get(0)))
-        .containsExactlyInAnyOrder(a1, a2, a3);
+    assertThat(writing.stream().map(u -> u.written().get(0))).containsExactlyInAnyOrder(a1, a2, a3);
     assertThat(h.events.eventsOfType(JobPaused.class))
         .containsExactlyInAnyOrder(new JobPaused(a1), new JobPaused(a2), new JobPaused(a3));
     assertThat(h.events.events()).hasSize(3);
@@ -216,6 +215,7 @@ class EmployerDeactivationAcceptanceTest {
     assertThat(results).isEmpty();
     assertThat(h.view(id).status()).isEqualTo("PAUSED");
     assertThat(h.events.events()).isEmpty();
-    assertThat(h.history(id)).allSatisfy(c -> assertThat(String.valueOf(c.reason())).doesNotContain("Khalil"));
+    assertThat(h.history(id))
+        .allSatisfy(c -> assertThat(String.valueOf(c.reason())).doesNotContain("Khalil"));
   }
 }

@@ -79,7 +79,8 @@ class JsonLdAndComplianceAcceptanceTest {
       "T-BC07-A17 AC-BC07-06 findSchemaOrgJsonLd on ACTIVE + PUBLIC -> Schema.org JobPosting JSON-LD (@context schema.org, @type JobPosting, title, datePosted, validThrough, employmentType per G-XQ-38 TRAINING->INTERN, hiringOrganization.name from BC-05); PRIVATE, PAUSED, DRAFT and unknown -> empty")
   void jsonLd() throws Exception {
     Emp e = h.givenEmployer();
-    JobPostingId id = h.givenActive(e, h.details().title("Apprentice").contractType(ContractType.TRAINING));
+    JobPostingId id =
+        h.givenActive(e, h.details().title("Apprentice").contractType(ContractType.TRAINING));
     JobPostingId privateOne = h.givenActive(e);
     assertSuccess(
         h.bus.send(
@@ -118,12 +119,15 @@ class JsonLdAndComplianceAcceptanceTest {
             ContractType.PROJECT_BASED, "CONTRACTOR");
     for (Map.Entry<ContractType, String> m : expected.entrySet()) {
       JobPostingId id = h.givenActive(e, h.details().contractType(m.getKey()));
-      assertThat(texts(jsonLdOf(id).path("employmentType"))).as(m.getKey().name()).containsExactly(m.getValue());
+      assertThat(texts(jsonLdOf(id).path("employmentType")))
+          .as(m.getKey().name())
+          .containsExactly(m.getValue());
     }
 
     JobPostingId partner = h.givenPartnerPosting("R-1");
     JsonNode doc = jsonLdOf(partner);
-    assertThat(doc.path("hiringOrganization").path("name").asText()).isEqualTo("Partner Trading Co");
+    assertThat(doc.path("hiringOrganization").path("name").asText())
+        .isEqualTo("Partner Trading Co");
     assertThat(doc.path("identifier").toString()).contains("R-1");
     assertThat(doc.path("url").asText()).isEqualTo("https://samplejobsite.ps/jobs/R-1");
   }
@@ -140,10 +144,11 @@ class JsonLdAndComplianceAcceptanceTest {
     assertThat(r.violations())
         .extracting(ComplianceViolationView::field)
         .containsExactlyInAnyOrder("url", "validThrough");
-    assertThat(r.violations()).allSatisfy(v -> {
-      assertThat(v.rule()).isNotBlank();
-      assertThat(v.message()).isNotBlank();
-    });
+    assertThat(r.violations())
+        .allSatisfy(v -> {
+          assertThat(v.rule()).isNotBlank();
+          assertThat(v.message()).isNotBlank();
+        });
     ComplianceResultView ok = h.compliance.check(h.canonical("R-10"));
     assertThat(ok.compliant()).isTrue();
     assertThat(ok.violations()).isEmpty();
@@ -176,7 +181,10 @@ class JsonLdAndComplianceAcceptanceTest {
     Canonical nowhere = Canonical.compliant("R-12", h.today());
     nowhere.jobLocation = null;
     assertThat(h.compliance.check(nowhere.build()).compliant()).isFalse();
-    assertThat(h.compliance.check(Canonical.compliant("R-13", h.today()).telecommute().build()).compliant())
+    assertThat(
+            h.compliance
+                .check(Canonical.compliant("R-13", h.today()).telecommute().build())
+                .compliant())
         .isTrue();
   }
 
@@ -193,11 +201,12 @@ class JsonLdAndComplianceAcceptanceTest {
     assertThat(fields).extracting(StandardFieldView::property).doesNotHaveDuplicates();
     assertThat(fields.stream().map(StandardFieldView::property).collect(Collectors.toSet()))
         .isEqualTo(components);
-    assertThat(fields).allSatisfy(f -> {
-      assertThat(f.schemaOrgProperty()).as(f.property()).isNotBlank();
-      assertThat(f.descriptionEn()).as(f.property()).isNotBlank();
-      assertThat(f.descriptionAr()).as(f.property()).isNotBlank();
-    });
+    assertThat(fields)
+        .allSatisfy(f -> {
+          assertThat(f.schemaOrgProperty()).as(f.property()).isNotBlank();
+          assertThat(f.descriptionEn()).as(f.property()).isNotBlank();
+          assertThat(f.descriptionAr()).as(f.property()).isNotBlank();
+        });
     Map<String, StandardFieldView> byName =
         fields.stream().collect(Collectors.toMap(StandardFieldView::property, f -> f));
     for (String p : PARTNER_REQUIRED) {
@@ -213,7 +222,8 @@ class JsonLdAndComplianceAcceptanceTest {
     assertThat(byName.get("jobLocationType").requiredForPartner())
         .as("jobLocationType partner")
         .isFalse();
-    for (String p : List.of("title", "description", "datePosted", "validThrough", "employmentType")) {
+    for (String p :
+        List.of("title", "description", "datePosted", "validThrough", "employmentType")) {
       assertThat(byName.get(p).requiredForEmployer()).as(p).isTrue();
     }
     for (String p : List.of("hiringOrganizationName", "url", "identifier")) {

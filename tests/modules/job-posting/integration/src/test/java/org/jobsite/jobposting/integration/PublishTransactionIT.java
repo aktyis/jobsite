@@ -40,7 +40,9 @@ class PublishTransactionIT extends JobPostingIntegrationTest {
     try {
       try {
         Result<Void> r = commands.send(new PublishJobPostingCommand(e.actor(), id));
-        assertThat(r.isSuccess()).as("publish must not succeed while the outbox insert fails").isFalse();
+        assertThat(r.isSuccess())
+            .as("publish must not succeed while the outbox insert fails")
+            .isFalse();
       } catch (RuntimeException expected) {
         // the forced database error may surface as an exception from the bus
       }
@@ -77,7 +79,8 @@ class PublishTransactionIT extends JobPostingIntegrationTest {
 
     JsonNode p = outboxPayload("JobPublished", id);
     assertThat(fieldNames(p))
-        .containsExactlyInAnyOrder("jobPostingId", "employerId", "postingSource", "publishedAt", "deadline");
+        .containsExactlyInAnyOrder(
+            "jobPostingId", "employerId", "postingSource", "publishedAt", "deadline");
     assertThat(p.path("jobPostingId").isTextual()).isTrue();
     assertThat(p.path("jobPostingId").asText()).isEqualTo(id.value().toString());
     assertThat(p.path("employerId").asText()).isEqualTo(e.employerId().value().toString());
@@ -116,7 +119,8 @@ class PublishTransactionIT extends JobPostingIntegrationTest {
     assertSuccess(moderation.suspend(id, admin, JobSuspensionReason.LABOR_LAW_VIOLATION, NOTE));
 
     JsonNode p = outboxPayload("JobSuspended", id);
-    assertThat(fieldNames(p)).containsExactlyInAnyOrder("jobPostingId", "reasonCode", "moderatorId");
+    assertThat(fieldNames(p))
+        .containsExactlyInAnyOrder("jobPostingId", "reasonCode", "moderatorId");
     assertThat(p.path("reasonCode").asText()).isEqualTo("LABOR_LAW_VIOLATION");
     assertThat(p.path("moderatorId").asText()).isEqualTo(admin.value().toString());
     assertThat(p.toString()).doesNotContain("Rana").doesNotContain("0599123456");

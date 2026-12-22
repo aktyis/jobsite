@@ -239,8 +239,8 @@ public final class JobPostingHarness {
   }
 
   /**
-   * An EXPIRED posting: deadline tomorrow, published, then the clock moves 2 days on and the
-   * expiry runner runs. Note: moves the shared clock.
+   * An EXPIRED posting: deadline tomorrow, published, then the clock moves 2 days on and the expiry
+   * runner runs. Note: moves the shared clock.
    */
   public JobPostingId givenExpired(Emp e) {
     JobPostingId id = givenActive(e, details().deadline(today().plusDays(1), true));
@@ -308,7 +308,8 @@ public final class JobPostingHarness {
     return deliverTracked(EMPLOYER_DEACTIVATED_SUBSCRIBER, envelope);
   }
 
-  public EventEnvelope<TaxonomyUpdated> taxonomyUpdated(long version, List<TaxonomyChange> changes) {
+  public EventEnvelope<TaxonomyUpdated> taxonomyUpdated(
+      long version, List<TaxonomyChange> changes) {
     return envelopes.envelope(new TaxonomyUpdated(new TaxonomyVersion(version), changes));
   }
 

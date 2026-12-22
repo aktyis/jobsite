@@ -26,10 +26,10 @@ import org.jobsite.taxonomy.contracts.api.TrainingProgramView;
 
 /**
  * Fake of the BC-02 {@link TaxonomyReader} contract with the codes BC-07 needs: skills {@code
- * S-JAVA}, {@code S-SQL}, {@code S-EXCEL} (active) and {@code S-OLD} (retired); occupations
- * {@code OCC-2512} (active) and {@code OCC-0001} (retired); reference lists EDUCATION_LEVEL,
- * GOVERNORATE (attribute {@code region}), LOCALITY, LANGUAGE_LEVEL. Unknown skill codes are not
- * returned by {@code findSkills} (Q-BC07-P10). Methods BC-07 does not call throw.
+ * S-JAVA}, {@code S-SQL}, {@code S-EXCEL} (active) and {@code S-OLD} (retired); occupations {@code
+ * OCC-2512} (active) and {@code OCC-0001} (retired); reference lists EDUCATION_LEVEL, GOVERNORATE
+ * (attribute {@code region}), LOCALITY, LANGUAGE_LEVEL. Unknown skill codes are not returned by
+ * {@code findSkills} (Q-BC07-P10). Methods BC-07 does not call throw.
  */
 public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
@@ -71,7 +71,13 @@ public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
   private static SkillView skill(String code, TaxonomyItemStatus status) {
     return new SkillView(
-        new SkillCode(code), code + " ar", code + " en", SkillType.HARD, status, null, List.of(),
+        new SkillCode(code),
+        code + " ar",
+        code + " en",
+        SkillType.HARD,
+        status,
+        null,
+        List.of(),
         new TaxonomyVersion(1));
   }
 

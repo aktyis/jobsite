@@ -56,18 +56,19 @@ class PartnerImportIT extends JobPostingIntegrationTest {
       "T-BC07-I05 AC-BC07-29 the same JobImportedFromPartner eventId delivered twice: one posting, one outbox JobPublished, one inbox row (PROCESSED); source attribution stored")
   void duplicateDelivery() {
     PartnerId partner = new PartnerId(UUID.randomUUID());
-    EventEnvelope<JobImportedFromPartner> envelope =
-        imported(partner, "I05-1", canonical("I05-1"));
+    EventEnvelope<JobImportedFromPartner> envelope = imported(partner, "I05-1", canonical("I05-1"));
 
     deliver(PARTNER_INTEGRATION, envelope);
-    await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(envelope, IMPORT_HANDLER)));
+    await(Duration.ofSeconds(20))
+        .until(() -> "PROCESSED".equals(inboxStatus(envelope, IMPORT_HANDLER)));
     deliver(PARTNER_INTEGRATION, envelope);
     // barrier: a distinct marker envelope delivered after the duplicate is processed too, so the
     // duplicate has been handled (and dropped) by then
     EventEnvelope<JobImportedFromPartner> marker =
         imported(new PartnerId(UUID.randomUUID()), "I05-marker", canonical("I05-marker"));
     deliver(PARTNER_INTEGRATION, marker);
-    await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(marker, IMPORT_HANDLER)));
+    await(Duration.ofSeconds(20))
+        .until(() -> "PROCESSED".equals(inboxStatus(marker, IMPORT_HANDLER)));
 
     assertThat(postingsOf(partner)).isOne();
     JobPostingId id = new JobPostingId(partnerPostingId(partner, "I05-1"));
@@ -113,7 +114,8 @@ class PartnerImportIT extends JobPostingIntegrationTest {
 
     EventEnvelope<JobImportedFromPartner> good = imported(partner, "I09-2", canonical("I09-2"));
     deliver(PARTNER_INTEGRATION, good);
-    await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(good, IMPORT_HANDLER)));
+    await(Duration.ofSeconds(20))
+        .until(() -> "PROCESSED".equals(inboxStatus(good, IMPORT_HANDLER)));
     assertThat(postingsOf(partner)).isOne();
   }
 }

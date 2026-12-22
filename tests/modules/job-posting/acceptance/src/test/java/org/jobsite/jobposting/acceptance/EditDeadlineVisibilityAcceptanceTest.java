@@ -57,7 +57,8 @@ class EditDeadlineVisibilityAcceptanceTest {
     JobPostingId id = h.givenActive(e);
     h.events.clear();
 
-    assertSuccess(edit(e, id, h.details().title("Lead Java Developer").salary("5000.00", "7000.00")));
+    assertSuccess(
+        edit(e, id, h.details().title("Lead Java Developer").salary("5000.00", "7000.00")));
 
     JobPostingView v = h.view(id);
     assertThat(v.title()).isEqualTo("Lead Java Developer");
@@ -105,8 +106,7 @@ class EditDeadlineVisibilityAcceptanceTest {
   }
 
   @Test
-  @DisplayName(
-      "T-BC07-A06 edit of a PAUSED posting (and of a DRAFT) is saved without any event")
+  @DisplayName("T-BC07-A06 edit of a PAUSED posting (and of a DRAFT) is saved without any event")
   void editWithoutEvent() {
     Emp e = h.givenEmployer();
     JobPostingId paused = h.givenPaused(e);
@@ -171,17 +171,13 @@ class EditDeadlineVisibilityAcceptanceTest {
         () -> h.bus.send(new ExtendDeadlineCommand(intruder, id, h.today().plusDays(90))));
     calls.put(
         "visibility",
-        () ->
-            h.bus.send(
-                new ChangeVisibilityCommand(intruder, id, VisibilityType.PRIVATE, null)));
+        () -> h.bus.send(new ChangeVisibilityCommand(intruder, id, VisibilityType.PRIVATE, null)));
     calls.put("pause", () -> h.bus.send(new PauseJobPostingCommand(intruder, id)));
     calls.put("resume", () -> h.bus.send(new ResumeJobPostingCommand(intruder, id)));
     calls.put("archive", () -> h.bus.send(new ArchiveJobPostingCommand(intruder, id)));
     calls.put(
         "renew",
-        () ->
-            h.bus.send(
-                new RenewJobPostingCommand(intruder, id, h.today().plusDays(90), true)));
+        () -> h.bus.send(new RenewJobPostingCommand(intruder, id, h.today().plusDays(90), true)));
     calls.put("publish", () -> h.publish(b, id));
     calls.put(
         "edit partner posting",
@@ -292,8 +288,7 @@ class EditDeadlineVisibilityAcceptanceTest {
     assertThat(h.view(id).searchable()).isFalse();
 
     assertSuccess(
-        h.bus.send(
-            new ChangeVisibilityCommand(e.actor(), id, VisibilityType.TARGETED, "alumni")));
+        h.bus.send(new ChangeVisibilityCommand(e.actor(), id, VisibilityType.TARGETED, "alumni")));
     assertThat(h.view(id).visibility()).isEqualTo("TARGETED");
     assertThat(h.view(id).visibilityAudience()).isEqualTo("alumni");
     assertThat(h.view(id).searchable()).isFalse();
@@ -314,7 +309,8 @@ class EditDeadlineVisibilityAcceptanceTest {
 
     List<JobUpdated> updated = h.events(JobUpdated.class, id);
     assertThat(updated).hasSize(3);
-    assertThat(updated).allSatisfy(u -> assertThat(u.changedFields()).containsExactly("visibility"));
+    assertThat(updated)
+        .allSatisfy(u -> assertThat(u.changedFields()).containsExactly("visibility"));
     assertThat(h.eventsFor(draft)).isEmpty();
     assertThat(h.view(draft).visibility()).isEqualTo("PRIVATE");
   }

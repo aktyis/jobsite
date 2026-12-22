@@ -67,7 +67,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     assertThat(g.path("title").asText()).isEqualTo(form().title);
     assertThat(g.path("governorate").asText()).isEqualTo(form().governorate);
     assertThat(g.path("deadline").asText()).isEqualTo(form().deadline.toString());
-    assertThat(texts(g.path("requiredSkills"), "skillCode")).containsExactlyInAnyOrder("S-JAVA", "S-SQL");
+    assertThat(texts(g.path("requiredSkills"), "skillCode"))
+        .containsExactlyInAnyOrder("S-JAVA", "S-SQL");
     assertThat(texts(g.path("languageRequirements"), "levelCode"))
         .containsExactlyInAnyOrder("NATIVE", "FLUENT");
     assertThat(g.path("salaryMin").decimalValue()).isEqualByComparingTo("3500");
@@ -89,7 +90,13 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     assertProblem(
         call(
             post(BASE)
-                .header(STUB_HEADER, stubUser(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(UUID.randomUUID()), "EMPLOYER_OWNER", false))
+                .header(
+                    STUB_HEADER,
+                    stubUser(
+                        new org.jobsite.buildingblocks.sharedkernel.UserAccountId(
+                            UUID.randomUUID()),
+                        "EMPLOYER_OWNER",
+                        false))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(form().json())),
         403,
@@ -206,7 +213,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(body));
       assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-      assertThat(body(r).path("visibility").asText()).isEqualTo(objectMapper.readTree(body).path("type").asText());
+      assertThat(body(r).path("visibility").asText())
+          .isEqualTo(objectMapper.readTree(body).path("type").asText());
     }
     assertProblem(
         call(
@@ -233,7 +241,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"newDeadline\":\"" + form().deadline.plusDays(7) + "\"}"));
     assertThat(later.getStatus()).as(later.getContentAsString()).isEqualTo(200);
-    assertThat(body(later).path("deadline").asText()).isEqualTo(form().deadline.plusDays(7).toString());
+    assertThat(body(later).path("deadline").asText())
+        .isEqualTo(form().deadline.plusDays(7).toString());
     assertThat(outboxCount("JobDeadlineExtended", id)).isOne();
   }
 
@@ -243,7 +252,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
   void transitions() throws Exception {
     Emp e = newEmployer();
     JobPostingId draft = createDraft(e, form());
-    MockHttpServletResponse invalid = call(post(path(draft) + "/pause").header(STUB_HEADER, owner(e)));
+    MockHttpServletResponse invalid =
+        call(post(path(draft) + "/pause").header(STUB_HEADER, owner(e)));
     assertProblem(invalid, 409, "JOB_POSTING_INVALID_TRANSITION");
     JsonNode problem = body(invalid);
     assertThat(problem.path("detail").asText() + problem.path("title").asText()).isNotBlank();
@@ -271,7 +281,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
 
     JobPostingId active = createActive(e);
     for (String action : List.of("pause", "resume", "archive")) {
-      MockHttpServletResponse r = call(post(path(active) + "/" + action).header(STUB_HEADER, owner(e)));
+      MockHttpServletResponse r =
+          call(post(path(active) + "/" + action).header(STUB_HEADER, owner(e)));
       assertThat(r.getStatus()).as(action + " " + r.getContentAsString()).isEqualTo(200);
     }
     assertThat(status(active)).isEqualTo("ARCHIVED");
@@ -284,7 +295,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     Emp e = newEmployer();
 
     JobPostingId paused = createActive(e);
-    assertThat(call(post(path(paused) + "/pause").header(STUB_HEADER, owner(e))).getStatus()).isEqualTo(200);
+    assertThat(call(post(path(paused) + "/pause").header(STUB_HEADER, owner(e))).getStatus())
+        .isEqualTo(200);
     jdbc.sql("UPDATE job_posting.job_posting SET contract_type = NULL WHERE id = :id")
         .param("id", paused.value())
         .update();
@@ -295,7 +307,8 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     assertThat(status(paused)).isEqualTo("PAUSED");
 
     JobPostingId expired = createActive(e);
-    jdbc.sql("UPDATE job_posting.job_posting SET status = 'EXPIRED', contract_type = NULL WHERE id = :id")
+    jdbc.sql(
+            "UPDATE job_posting.job_posting SET status = 'EXPIRED', contract_type = NULL WHERE id = :id")
         .param("id", expired.value())
         .update();
     MockHttpServletResponse renew =
@@ -303,8 +316,7 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
             post(path(expired) + "/renew")
                 .header(STUB_HEADER, owner(e))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"newDeadline\":\"" + today().plusDays(60) + "\",\"autoClose\":true}"));
+                .content("{\"newDeadline\":\"" + today().plusDays(60) + "\",\"autoClose\":true}"));
     assertProblem(renew, 422, "JOB_POSTING_SCHEMA_ORG_NONCOMPLIANT");
     assertThat(texts(body(renew).path("violations"), "field")).contains("employmentType");
     assertThat(status(expired)).isEqualTo("EXPIRED");
@@ -319,9 +331,13 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
     JobPostingId id = createActive(e);
     assertSuccess(
         moderation.suspend(
-            id, new AdminId(UUID.randomUUID()), JobSuspensionReason.MISLEADING_OR_FRAUDULENT, "note for admins only"));
+            id,
+            new AdminId(UUID.randomUUID()),
+            JobSuspensionReason.MISLEADING_OR_FRAUDULENT,
+            "note for admins only"));
 
-    MockHttpServletResponse own = call(get(path(id) + "/status-history").header(STUB_HEADER, owner(e)));
+    MockHttpServletResponse own =
+        call(get(path(id) + "/status-history").header(STUB_HEADER, owner(e)));
     assertThat(own.getStatus()).as(own.getContentAsString()).isEqualTo(200);
     assertThat(texts(body(own), "to")).containsExactly("DRAFT", "ACTIVE", "SUSPENDED");
     assertThat(texts(body(own), "reason")).contains("MISLEADING_OR_FRAUDULENT");
@@ -378,7 +394,11 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
             get(BASE)
                 .header(
                     STUB_HEADER,
-                    stubUser(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(UUID.randomUUID()), "ADMIN", false))),
+                    stubUser(
+                        new org.jobsite.buildingblocks.sharedkernel.UserAccountId(
+                            UUID.randomUUID()),
+                        "ADMIN",
+                        false))),
         403,
         "COMMON_MFA_REQUIRED");
     assertProblem(
@@ -386,7 +406,11 @@ class RestEndpointsIT extends JobPostingIntegrationTest {
             get(BASE)
                 .header(
                     STUB_HEADER,
-                    stubUser(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(UUID.randomUUID()), "EMPLOYER_RECRUITER", false))),
+                    stubUser(
+                        new org.jobsite.buildingblocks.sharedkernel.UserAccountId(
+                            UUID.randomUUID()),
+                        "EMPLOYER_RECRUITER",
+                        false))),
         403,
         "JOB_POSTING_NOT_EMPLOYER_MEMBER");
   }

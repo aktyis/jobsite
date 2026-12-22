@@ -55,7 +55,8 @@ class AdminQueriesIT extends JobPostingIntegrationTest {
           .containsExactly(new GroupCountView("FULL_TIME", 999));
       assertThat(
               assertSuccess(
-                  adminReader.countPublished("OCCUPATION", FROM, FROM.plus(Duration.ofMinutes(11)))))
+                  adminReader.countPublished(
+                      "OCCUPATION", FROM, FROM.plus(Duration.ofMinutes(11)))))
           .containsExactly(new GroupCountView(FakeUpstreamTaxonomyReader.DEVELOPER, 10));
 
       jdbc.sql("ANALYZE job_posting.job_posting").update();
@@ -74,7 +75,9 @@ class AdminQueriesIT extends JobPostingIntegrationTest {
       assertThat(String.join("\n", plan)).contains("ix_job_posting_status_published");
     } finally {
       // the copies carry no history, skill or language rows: do not leave them for other tests
-      jdbc.sql("DELETE FROM job_posting.job_posting WHERE published_at >= timestamptz '2001-03-01 00:00:00+00' AND published_at < timestamptz '2001-03-02 00:00:00+00'").update();
+      jdbc.sql(
+              "DELETE FROM job_posting.job_posting WHERE published_at >= timestamptz '2001-03-01 00:00:00+00' AND published_at < timestamptz '2001-03-02 00:00:00+00'")
+          .update();
     }
   }
 
@@ -93,7 +96,10 @@ class AdminQueriesIT extends JobPostingIntegrationTest {
 
     Page<JobPostingAdminSummary> page = adminReader.list(Set.of("SUSPENDED"), 0, 100);
 
-    assertThat(page.items()).extracting(JobPostingAdminSummary::jobPostingId).contains(a).doesNotContain(b);
+    assertThat(page.items())
+        .extracting(JobPostingAdminSummary::jobPostingId)
+        .contains(a)
+        .doesNotContain(b);
     assertThat(page.items()).allSatisfy(s -> assertThat(s.status()).isEqualTo("SUSPENDED"));
     assertThat(page.size()).isEqualTo(100);
     assertThat(page.totalItems()).isGreaterThanOrEqualTo(1);

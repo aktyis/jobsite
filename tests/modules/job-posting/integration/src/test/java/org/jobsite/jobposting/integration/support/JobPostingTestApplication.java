@@ -12,8 +12,8 @@ import org.springframework.context.annotation.Import;
 /**
  * Test composition root of the BC-07 integration tests (Foundations §10.5): the kernel
  * infrastructure as the host imports it, {@code JobPostingModuleConfiguration}, {@code
- * JobPostingApiConfiguration} and fakes of the upstream BC-05 / BC-02 {@code contracts.api}
- * (plan rule 13), on the singleton {@link PostgresTestContainer}.
+ * JobPostingApiConfiguration} and fakes of the upstream BC-05 / BC-02 {@code contracts.api} (plan
+ * rule 13), on the singleton {@link PostgresTestContainer}.
  *
  * <p>This package does NOT enclose the module's packages: repositories, adapters, subscribers,
  * workers and schedulers must be registered by {@code JobPostingModuleConfiguration} itself.

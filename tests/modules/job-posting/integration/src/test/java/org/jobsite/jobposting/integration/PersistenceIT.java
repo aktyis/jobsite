@@ -99,16 +99,21 @@ class PersistenceIT extends JobPostingIntegrationTest {
                 new TaxonomyVersion(900_001),
                 List.of(
                     new TaxonomyChange(
-                        TaxonomyItemType.SKILL, FakeUpstreamTaxonomyReader.SQL, ChangeType.RETIRED))));
+                        TaxonomyItemType.SKILL,
+                        FakeUpstreamTaxonomyReader.SQL,
+                        ChangeType.RETIRED))));
     deliver(new org.jobsite.buildingblocks.application.ModuleId("taxonomy"), envelope);
-    await(Duration.ofSeconds(20)).until(() -> "PROCESSED".equals(inboxStatus(envelope, TAXONOMY_HANDLER)));
+    await(Duration.ofSeconds(20))
+        .until(() -> "PROCESSED".equals(inboxStatus(envelope, TAXONOMY_HANDLER)));
     flagWorker.runOnce();
 
     JobPostingDetailsView details =
         assertSuccess(queries.ask(new GetJobPostingQuery(e.actor(), id)));
     assertThat(details.flaggedCodes())
-        .extracting(FlaggedCodeView::codeType, FlaggedCodeView::code, FlaggedCodeView::retiredInVersion)
-        .contains(org.assertj.core.groups.Tuple.tuple("SKILL", FakeUpstreamTaxonomyReader.SQL, 900_001L));
+        .extracting(
+            FlaggedCodeView::codeType, FlaggedCodeView::code, FlaggedCodeView::retiredInVersion)
+        .contains(
+            org.assertj.core.groups.Tuple.tuple("SKILL", FakeUpstreamTaxonomyReader.SQL, 900_001L));
     assertThat(reader.findById(id).orElseThrow().requiredSkills())
         .extracting(RequiredSkillView::skillCode)
         .contains(FakeUpstreamTaxonomyReader.SQL);
@@ -133,8 +138,8 @@ class PersistenceIT extends JobPostingIntegrationTest {
             + " to_jsonb(p) || jsonb_build_object('id', ?::text))).* FROM job_posting.job_posting p"
             + " WHERE p.id = ?";
 
-    assertThatThrownBy(() ->
-            jdbc.sql(copy).param(1, UUID.randomUUID().toString()).param(2, source).update())
+    assertThatThrownBy(
+            () -> jdbc.sql(copy).param(1, UUID.randomUUID().toString()).param(2, source).update())
         .hasMessageContaining("uq_job_posting_partner_ref");
 
     JobPostingId employerPosting = createDraft(newEmployer(), form());
@@ -148,7 +153,9 @@ class PersistenceIT extends JobPostingIntegrationTest {
           .isOne();
     } finally {
       // a copy without history, skills or languages must not stay for later tests
-      jdbc.sql("DELETE FROM job_posting.job_posting WHERE id = :id").param("id", employerCopy).update();
+      jdbc.sql("DELETE FROM job_posting.job_posting WHERE id = :id")
+          .param("id", employerCopy)
+          .update();
     }
   }
 
