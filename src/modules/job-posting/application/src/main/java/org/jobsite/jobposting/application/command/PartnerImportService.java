@@ -89,6 +89,22 @@ public final class PartnerImportService {
     if (!outcome.value().changed()) {
       return Result.success();
     }
-    return d.postings().save(existing).onSuccess(v -> DomainEvents.publish(d.events(), existing));
+    Result<Void> saved = d.postings().save(existing);
+    if (saved.isFailure()) {
+      return retryable(saved);
+    }
+    DomainEvents.publish(d.events(), existing);
+    return saved;
+  }
+
+  /** A lost optimistic lock is not a verdict on the advert: the inbox retries it (UNAVAILABLE). */
+  private static Result<Void> retryable(Result<Void> failure) {
+    org.jobsite.buildingblocks.domain.Error e = failure.error();
+    if (!JobPostingErrors.CONCURRENT_MODIFICATION.equals(e.code())) {
+      return failure;
+    }
+    return Result.failure(
+        new org.jobsite.buildingblocks.domain.Error(
+            e.code(), e.message(), org.jobsite.buildingblocks.domain.ErrorKind.UNAVAILABLE));
   }
 }

@@ -47,7 +47,7 @@ public final class JobPostingFactory {
       TaxonomyCodeChecker checker) {
     ComplianceResult compliance = spec.check(job, ComplianceContext.PARTNER_SOURCE);
     if (!compliance.compliant()) {
-      return Result.failure(JobPostingErrors.noncompliant(compliance.fields()));
+      return Result.failure(JobPostingErrors.noncompliant(compliance));
     }
     if (!ref.value().equals(job.identifier())) {
       return Result.failure(

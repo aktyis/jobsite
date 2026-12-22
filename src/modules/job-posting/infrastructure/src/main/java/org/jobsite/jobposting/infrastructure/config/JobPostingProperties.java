@@ -12,15 +12,22 @@ public record JobPostingProperties(
   public JobPostingProperties {
     zone = zone == null ? ZoneId.of("Asia/Hebron") : zone;
     expiry = expiry == null ? new Expiry(null, 0) : expiry;
-    employerPause = employerPause == null ? new Batched(null, 0) : employerPause;
-    retiredCodeFlag = retiredCodeFlag == null ? new Batched(null, 0) : retiredCodeFlag;
+    employerPause =
+        withDelay(employerPause == null ? new Batched(null, 0) : employerPause, Duration.ofSeconds(1));
+    retiredCodeFlag =
+        withDelay(
+            retiredCodeFlag == null ? new Batched(null, 0) : retiredCodeFlag, Duration.ofMinutes(1));
+  }
+
+  private static Batched withDelay(Batched b, Duration fallback) {
+    return b.explicitDelay() ? b : new Batched(fallback, b.batch());
   }
 
   /** The hourly expiry job. */
   public record Expiry(String cron, int batch) {
     public Expiry {
       cron = cron == null || cron.isBlank() ? "0 0 * * * *" : cron;
-      batch = batch <= 0 ? 200 : batch;
+      batch = batch <= 0 ? 100 : batch;
     }
 
     public boolean enabled() {
@@ -30,9 +37,15 @@ public record JobPostingProperties(
 
   /** A fixed-delay worker with a batch size. */
   public record Batched(Duration delay, int batch) {
+    private static final Duration UNSET = Duration.ofNanos(1);
+
     public Batched {
-      delay = delay == null ? Duration.ofSeconds(30) : delay;
+      delay = delay == null ? UNSET : delay;
       batch = batch <= 0 ? 50 : batch;
+    }
+
+    boolean explicitDelay() {
+      return !UNSET.equals(delay);
     }
   }
 }

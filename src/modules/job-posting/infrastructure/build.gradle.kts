@@ -7,4 +7,10 @@ dependencies {
   implementation(project(":partner-integration-contracts"))
   // Micrometer counter jobposting_partner_import_rejected_total (G-XQ-41).
   implementation(libs.spring.boot.starter.actuator)
+
+  // Builder-owned persistence and host-composition ITs (PostgreSQL Testcontainer; BC-08 imported
+  // to prove the two modules boot together, P3-BC08-HOST).
+  testImplementation(project(":building-blocks-testing"))
+  testImplementation(project(":partner-integration-infrastructure"))
+  testImplementation(project(":content-contracts"))
 }

@@ -78,7 +78,14 @@ public class JobPostingProblemAdvice {
     if (cut >= 0) {
       for (String field : message.substring(cut + 2).split(",")) {
         if (!field.isBlank()) {
-          out.add(Map.of("field", field.trim()));
+          String[] parts = field.trim().split("=", 2);
+          Map<String, String> v = new LinkedHashMap<>();
+          v.put("field", parts[0]);
+          if (parts.length > 1) {
+            v.put("rule", parts[1]);
+            v.put("message", parts[0] + " does not satisfy " + parts[1]);
+          }
+          out.add(v);
         }
       }
     }

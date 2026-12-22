@@ -87,6 +87,12 @@ public final class JobPostingErrors {
         "The posting is not Schema.org compliant" + FIELD_SEPARATOR + String.join(",", fields));
   }
 
+  /** The violations as {@code field=rule} tokens after the last separator (read by the REST layer). */
+  public static Error noncompliant(org.jobsite.jobposting.domain.policy.ComplianceResult result) {
+    return noncompliant(
+        result.violations().stream().map(v -> v.field() + "=" + v.rule()).distinct().toList());
+  }
+
   public static Error concurrentModification() {
     return Error.conflict(
         CONCURRENT_MODIFICATION, "The posting was changed by someone else; reload and retry.");

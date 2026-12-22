@@ -478,7 +478,7 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
         spec.check(candidate.toCanonical(source, datePosted), ComplianceContext.EMPLOYER_SOURCE);
     return r.compliant()
         ? Result.success()
-        : Result.failure(JobPostingErrors.noncompliant(r.fields()));
+        : Result.failure(JobPostingErrors.noncompliant(r));
   }
 
   private static Result<Void> checkActiveCodes(JobPostingContent c, TaxonomyCodeChecker checker) {

@@ -135,7 +135,14 @@ final class Views {
         !p.flaggedCodes().isEmpty());
   }
 
+  /** Shown to the owner instead of the administrator's free text on a removal (P3-BC07-C28). */
+  static final String REMOVED_BY_ADMIN = "REMOVED_BY_ADMIN";
+
   static StatusHistoryEntryView historyEntry(StatusHistoryEntry e, boolean withNote) {
+    boolean hideFreeText =
+        !withNote
+            && e.actor() == org.jobsite.jobposting.domain.model.StatusActorType.ADMIN
+            && e.to() == org.jobsite.jobposting.domain.model.JobPostingStatus.ARCHIVED;
     return new StatusHistoryEntryView(
         e.sequence(),
         e.from() == null ? null : e.from().name(),
@@ -143,7 +150,7 @@ final class Views {
         e.at(),
         e.actor().name(),
         e.actorId(),
-        e.reason(),
+        hideFreeText ? REMOVED_BY_ADMIN : e.reason(),
         withNote ? e.moderatorNote() : null);
   }
 

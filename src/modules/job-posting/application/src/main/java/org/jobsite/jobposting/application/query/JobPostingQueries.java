@@ -42,7 +42,7 @@ public final class JobPostingQueries {
   private static final String UNSPECIFIED = "UNSPECIFIED";
 
   private final QueryDependencies d;
-  private final SchemaOrgCompliance spec = new SchemaOrgCompliance();
+  private static final SchemaOrgCompliance SPEC = new SchemaOrgCompliance();
 
   public JobPostingQueries(QueryDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
@@ -206,16 +206,25 @@ public final class JobPostingQueries {
   // ------------------------------------------------------------------ compliance
 
   private Result<ComplianceResultView> check(CheckComplianceQuery q) {
-    ComplianceResult r = spec.check(q.job(), ComplianceContext.PARTNER_SOURCE);
-    return Result.success(
-        new ComplianceResultView(
-            r.compliant(),
-            r.violations().stream()
-                .map(v -> new ComplianceViolationView(v.field(), v.rule(), v.message()))
-                .toList()));
+    return Result.success(checkCompliance(q.job()));
   }
 
-  private static StandardJobSchemaView standardSchema() {
+  /**
+   * Pure: no store, no bus. The facade answers {@code check} with this directly so BC-08's adapter
+   * can call it while the host is still building its handler registry.
+   */
+  public static ComplianceResultView checkCompliance(
+      org.jobsite.buildingblocks.sharedkernel.schemaorg.CanonicalJobPosting job) {
+    ComplianceResult r = SPEC.check(job, ComplianceContext.PARTNER_SOURCE);
+    return new ComplianceResultView(
+        r.compliant(),
+        r.violations().stream()
+            .map(v -> new ComplianceViolationView(v.field(), v.rule(), v.message()))
+            .toList());
+  }
+
+  /** Pure: the standard schema (see {@link #checkCompliance}). */
+  public static StandardJobSchemaView standardSchema() {
     return new StandardJobSchemaView(
         StandardJobSchema.fields().stream()
             .map(f ->

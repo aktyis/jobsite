@@ -23,7 +23,10 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
   public boolean addIfAbsent(EmployerId employerId, JobPostingId jobPostingId, Instant createdAt) {
     return jdbc.sql(
                 "INSERT INTO job_posting.employer_pause_task (employer_id, job_posting_id, status, attempts,"
-                    + " created_at) VALUES (:e, :p, 'PENDING', 0, :at) ON CONFLICT DO NOTHING")
+                    + " created_at) VALUES (:e, :p, 'PENDING', 0, :at)"
+                    + " ON CONFLICT (employer_id, job_posting_id) DO UPDATE SET status = 'PENDING',"
+                    + " attempts = 0, created_at = EXCLUDED.created_at, done_at = NULL"
+                    + " WHERE job_posting.employer_pause_task.status = 'DONE'")
             .param("e", employerId.value())
             .param("p", jobPostingId.value())
             .param("at", Timestamp.from(createdAt))
@@ -36,7 +39,7 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
     return jdbc
         .sql(
             "SELECT job_posting_id FROM job_posting.employer_pause_task WHERE status = 'PENDING'"
-                + " ORDER BY created_at, job_posting_id LIMIT :limit")
+                + " ORDER BY attempts, created_at, job_posting_id LIMIT :limit")
         .param("limit", limit)
         .query(UUID.class)
         .list()

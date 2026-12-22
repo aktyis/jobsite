@@ -15,12 +15,11 @@ import org.jobsite.jobposting.application.command.ReinstateJobPostingCommand;
 import org.jobsite.jobposting.application.command.RemoveJobPostingCommand;
 import org.jobsite.jobposting.application.command.SuspendJobPostingCommand;
 import org.jobsite.jobposting.application.query.AdminStatusHistoryQuery;
-import org.jobsite.jobposting.application.query.CheckComplianceQuery;
+import org.jobsite.jobposting.application.query.JobPostingQueries;
 import org.jobsite.jobposting.application.query.CountPublishedPostingsQuery;
 import org.jobsite.jobposting.application.query.FindJobPostingViewQuery;
 import org.jobsite.jobposting.application.query.FindJsonLdQuery;
 import org.jobsite.jobposting.application.query.ListPostingsForAdminQuery;
-import org.jobsite.jobposting.application.query.StandardSchemaQuery;
 import org.jobsite.jobposting.contracts.api.ComplianceResultView;
 import org.jobsite.jobposting.contracts.api.GroupCountView;
 import org.jobsite.jobposting.contracts.api.JobPostingAdminReader;
@@ -117,12 +116,12 @@ public final class JobPostingFacade
 
   @Override
   public ComplianceResultView check(CanonicalJobPosting job) {
-    return ask(new CheckComplianceQuery(job));
+    return JobPostingQueries.checkCompliance(job);
   }
 
   @Override
   public StandardJobSchemaView standardSchema() {
-    return ask(new StandardSchemaQuery());
+    return JobPostingQueries.standardSchema();
   }
 
   private <R> R ask(org.jobsite.buildingblocks.application.Query<R> query) {
