@@ -1,7 +1,7 @@
 {
   "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-22",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -235,10 +235,13 @@
       "folder": "employer",
       "type": "Supporting",
       "wave": 2,
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "slices": [],
-      "note": "Wave 2 step 3.1 planner dispatched 2026-12-08",
-      "testsLocked": "2026-12-10"
+      "note": "Merged 6bfe48a. Unlock P3-BC05-LOCK-NULL. G-W2: P3-BC05-ARCH-ROLE (officer/admin arch rule; locked reverify acceptance case). Phase 4: REQUIRES_NEW inside a BC-14 transaction test. Errata: P3-BC05-T-REASON (Saga Catalog), App. C item 5, P3-BC05-LIMITS",
+      "testsLocked": "2026-12-10",
+      "mutation": "670/698 (95%)",
+      "doneAt": "2026-12-22",
+      "reviews": "code APPROVE (loop 2), arch APPROVE (loop 1), mutation APPROVE (loop 2)"
     },
     {
       "bc": "BC-06",
