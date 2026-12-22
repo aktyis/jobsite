@@ -75,7 +75,8 @@ class PartnerAdministrationAcceptanceTest {
   void approveTwice() {
     Partner p = h.givenApproved(WEBSITE);
 
-    assertFailure(h.admin.approve(p.id(), ADMIN), Codes.INVALID_TRANSITION, ErrorKind.INVALID_STATE);
+    assertFailure(
+        h.admin.approve(p.id(), ADMIN), Codes.INVALID_TRANSITION, ErrorKind.INVALID_STATE);
 
     assertThat(h.events.eventsOfType(PartnerOnboarded.class)).hasSize(1);
   }

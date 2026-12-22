@@ -10,8 +10,8 @@ import org.jobsite.partnerintegration.domain.repository.ExternalJobReferenceStor
 
 /**
  * Fake {@link ExternalJobReferenceStore} (package §5.4, §11 {@code external_job_reference}): key
- * {@code (partnerId, externalJobRef)}; an upsert keeps {@code firstImportedAt} and replaces the hash
- * and {@code lastImportedAt}. Not rolled back by a failed send.
+ * {@code (partnerId, externalJobRef)}; an upsert keeps {@code firstImportedAt} and replaces the
+ * hash and {@code lastImportedAt}. Not rolled back by a failed send.
  */
 public final class InMemoryExternalJobReferenceStore implements ExternalJobReferenceStore {
 

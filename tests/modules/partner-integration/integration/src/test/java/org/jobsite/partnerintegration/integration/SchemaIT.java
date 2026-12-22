@@ -173,8 +173,8 @@ class SchemaIT extends PartnerIntegrationIntegrationTest {
     UUID partner = rawPartner();
     jdbc.sql(INSERT_MAPPING).param(1, partner).param(2, 1).param(3, "DRAFT").update();
 
-    assertThatThrownBy(() ->
-            jdbc.sql(INSERT_MAPPING).param(1, partner).param(2, 2).param(3, "DRAFT").update())
+    assertThatThrownBy(
+            () -> jdbc.sql(INSERT_MAPPING).param(1, partner).param(2, 2).param(3, "DRAFT").update())
         .hasMessageContaining("uq_mapping_one_draft");
   }
 
@@ -204,9 +204,24 @@ class SchemaIT extends PartnerIntegrationIntegrationTest {
   void secondRunningRejected() {
     UUID partner = rawPartner();
     UUID by = UUID.randomUUID();
-    jdbc.sql(INSERT_RUN).param(1, UUID.randomUUID()).param(2, partner).param(3, by).param(4, "QUEUED").update();
-    jdbc.sql(INSERT_RUN).param(1, UUID.randomUUID()).param(2, partner).param(3, by).param(4, "COMPLETED").update();
-    jdbc.sql(INSERT_RUN).param(1, UUID.randomUUID()).param(2, partner).param(3, by).param(4, "RUNNING").update();
+    jdbc.sql(INSERT_RUN)
+        .param(1, UUID.randomUUID())
+        .param(2, partner)
+        .param(3, by)
+        .param(4, "QUEUED")
+        .update();
+    jdbc.sql(INSERT_RUN)
+        .param(1, UUID.randomUUID())
+        .param(2, partner)
+        .param(3, by)
+        .param(4, "COMPLETED")
+        .update();
+    jdbc.sql(INSERT_RUN)
+        .param(1, UUID.randomUUID())
+        .param(2, partner)
+        .param(3, by)
+        .param(4, "RUNNING")
+        .update();
 
     assertThatThrownBy(() ->
             jdbc.sql(INSERT_RUN)

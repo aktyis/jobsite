@@ -87,7 +87,11 @@ class ReclaimAndOverrideAcceptanceTest {
     assertThat(h.importedRefs(p.id())).containsExactly("R-1", "R-2");
 
     byte[] four =
-        csv(row("R-1", "Accountant"), row("R-2", "Driver"), row("R-3", "Nurse"), row("R-4", "Teacher"));
+        csv(
+            row("R-1", "Accountant"),
+            row("R-2", "Driver"),
+            row("R-3", "Nurse"),
+            row("R-4", "Teacher"));
     UUID stuck = h.givenQueued(p, p.actor(), four, false).importRunId();
     UUID fresh = h.givenQueued(other, other.actor(), csv(row("Q-1", "Cook")), false).importRunId();
     Instant crashAt = h.clock.instant();

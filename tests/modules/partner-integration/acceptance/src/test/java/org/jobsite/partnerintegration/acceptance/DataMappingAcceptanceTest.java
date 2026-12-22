@@ -99,7 +99,9 @@ class DataMappingAcceptanceTest {
 
     assertFailure(
         h.saveDraft(
-            p, p.actor(), plus(standardMappings(), new FieldMapping("headline", StandardField.TITLE, null))),
+            p,
+            p.actor(),
+            plus(standardMappings(), new FieldMapping("headline", StandardField.TITLE, null))),
         Codes.DUPLICATE_STANDARD_FIELD,
         ErrorKind.VALIDATION);
 
@@ -116,23 +118,34 @@ class DataMappingAcceptanceTest {
     List<FieldMapping> invalid =
         List.of(
             new FieldMapping(" ", StandardField.TITLE, null),
-            new FieldMapping("title", StandardField.TITLE, new FieldTransform.DateFormat("dd/MM/yyyy")),
-            new FieldMapping("title", StandardField.TITLE, new FieldTransform.EnumLookup(Map.of())));
+            new FieldMapping(
+                "title", StandardField.TITLE, new FieldTransform.DateFormat("dd/MM/yyyy")),
+            new FieldMapping(
+                "title", StandardField.TITLE, new FieldTransform.EnumLookup(Map.of())));
     for (FieldMapping m : invalid) {
-      assertFailure(h.saveDraft(p, p.actor(), plus(base, m)), Codes.VALIDATION_FAILED, ErrorKind.VALIDATION);
+      assertFailure(
+          h.saveDraft(p, p.actor(), plus(base, m)), Codes.VALIDATION_FAILED, ErrorKind.VALIDATION);
     }
     Set<FieldMapping> noDeadline = without(standardMappings(), StandardField.VALID_THROUGH);
     assertFailure(
         h.saveDraft(
             p,
             p.actor(),
-            plus(noDeadline, new FieldMapping("deadline", StandardField.VALID_THROUGH, new FieldTransform.DateFormat("dd/MM/yyyy'")))),
+            plus(
+                noDeadline,
+                new FieldMapping(
+                    "deadline",
+                    StandardField.VALID_THROUGH,
+                    new FieldTransform.DateFormat("dd/MM/yyyy'")))),
         Codes.VALIDATION_FAILED);
     assertFailure(
         h.saveDraft(
             p,
             p.actor(),
-            plus(noDeadline, new FieldMapping("deadline", StandardField.VALID_THROUGH, new FieldTransform.SplitList("|")))),
+            plus(
+                noDeadline,
+                new FieldMapping(
+                    "deadline", StandardField.VALID_THROUGH, new FieldTransform.SplitList("|")))),
         Codes.VALIDATION_FAILED);
 
     assertThat(h.mappings(p.id())).isEmpty();
@@ -146,7 +159,9 @@ class DataMappingAcceptanceTest {
     int v =
         assertSuccess(
             h.saveDraft(
-                p, p.actor(), without(standardMappings(), StandardField.VALID_THROUGH, StandardField.URL)));
+                p,
+                p.actor(),
+                without(standardMappings(), StandardField.VALID_THROUGH, StandardField.URL)));
 
     Result<Void> r = h.activate(p, p.actor(), v);
 
@@ -154,7 +169,9 @@ class DataMappingAcceptanceTest {
     assertThat(r.error().message()).contains("VALID_THROUGH").contains("URL");
     for (StandardField f : StandardField.values()) {
       if (f != StandardField.VALID_THROUGH && f != StandardField.URL) {
-        assertThat(r.error().message().split("[^A-Z_]+")).as("only the missing fields").doesNotContain(f.name());
+        assertThat(r.error().message().split("[^A-Z_]+"))
+            .as("only the missing fields")
+            .doesNotContain(f.name());
       }
     }
     assertThat(state(version(p.id(), v))).isEqualTo("DRAFT");
@@ -183,7 +200,8 @@ class DataMappingAcceptanceTest {
     Partner p = h.givenRegistered(WEBSITE);
     int v =
         assertSuccess(
-            h.saveDraft(p, p.actor(), without(standardMappings(), StandardField.JOB_LOCATION_GOVERNORATE)));
+            h.saveDraft(
+                p, p.actor(), without(standardMappings(), StandardField.JOB_LOCATION_GOVERNORATE)));
 
     assertFailure(h.activate(p, p.actor(), v), Codes.REQUIRED_FIELDS_UNMAPPED);
   }
@@ -199,7 +217,10 @@ class DataMappingAcceptanceTest {
             h.saveDraft(
                 p,
                 p.actor(),
-                plus(standardMappings(), new FieldMapping("skills", StandardField.SKILLS, new FieldTransform.SplitList(";")))));
+                plus(
+                    standardMappings(),
+                    new FieldMapping(
+                        "skills", StandardField.SKILLS, new FieldTransform.SplitList(";")))));
     assertThat(v2).isEqualTo(2);
 
     assertSuccess(h.activate(p, p.actor(), v2));

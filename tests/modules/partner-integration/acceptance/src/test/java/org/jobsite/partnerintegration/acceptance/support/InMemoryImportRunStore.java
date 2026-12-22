@@ -118,7 +118,9 @@ public final class InMemoryImportRunStore implements ImportRunStore {
   @Override
   public synchronized Optional<ImportRun> find(PartnerId partnerId, UUID runId) {
     Row r = rows.get(runId);
-    return r == null || !r.partnerId.equals(partnerId) ? Optional.empty() : Optional.of(r.snapshot());
+    return r == null || !r.partnerId.equals(partnerId)
+        ? Optional.empty()
+        : Optional.of(r.snapshot());
   }
 
   @Override
@@ -142,9 +144,10 @@ public final class InMemoryImportRunStore implements ImportRunStore {
     Optional<Row> queued =
         rows.values().stream()
             .filter(r -> r.status == ImportRunStatus.QUEUED)
-            .filter(r -> rows.values().stream()
-                .noneMatch(o -> o.partnerId.equals(r.partnerId)
-                    && o.status == ImportRunStatus.RUNNING))
+            .filter(r ->
+                rows.values().stream()
+                    .noneMatch(o ->
+                        o.partnerId.equals(r.partnerId) && o.status == ImportRunStatus.RUNNING))
             .min(Comparator.comparing((Row r) -> r.queuedAt).thenComparingLong(r -> r.seq));
     if (queued.isPresent()) {
       Row r = queued.get();
@@ -217,6 +220,9 @@ public final class InMemoryImportRunStore implements ImportRunStore {
   }
 
   public synchronized List<ImportRun> runsOf(PartnerId partnerId) {
-    return rows.values().stream().filter(r -> r.partnerId.equals(partnerId)).map(Row::snapshot).toList();
+    return rows.values().stream()
+        .filter(r -> r.partnerId.equals(partnerId))
+        .map(Row::snapshot)
+        .toList();
   }
 }

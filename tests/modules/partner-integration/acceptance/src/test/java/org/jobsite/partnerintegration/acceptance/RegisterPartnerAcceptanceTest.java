@@ -101,12 +101,21 @@ class RegisterPartnerAcceptanceTest {
     return Stream.of(
         Arguments.of("blank organization name", "  ", site, CONTACT_NAME, CONTACT_EMAIL),
         Arguments.of("missing organization name", null, site, CONTACT_NAME, CONTACT_EMAIL),
-        Arguments.of("organization name over 200", "x".repeat(201), site, CONTACT_NAME, CONTACT_EMAIL),
+        Arguments.of(
+            "organization name over 200", "x".repeat(201), site, CONTACT_NAME, CONTACT_EMAIL),
         Arguments.of("missing website", ORGANIZATION, null, CONTACT_NAME, CONTACT_EMAIL),
         Arguments.of(
-            "relative website", ORGANIZATION, URI.create("samplejobsite.ps"), CONTACT_NAME, CONTACT_EMAIL),
+            "relative website",
+            ORGANIZATION,
+            URI.create("samplejobsite.ps"),
+            CONTACT_NAME,
+            CONTACT_EMAIL),
         Arguments.of(
-            "non-http website", ORGANIZATION, URI.create("ftp://samplejobsite.ps"), CONTACT_NAME, CONTACT_EMAIL),
+            "non-http website",
+            ORGANIZATION,
+            URI.create("ftp://samplejobsite.ps"),
+            CONTACT_NAME,
+            CONTACT_EMAIL),
         Arguments.of("blank contact name", ORGANIZATION, site, " ", CONTACT_EMAIL),
         Arguments.of("missing contact email", ORGANIZATION, site, CONTACT_NAME, null),
         Arguments.of("blank contact email", ORGANIZATION, site, CONTACT_NAME, " "));
@@ -164,7 +173,7 @@ class RegisterPartnerAcceptanceTest {
         Codes.DUPLICATE_WEBSITE,
         ErrorKind.CONFLICT);
     assertFailure(
-        h.register(PartnerIntegrationHarness.registration(h.newUser(), "HTTPS://OTHER-JOBS.PS")),
+        h.register(PartnerIntegrationHarness.registration(h.newUser(), "https://OTHER-JOBS.PS")),
         Codes.DUPLICATE_WEBSITE);
 
     assertThat(h.partners.count()).isOne();

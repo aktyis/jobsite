@@ -52,8 +52,26 @@ class JobSchemaComplianceAdapterTest {
 
   private static final CanonicalJobPosting JOB =
       new CanonicalJobPosting(
-          "Accountant", "Details", null, null, null, List.of("FULL_TIME"), null, null, null, null,
-          List.of(), null, null, null, null, null, null, null, null, "R-1");
+          "Accountant",
+          "Details",
+          null,
+          null,
+          null,
+          List.of("FULL_TIME"),
+          null,
+          null,
+          null,
+          null,
+          List.of(),
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "R-1");
 
   private static StandardField fieldOf(String property) {
     return StandardField.valueOf(
@@ -101,7 +119,8 @@ class JobSchemaComplianceAdapterTest {
     }
     assertThat(byField.keySet()).containsExactlyInAnyOrder(StandardField.values());
     for (String p : StubJobSchemaCompliance.PROPERTIES) {
-      StandardField f = p.equals("jobLocation") ? StandardField.JOB_LOCATION_GOVERNORATE : fieldOf(p);
+      StandardField f =
+          p.equals("jobLocation") ? StandardField.JOB_LOCATION_GOVERNORATE : fieldOf(p);
       StandardFieldSpec s = byField.get(f);
       assertThat(s.descriptionEn()).as(p).isEqualTo(StubJobSchemaCompliance.descriptionEn(p));
       assertThat(s.descriptionAr()).as(p).isEqualTo(StubJobSchemaCompliance.descriptionAr(p));
@@ -110,7 +129,9 @@ class JobSchemaComplianceAdapterTest {
           .as(p)
           .isEqualTo(StubJobSchemaCompliance.REQUIRED_FOR_PARTNER.contains(p));
       if (!p.equals("jobLocation")) {
-        assertThat(s.schemaOrgProperty()).as(p).isEqualTo(StubJobSchemaCompliance.schemaOrgProperty(p));
+        assertThat(s.schemaOrgProperty())
+            .as(p)
+            .isEqualTo(StubJobSchemaCompliance.schemaOrgProperty(p));
       }
     }
     assertThat(byField.get(StandardField.JOB_LOCATION_GOVERNORATE).schemaOrgProperty())
@@ -128,7 +149,8 @@ class JobSchemaComplianceAdapterTest {
   void unknownPropertyFails() {
     FakeBc07 bc07 = new FakeBc07();
     List<StandardFieldView> fields = new ArrayList<>(bc07.fields);
-    fields.add(new StandardFieldView("remoteAllowed", "remoteAllowed", "en", "ar", false, false, null));
+    fields.add(
+        new StandardFieldView("remoteAllowed", "remoteAllowed", "en", "ar", false, false, null));
     bc07.fields = fields;
 
     assertThatThrownBy(() -> new JobSchemaComplianceAdapter(bc07).standardSchema())

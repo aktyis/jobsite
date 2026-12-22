@@ -12,10 +12,10 @@ import org.jobsite.jobposting.contracts.api.StandardJobSchemaView;
 
 /**
  * Test stand-in for BC-07 {@link JobPostingSchemaCompliance} (slice plan rule 12, XR-46): one
- * {@link StandardFieldView} per {@code CanonicalJobPosting} component (20 properties, names equal to
- * the component names, package App. C-3) with the G-XQ-38 partner required set; {@code check} applies
- * the partner rules BC-07 will apply (required values present, {@code validThrough} not before
- * {@code datePosted}) and reports violations with the component name as field.
+ * {@link StandardFieldView} per {@code CanonicalJobPosting} component (20 properties, names equal
+ * to the component names, package App. C-3) with the G-XQ-38 partner required set; {@code check}
+ * applies the partner rules BC-07 will apply (required values present, {@code validThrough} not
+ * before {@code datePosted}) and reports violations with the component name as field.
  */
 public final class StubJobSchemaCompliance implements JobPostingSchemaCompliance {
 

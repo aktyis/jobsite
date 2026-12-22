@@ -108,8 +108,8 @@ public abstract class PartnerIntegrationIntegrationTest {
   @Autowired protected ObjectMapper objectMapper;
 
   /**
-   * Runs left QUEUED or RUNNING by earlier tests are closed, so {@code processNext()} always reaches
-   * the current test's run and no stale run is reclaimed by surprise.
+   * Runs left QUEUED or RUNNING by earlier tests are closed, so {@code processNext()} always
+   * reaches the current test's run and no stale run is reclaimed by surprise.
    */
   @BeforeEach
   void closeLeftoverRuns() {
@@ -185,7 +185,7 @@ public abstract class PartnerIntegrationIntegrationTest {
 
   // ------------------------------------------------------------------ seeding through the module
 
-  protected Partner register() {
+  protected Partner registerPartner() {
     UserAccountId user = newUser();
     String website = newWebsite();
     Result<PartnerId> r =
@@ -213,7 +213,7 @@ public abstract class PartnerIntegrationIntegrationTest {
 
   /** APPROVED with {@link #standardMappings()} ACTIVE. */
   protected Partner importReady() {
-    Partner p = register();
+    Partner p = registerPartner();
     approve(p);
     activeMapping(p, standardMappings());
     return p;

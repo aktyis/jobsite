@@ -51,9 +51,9 @@ import org.jobsite.partnerintegration.domain.port.UploadedFile;
  * PartnerIntegrationApplicationModule.handlers(new PartnerIntegrationDependencies(...))} on an
  * {@link InMemoryBus}, repositories and the three domain ports replaced by the fakes of this
  * package, {@link MutableClock}, {@link SequentialIdGenerator}, a module-bound {@link
- * RecordingEventPublisher}. The {@code contracts.api} implementations are the module's facades
- * over the same bus (K-47 provider rule, plan rule 5); BC-14 is replaced by calling them directly.
- * The {@link ImportRunWorker} is driven by {@code processNext()} (no scheduler).
+ * RecordingEventPublisher}. The {@code contracts.api} implementations are the module's facades over
+ * the same bus (K-47 provider rule, plan rule 5); BC-14 is replaced by calling them directly. The
+ * {@link ImportRunWorker} is driven by {@code processNext()} (no scheduler).
  *
  * <p>Seed helpers use public commands, queries and facades only; no domain object is built by a
  * test except the value objects a command carries ({@link FieldMapping}, {@link UploadedFile}).
@@ -203,7 +203,7 @@ public final class PartnerIntegrationHarness {
         new FieldMapping("link", StandardField.URL, null));
   }
 
-  /** {@code base} without the mapping of {@code field}. */
+  /** {@code base} without the mappings of the given standard fields. */
   public static Set<FieldMapping> without(Set<FieldMapping> base, StandardField... fields) {
     Set<StandardField> drop = Set.of(fields);
     return Set.copyOf(base.stream().filter(m -> !drop.contains(m.standardField())).toList());

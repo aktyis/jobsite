@@ -27,7 +27,8 @@ public final class FakeContentQueries implements ContentQueries {
   }
 
   @Override
-  public List<NewsSummaryView> latestNews(Optional<ArticleKind> kind, Language language, int limit) {
+  public List<NewsSummaryView> latestNews(
+      Optional<ArticleKind> kind, Language language, int limit) {
     return List.of();
   }
 

@@ -32,7 +32,8 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 /**
  * Package §12 REST endpoints with the real filter chain (stub security, Foundations §8.2; plan
  * rules 6 and 7). JSON names follow the package DTOs; transform JSON per Q-BC08-P17; extensions
- * {@code missingFields} (422, Q-BC08-P08) and {@code maxBytes}/{@code maxRows} (413, P3-HTTP-STATUS).
+ * {@code missingFields} (422, Q-BC08-P08) and {@code maxBytes}/{@code maxRows} (413,
+ * P3-HTTP-STATUS).
  */
 class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
 
@@ -108,7 +109,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @Test
   @DisplayName(
       "AC-BC08-01 AC-BC08-15 POST /partners as PARTNER: 201 {partnerId, status REGISTERED} + Location; same user again -> 409 PARTNER_INTEGRATION_USER_ALREADY_PARTNER; same website (other case) by another user -> 409 PARTNER_INTEGRATION_DUPLICATE_WEBSITE; missing organizationName -> 400")
-  void register() throws Exception {
+  void registerEndpoint() throws Exception {
     UserAccountId user = newUser();
     String website = newWebsite();
 
@@ -139,7 +140,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
             post(BASE)
                 .header(STUB_HEADER, stubUser(newUser(), "PARTNER", false))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(registrationJson(website.toUpperCase(Locale.ROOT), "Copy"))),
+                .content(registrationJson(website.replace("https://it-", "https://IT-"), "Copy"))),
         409,
         "PARTNER_INTEGRATION_DUPLICATE_WEBSITE");
 
@@ -185,10 +186,11 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "S1 GET /partners/{id}: owner and ADMIN 200; another partner's user -> 403 PARTNER_INTEGRATION_NOT_PARTNER_USER; unknown id -> 404 PARTNER_INTEGRATION_NOT_FOUND")
   void getPartner() throws Exception {
-    Partner p = register();
-    Partner other = register();
+    Partner p = registerPartner();
+    Partner other = registerPartner();
 
-    MockHttpServletResponse own = call(get(BASE + "/" + p.id().value()).header(STUB_HEADER, p.stub()));
+    MockHttpServletResponse own =
+        call(get(BASE + "/" + p.id().value()).header(STUB_HEADER, p.stub()));
     assertThat(own.getStatus()).as(own.getContentAsString()).isEqualTo(200);
     assertThat(body(own).path("partnerId").asText()).isEqualTo(p.id().value().toString());
     assertThat(body(own).path("status").asText()).isEqualTo("REGISTERED");
@@ -210,9 +212,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "S2 GET /partners?status=APPROVED&page=0&size=100 as ADMIN: 200 kernel page {items, page, size, totalItems} containing the approved partner only; PARTNER -> 403; size=101 -> 400 COMMON_VALIDATION_FAILED")
   void listPartners() throws Exception {
-    Partner approved = register();
+    Partner approved = registerPartner();
     approve(approved);
-    Partner registered = register();
+    Partner registered = registerPartner();
 
     MockHttpServletResponse r =
         call(
@@ -248,7 +250,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "AC-BC08-03 AC-BC08-04 GET /partners/standard-job-schema?lang=en|ar as PARTNER: 200 with all 21 standard fields {field, schemaOrgProperty, description, required, validationRule} in the requested language (BC-07 stub) and the BC-06 onboardingGuideUrl")
   void standardSchema() throws Exception {
-    Partner p = register();
+    Partner p = registerPartner();
 
     for (Language lang : Language.values()) {
       MockHttpServletResponse r =
@@ -307,10 +309,14 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
 
     content.setVisible(false);
     MockHttpServletResponse hidden =
-        call(get(BASE + "/standard-job-schema").param("lang", "en").header(STUB_HEADER, adminStub()));
+        call(
+            get(BASE + "/standard-job-schema")
+                .param("lang", "en")
+                .header(STUB_HEADER, adminStub()));
     assertThat(hidden.getStatus()).isEqualTo(200);
-    assertThat(body(hidden).path("onboardingGuideUrl").isNull()
-            || body(hidden).path("onboardingGuideUrl").isMissingNode())
+    assertThat(
+            body(hidden).path("onboardingGuideUrl").isNull()
+                || body(hidden).path("onboardingGuideUrl").isMissingNode())
         .isTrue();
   }
 
@@ -320,7 +326,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "AC-BC08-05 AC-BC08-06 PUT draft with the three transform kinds: 200 {version 1, state DRAFT, unmappedRequiredFields [VALID_THROUGH, URL]} as a warning; POST activate -> 422 PARTNER_INTEGRATION_REQUIRED_FIELDS_UNMAPPED with missingFields exactly [VALID_THROUGH, URL]")
   void draftWarningsAnd422() throws Exception {
-    Partner p = register();
+    Partner p = registerPartner();
     String draftPath = BASE + "/" + p.id().value() + "/data-mappings/draft";
 
     MockHttpServletResponse saved =
@@ -338,7 +344,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
         .containsExactlyInAnyOrder("VALID_THROUGH", "URL");
 
     MockHttpServletResponse activate =
-        call(post(BASE + "/" + p.id().value() + "/data-mappings/1/activate").header(STUB_HEADER, p.stub()));
+        call(
+            post(BASE + "/" + p.id().value() + "/data-mappings/1/activate")
+                .header(STUB_HEADER, p.stub()));
     assertProblem(activate, 422, "PARTNER_INTEGRATION_REQUIRED_FIELDS_UNMAPPED");
     assertThat(texts(body(activate).path("missingFields")))
         .containsExactlyInAnyOrder("VALID_THROUGH", "URL");
@@ -348,7 +356,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "AC-BC08-05 AC-BC08-12 Q-BC08-P17 complete draft -> unmappedRequiredFields []; activate -> 200 ACTIVE; draft v2 + activate -> GET data-mappings [v2 ACTIVE, v1 RETIRED] with the mappings and transforms as sent; re-activating v1 -> 409 PARTNER_INTEGRATION_INVALID_TRANSITION; v99 -> 404 PARTNER_INTEGRATION_MAPPING_NOT_FOUND")
   void activateAndList() throws Exception {
-    Partner p = register();
+    Partner p = registerPartner();
     String base = BASE + "/" + p.id().value() + "/data-mappings";
 
     JsonNode v1 =
@@ -404,8 +412,8 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "INV-BC08-08 Q-BC08-P17 PUT draft: a standard field twice -> 400 PARTNER_INTEGRATION_DUPLICATE_STANDARD_FIELD; an unknown transform type -> 400 PARTNER_INTEGRATION_VALIDATION_FAILED; another partner's user -> 403 PARTNER_INTEGRATION_NOT_PARTNER_USER; unknown partner -> 404")
   void draftErrors() throws Exception {
-    Partner p = register();
-    Partner other = register();
+    Partner p = registerPartner();
+    Partner other = registerPartner();
     String draftPath = BASE + "/" + p.id().value() + "/data-mappings/draft";
 
     assertProblem(
@@ -457,7 +465,7 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
       "T-BC08-I07 AC-BC08-14 G-XQ-41 POST /partners/{id}/imports multipart: owner -> 202 {importRunId, status QUEUED} + Location …/imports/{runId}; another partner's user -> 403; ADMIN -> 202")
   void importAccess() throws Exception {
     Partner p = importReady();
-    Partner other = register();
+    Partner other = registerPartner();
     byte[] file = csv(row("IT-" + tag(), "Accountant"));
 
     MockHttpServletResponse owner = upload(p, p.stub(), file, null);
@@ -504,8 +512,8 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "AC-BC08-11 imports refused: REGISTERED partner -> 409 PARTNER_INTEGRATION_PARTNER_NOT_APPROVED; APPROVED without ACTIVE mapping -> 409 PARTNER_INTEGRATION_NO_ACTIVE_MAPPING; SUSPENDED -> 409 PARTNER_NOT_APPROVED; unknown partner -> 404")
   void importRefusedByState() throws Exception {
-    Partner registered = register();
-    Partner noMapping = register();
+    Partner registered = registerPartner();
+    Partner noMapping = registerPartner();
     approve(noMapping);
     Partner suspended = importReady();
     assertSuccess(adminApi.suspend(suspended.id(), ADMIN, "abuse"));
@@ -516,7 +524,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
         409,
         "PARTNER_INTEGRATION_PARTNER_NOT_APPROVED");
     assertProblem(
-        upload(noMapping, noMapping.stub(), file, null), 409, "PARTNER_INTEGRATION_NO_ACTIVE_MAPPING");
+        upload(noMapping, noMapping.stub(), file, null),
+        409,
+        "PARTNER_INTEGRATION_NO_ACTIVE_MAPPING");
     assertProblem(
         upload(suspended, suspended.stub(), file, null),
         409,
@@ -555,7 +565,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
     assertThat(body(tooBig).path("maxBytes").asLong()).isEqualTo(MAX_BYTES);
 
     String[] rows =
-        IntStream.rangeClosed(1, MAX_ROWS + 1).mapToObj(i -> row("IT-" + i, "Job " + i)).toArray(String[]::new);
+        IntStream.rangeClosed(1, MAX_ROWS + 1)
+            .mapToObj(i -> row("IT-" + i, "Job " + i))
+            .toArray(String[]::new);
     MockHttpServletResponse tooMany = upload(p, p.stub(), csv(rows), null);
     assertProblem(tooMany, 413, "PARTNER_INTEGRATION_FILE_TOO_LARGE");
     assertThat(body(tooMany).path("maxRows").asInt()).isEqualTo(MAX_ROWS);
@@ -572,14 +584,22 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
       "AC-BC08-14 GET /partners/{id}/imports/{runId} after the worker: 200 {status COMPLETED, totalRows, accepted, rejected, unchanged, rowErrors[{rowNumber, code, field, message}]}; another partner's user -> 403; unknown run -> 404 PARTNER_INTEGRATION_IMPORT_RUN_NOT_FOUND")
   void importReport() throws Exception {
     Partner p = importReady();
-    Partner other = register();
+    Partner other = registerPartner();
     String good = "IT-" + tag();
     String bad = "IT-" + tag();
     String badRow =
         String.join(
-            ",", bad, "Driver", "Details", "01/12/2026", "2026-31-12", "Full time", "Hebron",
+            ",",
+            bad,
+            "Driver",
+            "Details",
+            "01/12/2026",
+            "2026-31-12",
+            "Full time",
+            "Hebron",
             "https://jobs.example.ps/j/" + bad);
-    MockHttpServletResponse queued = upload(p, p.stub(), csv(row(good, "Accountant"), badRow), null);
+    MockHttpServletResponse queued =
+        upload(p, p.stub(), csv(row(good, "Accountant"), badRow), null);
     String runId = body(queued).path("importRunId").asText();
     processUntilDone(UUID.fromString(runId));
 
@@ -601,11 +621,14 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
     assertThat(error.path("message").asText()).isNotBlank().doesNotContain("2026-31-12");
 
     assertThat(
-            call(get(BASE + "/" + p.id().value() + "/imports/" + runId).header(STUB_HEADER, other.stub()))
+            call(get(BASE + "/" + p.id().value() + "/imports/" + runId)
+                    .header(STUB_HEADER, other.stub()))
                 .getStatus())
         .isEqualTo(403);
     assertProblem(
-        call(get(BASE + "/" + p.id().value() + "/imports/" + UUID.randomUUID()).header(STUB_HEADER, p.stub())),
+        call(
+            get(BASE + "/" + p.id().value() + "/imports/" + UUID.randomUUID())
+                .header(STUB_HEADER, p.stub())),
         404,
         "PARTNER_INTEGRATION_IMPORT_RUN_NOT_FOUND");
   }

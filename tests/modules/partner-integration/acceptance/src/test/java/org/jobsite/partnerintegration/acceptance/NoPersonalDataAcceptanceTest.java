@@ -76,7 +76,9 @@ class NoPersonalDataAcceptanceTest {
           .doesNotContain(SECRET_NOTE)
           .doesNotContain("2026-31-12");
     }
-    assertThat(h.importedRefs(p.id())).as("the lifecycle really imported").containsExactly("R-1", "R-6");
+    assertThat(h.importedRefs(p.id()))
+        .as("the lifecycle really imported")
+        .containsExactly("R-1", "R-6");
     for (IntegrationEvent e : h.events.events()) {
       assertThat(e.toString())
           .doesNotContain(CONTACT_NAME)

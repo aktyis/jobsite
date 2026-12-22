@@ -19,27 +19,20 @@ class OnboardingGuideLinkAdapterTest {
 
   @Test
   @DisplayName(
-      "AC-BC08-03 the guide URL of BC-06 for the configured slug, per language; not visible -> empty")
+      "AC-BC08-03 Q-BC08-P18 the guide URL of BC-06 for the configured slug, per language; not visible -> empty; another configured slug finds no article")
   void guideUrl() {
     FakeContentQueries content = new FakeContentQueries();
     OnboardingGuideLinkAdapter adapter =
         new OnboardingGuideLinkAdapter(content, FakeContentQueries.SLUG);
+    OnboardingGuideLinkAdapter otherSlug = new OnboardingGuideLinkAdapter(content, "another-guide");
 
     assertThat(adapter.findOnboardingGuide(Language.AR))
         .contains(FakeContentQueries.guideUrl(Language.AR));
     assertThat(adapter.findOnboardingGuide(Language.EN))
         .contains(FakeContentQueries.guideUrl(Language.EN));
+    assertThat(otherSlug.findOnboardingGuide(Language.EN)).isEmpty();
 
     content.setVisible(false);
     assertThat(adapter.findOnboardingGuide(Language.AR)).isEmpty();
-  }
-
-  @Test
-  @DisplayName("Q-BC08-P18 the slug comes from configuration: another slug finds no article")
-  void slugFromConfiguration() {
-    OnboardingGuideLinkAdapter adapter =
-        new OnboardingGuideLinkAdapter(new FakeContentQueries(), "another-guide");
-
-    assertThat(adapter.findOnboardingGuide(Language.EN)).isEmpty();
   }
 }

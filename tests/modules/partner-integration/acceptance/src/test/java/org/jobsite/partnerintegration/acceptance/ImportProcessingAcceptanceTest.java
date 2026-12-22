@@ -12,8 +12,8 @@ import static org.jobsite.partnerintegration.acceptance.support.PartnerIntegrati
 import static org.jobsite.partnerintegration.acceptance.support.ResultAssertions.assertSuccess;
 
 import java.net.URI;
-import java.time.LocalDate;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -71,7 +71,8 @@ class ImportProcessingAcceptanceTest {
   void mixedFile() {
     Partner p = h.givenImportReady();
     h.compliance.rejectIdentifier(
-        "R-4", new ComplianceIssue("validThrough", "NOT_IN_PAST", "validThrough must be in the future"));
+        "R-4",
+        new ComplianceIssue("validThrough", "NOT_IN_PAST", "validThrough must be in the future"));
     byte[] file =
         csv(
             row("R-1", "Accountant"),
@@ -144,7 +145,10 @@ class ImportProcessingAcceptanceTest {
     h.givenActiveMapping(p, m);
 
     h.importAndProcess(
-        p, csvWithHeader(PartnerIntegrationHarness.HEADER + ",company", row("R-1", "Accountant") + ",Acme Ramallah"));
+        p,
+        csvWithHeader(
+            PartnerIntegrationHarness.HEADER + ",company",
+            row("R-1", "Accountant") + ",Acme Ramallah"));
 
     assertThat(h.imported(p.id()).get(0).canonicalJob().hiringOrganizationName())
         .isEqualTo("Acme Ramallah");
@@ -181,7 +185,8 @@ class ImportProcessingAcceptanceTest {
                 row("R-2", "Driver", "31/12/2026", "Weekend shifts", link("R-2"))));
 
     assertCounts(run, 2, 0, 2, 0);
-    assertThat(run.rowErrors()).extracting(e -> e.rowNumber() + " " + e.code())
+    assertThat(run.rowErrors())
+        .extracting(e -> e.rowNumber() + " " + e.code())
         .containsExactly("1 " + Codes.IDENTIFIER_MISSING, "2 " + Codes.TRANSFORM_FAILED);
     assertThat(run.rowErrors().get(1).field()).isEqualTo("EMPLOYMENT_TYPE");
     assertThat(h.imported(p.id())).isEmpty();
@@ -221,8 +226,7 @@ class ImportProcessingAcceptanceTest {
   }
 
   @Test
-  @DisplayName(
-      "G-XQ-40 the hash is per partner: two partners importing the same refs both publish")
+  @DisplayName("G-XQ-40 the hash is per partner: two partners importing the same refs both publish")
   void hashPerPartner() {
     Partner a = h.givenImportReady();
     Partner b = h.givenImportReady("https://other-jobs.ps");
@@ -283,8 +287,7 @@ class ImportProcessingAcceptanceTest {
   }
 
   @Test
-  @DisplayName(
-      "§7 ImportRunWorker picks the oldest QUEUED run first, one run per processNext")
+  @DisplayName("§7 ImportRunWorker picks the oldest QUEUED run first, one run per processNext")
   void oldestFirst() {
     Partner p = h.givenImportReady();
     Partner q = h.givenImportReady("https://other-jobs.ps");
@@ -311,7 +314,8 @@ class ImportProcessingAcceptanceTest {
         () -> assertSuccess(h.admin.suspend(p.id(), ADMIN, "abuse")));
 
     ImportRunView run =
-        h.importAndProcess(p, csv(row("R-1", "Accountant"), row("R-2", "Driver"), row("R-3", "Nurse")));
+        h.importAndProcess(
+            p, csv(row("R-1", "Accountant"), row("R-2", "Driver"), row("R-3", "Nurse")));
 
     assertThat(h.partners.hookPending()).as("the suspension happened during the run").isFalse();
     assertCounts(run, 3, 1, 2, 0);
@@ -339,7 +343,8 @@ class ImportProcessingAcceptanceTest {
     }
 
     assertCounts(run, 3, 2, 1, 0);
-    assertThat(run.rowErrors()).extracting(e -> e.rowNumber() + " " + e.code())
+    assertThat(run.rowErrors())
+        .extracting(e -> e.rowNumber() + " " + e.code())
         .containsExactly("2 " + Codes.ROW_FAILED);
     assertThat(h.importedRefs(p.id())).containsExactly("R-1", "R-3");
     assertThat(h.refs.contains(p.id(), "R-2")).as("no hash stored, a re-upload retries").isFalse();
@@ -367,6 +372,7 @@ class ImportProcessingAcceptanceTest {
     assertThat(v.ignoreUnchangedHash()).isFalse();
     assertCounts(v, 3, 1, 2, 0);
     assertThat(v.rowErrors()).extracting(e -> e.rowNumber()).containsExactly(1, 3);
-    assertThat(v.rowErrors()).allSatisfy(e -> assertThat(Objects.toString(e.message())).isNotBlank());
+    assertThat(v.rowErrors())
+        .allSatisfy(e -> assertThat(Objects.toString(e.message())).isNotBlank());
   }
 }

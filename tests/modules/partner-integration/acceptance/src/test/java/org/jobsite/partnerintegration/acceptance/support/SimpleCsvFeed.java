@@ -22,8 +22,8 @@ import org.jobsite.partnerintegration.domain.port.UploadedFile;
  * choice"): strict UTF-8 (one leading BOM stripped), first line = header (non-blank, unique names),
  * comma-separated values without quoting, LF or CRLF, empty lines skipped, {@code rowNumber} =
  * 1-based data-row index (Q-BC08-P12). A column missing at the end of a line is absent from the
- * row's map. Unreadable content throws {@link FeedUnreadableException}. RFC 4180 quoting is the real
- * {@code CsvPartnerJobFeedAdapter}'s job (T-BC08-I06).
+ * row's map. Unreadable content throws {@link FeedUnreadableException}. RFC 4180 quoting is the
+ * real {@code CsvPartnerJobFeedAdapter}'s job (T-BC08-I06).
  */
 public final class SimpleCsvFeed implements PartnerJobFeed {
 

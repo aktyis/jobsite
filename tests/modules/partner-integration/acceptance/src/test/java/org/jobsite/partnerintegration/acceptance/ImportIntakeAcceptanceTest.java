@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Slice S5 — ImportPartnerFile intake and GetImportRun (package §7 {@code ImportPartnerFileService},
- * §10, §14.1 steps 1-2; INV-BC08-05/11; Q-SAGA-06; Q-BC08-P12, P13). Rows are processed by the
- * worker only (S6).
+ * Slice S5 — ImportPartnerFile intake and GetImportRun (package §7 {@code
+ * ImportPartnerFileService}, §10, §14.1 steps 1-2; INV-BC08-05/11; Q-SAGA-06; Q-BC08-P12, P13).
+ * Rows are processed by the worker only (S6).
  */
 @Tag("BC-08")
 class ImportIntakeAcceptanceTest {
@@ -176,13 +176,11 @@ class ImportIntakeAcceptanceTest {
   void unreadable() {
     Partner p = h.givenImportReady();
     byte[] latin1 = (HEADER + "\r\n" + row("R-1", "Café")).getBytes(StandardCharsets.ISO_8859_1);
-    byte[] duplicateHeader = ("job_id,job_id\r\nR-1,R-1\r\n").getBytes(StandardCharsets.UTF_8);
+    byte[] duplicateHeader = "job_id,job_id\r\nR-1,R-1\r\n".getBytes(StandardCharsets.UTF_8);
 
     for (byte[] content : new byte[][] {latin1, new byte[0], duplicateHeader}) {
       assertFailure(
-          h.startImport(p, p.actor(), content, false),
-          Codes.FILE_UNREADABLE,
-          ErrorKind.VALIDATION);
+          h.startImport(p, p.actor(), content, false), Codes.FILE_UNREADABLE, ErrorKind.VALIDATION);
     }
     assertThat(h.runs.count()).isZero();
   }
@@ -224,11 +222,14 @@ class ImportIntakeAcceptanceTest {
         new PartnerIntegrationHarness(
             new PartnerIntegrationSettings(Duration.ofMinutes(30), 10_485_760L, 3));
     Partner p = small.givenImportReady();
-    String[] four = IntStream.rangeClosed(1, 4).mapToObj(i -> row("R-" + i, "Job " + i)).toArray(String[]::new);
+    String[] four =
+        IntStream.rangeClosed(1, 4).mapToObj(i -> row("R-" + i, "Job " + i)).toArray(String[]::new);
 
     assertFailure(small.startImport(p, p.actor(), csv(four), false), Codes.FILE_TOO_LARGE);
     assertThat(small.runs.count()).isZero();
-    assertThat(assertSuccess(small.startImport(p, p.actor(), csv(Arrays.copyOf(four, 3)), false)).totalRows())
+    assertThat(
+            assertSuccess(small.startImport(p, p.actor(), csv(Arrays.copyOf(four, 3)), false))
+                .totalRows())
         .isEqualTo(3);
   }
 
@@ -239,7 +240,8 @@ class ImportIntakeAcceptanceTest {
     Partner p = h.givenImportReady();
     Partner other = h.givenImportReady("https://other-jobs.ps");
     UUID mine = assertSuccess(h.startImport(p, p.actor(), THREE_ROWS, false)).importRunId();
-    UUID theirs = assertSuccess(h.startImport(other, other.actor(), THREE_ROWS, false)).importRunId();
+    UUID theirs =
+        assertSuccess(h.startImport(other, other.actor(), THREE_ROWS, false)).importRunId();
 
     assertThat(assertSuccess(h.askRun(p, p.actor(), mine)).importRunId()).isEqualTo(mine);
     assertThat(assertSuccess(h.askRun(p, ADMIN_ACTOR, mine)).importRunId()).isEqualTo(mine);

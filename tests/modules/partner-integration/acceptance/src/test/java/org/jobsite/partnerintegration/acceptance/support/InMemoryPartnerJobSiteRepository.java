@@ -29,8 +29,8 @@ import org.jobsite.partnerintegration.domain.repository.PartnerJobSiteRepository
  *
  * <p>Concurrency hook (T-BC08-A12, T-SAGA-PartnerJobIngest-07): {@link #onLoadOnce} runs an action
  * once, on another thread, at the first {@code findById} for which the condition holds, before the
- * aggregate is returned. The other thread is outside every bus unit of the loading thread, so it can
- * send through the module's facades like a concurrent admin request.
+ * aggregate is returned. The other thread is outside every bus unit of the loading thread, so it
+ * can send through the module's facades like a concurrent admin request.
  */
 public final class InMemoryPartnerJobSiteRepository implements PartnerJobSiteRepository {
 
@@ -57,8 +57,7 @@ public final class InMemoryPartnerJobSiteRepository implements PartnerJobSiteRep
 
   @Override
   public synchronized boolean existsByWebsiteKey(String uniquenessKey) {
-    return byId.values().stream()
-        .anyMatch(p -> p.website().uniquenessKey().equals(uniquenessKey));
+    return byId.values().stream().anyMatch(p -> p.website().uniquenessKey().equals(uniquenessKey));
   }
 
   @Override
@@ -67,8 +66,7 @@ public final class InMemoryPartnerJobSiteRepository implements PartnerJobSiteRep
       throw new IllegalStateException("partner already added: " + partner.id());
     }
     if (findByContactUserAccountId(partner.contactUserAccountId()).isPresent()) {
-      return Result.failure(
-          Error.conflict(Codes.USER_ALREADY_PARTNER, "uq_partner_contact_user"));
+      return Result.failure(Error.conflict(Codes.USER_ALREADY_PARTNER, "uq_partner_contact_user"));
     }
     if (existsByWebsiteKey(partner.website().uniquenessKey())) {
       return Result.failure(Error.conflict(Codes.DUPLICATE_WEBSITE, "uq_partner_website"));
@@ -105,7 +103,8 @@ public final class InMemoryPartnerJobSiteRepository implements PartnerJobSiteRep
 
   /** Arms the concurrency hook (one shot). */
   public void onLoadOnce(BooleanSupplier when, Runnable actionOnOtherThread) {
-    hook.set(new LoadHook(Objects.requireNonNull(when), Objects.requireNonNull(actionOnOtherThread)));
+    hook.set(
+        new LoadHook(Objects.requireNonNull(when), Objects.requireNonNull(actionOnOtherThread)));
   }
 
   /** Whether an armed hook has not fired yet. */

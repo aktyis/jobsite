@@ -61,10 +61,25 @@ class PartnerIntegrationArchitectureTest {
 
   @BeforeAll
   static void importModule() {
+    // Gradle writes to out/<project>/ here (settings.gradle.kts), which the predefined
+    // DO_NOT_INCLUDE_TESTS pattern does not know, so test classes are excluded by location and
+    // by the test packages of this suite.
+    ImportOption productionOnly =
+        location ->
+            !location.contains("/classes/java/test/")
+                && !location.contains("/test-classes/")
+                && !location.contains("/tests/modules/");
     production =
         new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages(MODULE);
+            .withImportOption(productionOnly)
+            .importPackages(MODULE)
+            .that(
+                DescribedPredicate.describe(
+                    "are not test classes",
+                    c ->
+                        !c.getPackageName().startsWith(MODULE + ".integration")
+                            && !c.getPackageName().startsWith(MODULE + ".acceptance")));
   }
 
   private static boolean isAdapterOrNested(JavaClass c) {
@@ -78,7 +93,8 @@ class PartnerIntegrationArchitectureTest {
     assertThat(production.contain(ADAPTER)).as("adapter class present").isTrue();
     assertThat(
             production.get(ADAPTER).getDirectDependenciesFromSelf().stream()
-                .anyMatch(d -> d.getTargetClass().getPackageName().startsWith("org.jobsite.jobposting")))
+                .anyMatch(
+                    d -> d.getTargetClass().getPackageName().startsWith("org.jobsite.jobposting")))
         .as("the adapter is the BC-07 seam")
         .isTrue();
 
@@ -118,7 +134,9 @@ class PartnerIntegrationArchitectureTest {
       "T-BC08-I08 XR-22 contracts depend only on the JDK, buildingblocks.contracts, buildingblocks.sharedkernel.. and buildingblocks.domain.{Result, Error, ErrorKind}; event records live in contracts.events")
   void contractsDependencies() {
     assertThat(production.contain(JobImportedFromPartner.class.getName())).isTrue();
-    assertThat(production.contain(MODULE + ".infrastructure.config.PartnerIntegrationModuleConfiguration"))
+    assertThat(
+            production.contain(
+                MODULE + ".infrastructure.config.PartnerIntegrationModuleConfiguration"))
         .as("module wired")
         .isTrue();
 
@@ -178,7 +196,8 @@ class PartnerIntegrationArchitectureTest {
             .toList();
     assertThat(events)
         .extracting(JavaClass::getName)
-        .containsExactlyInAnyOrder(PartnerOnboarded.class.getName(), JobImportedFromPartner.class.getName());
+        .containsExactlyInAnyOrder(
+            PartnerOnboarded.class.getName(), JobImportedFromPartner.class.getName());
     assertThat(production.contain(MODULE + ".application.PartnerIntegrationApplicationModule"))
         .as("module application present")
         .isTrue();

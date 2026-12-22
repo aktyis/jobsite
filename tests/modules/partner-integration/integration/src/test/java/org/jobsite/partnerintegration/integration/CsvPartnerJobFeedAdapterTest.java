@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * T-BC08-I06 — {@code CsvPartnerJobFeedAdapter} (package §7 {@code PartnerJobFeed}, slice plan S5:
- * commons-csv, RFC 4180, header = partner field names, CRLF/LF, quoted commas and line breaks, UTF-8
- * BOM stripped, strict UTF-8; Q-BC08-P12 row numbers = 1-based data-row index). Plain adapter test,
- * no database; fixture under {@code src/test/resources/csv/}.
+ * commons-csv, RFC 4180, header = partner field names, CRLF/LF, quoted commas and line breaks,
+ * UTF-8 BOM stripped, strict UTF-8; Q-BC08-P12 row numbers = 1-based data-row index). Plain adapter
+ * test, no database; fixture under {@code src/test/resources/csv/}.
  */
 @Tag("BC-08")
 class CsvPartnerJobFeedAdapterTest {
@@ -84,7 +84,11 @@ class CsvPartnerJobFeedAdapterTest {
     byte[] latin1 = "job_id,title\r\nR-1,Café\r\n".getBytes(StandardCharsets.ISO_8859_1);
 
     for (byte[] content :
-        List.of(latin1, new byte[0], utf8("job_id,job_id\r\nR-1,R-2\r\n"), utf8("job_id,,title\r\nR-1,x,y\r\n"))) {
+        List.of(
+            latin1,
+            new byte[0],
+            utf8("job_id,job_id\r\nR-1,R-2\r\n"),
+            utf8("job_id,,title\r\nR-1,x,y\r\n"))) {
       assertThatThrownBy(() -> read(content)).isInstanceOf(FeedUnreadableException.class);
     }
   }

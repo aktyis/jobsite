@@ -50,7 +50,7 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "T-BC08-I02 save/load a partner with 3 mapping versions (RETIRED, ACTIVE, DRAFT) incl. DateFormat, EnumLookup (Arabic keys) and SplitList transforms in jsonb: round trip equal through PartnerJobSiteRepository")
   void roundTrip() throws Exception {
-    Partner p = register();
+    Partner p = registerPartner();
     Map<String, String> lookup = new LinkedHashMap<>();
     lookup.put("دوام كامل", "FULL_TIME");
     lookup.put("تدريب", "INTERN");
@@ -63,7 +63,10 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
     Set<FieldMapping> v3 =
         with(
             standardMappings(),
-            new FieldMapping("level", StandardField.EDUCATION_REQUIREMENTS, new FieldTransform.EnumLookup(lookup)),
+            new FieldMapping(
+                "level",
+                StandardField.EDUCATION_REQUIREMENTS,
+                new FieldTransform.EnumLookup(lookup)),
             new FieldMapping("company", StandardField.HIRING_ORGANIZATION_NAME, null));
     activeMapping(p, v1);
     activeMapping(p, v2);
@@ -105,7 +108,7 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "INV-BC08-09 re-saving the draft replaces its field_mapping rows; RETIRED and ACTIVE rows are untouched")
   void draftReplaced() {
-    Partner p = register();
+    Partner p = registerPartner();
     activeMapping(p, standardMappings());
     assertSuccess(commands.send(new SaveDataMappingCommand(p.actor(), p.id(), standardMappings())));
     Set<FieldMapping> smaller =
@@ -137,10 +140,11 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "AC-BC08-12 activating v2 retires v1 in the same transaction: one ACTIVE row, v1 retired_at and v2 activated_at set")
   void activationRetires() {
-    Partner p = register();
+    Partner p = registerPartner();
     activeMapping(p, standardMappings());
     int v2 =
-        assertSuccess(commands.send(new SaveDataMappingCommand(p.actor(), p.id(), standardMappings())));
+        assertSuccess(
+            commands.send(new SaveDataMappingCommand(p.actor(), p.id(), standardMappings())));
 
     assertSuccess(commands.send(new ActivateDataMappingCommand(p.actor(), p.id(), v2)));
 
@@ -164,7 +168,7 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "T-BC08-I04 AC-BC08-02 approve in one transaction: status APPROVED, approved_at and the PartnerOnboarded outbox row (aggregate_type PartnerJobSite, aggregate_id = partnerId, version 1) are committed together")
   void approveCommits() {
-    Partner p = register();
+    Partner p = registerPartner();
     assertSuccess(adminApi.setMoLRecommended(p.id(), ADMIN, true));
 
     assertSuccess(adminApi.approve(p.id(), ADMIN));
@@ -185,7 +189,7 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   @DisplayName(
       "T-BC08-I04 the outbox insert of PartnerOnboarded fails -> the approve rolls back: status still REGISTERED, approved_at null, no outbox row")
   void approveRollsBack() {
-    Partner p = register();
+    Partner p = registerPartner();
     assertSuccess(adminApi.setMoLRecommended(p.id(), ADMIN, true));
     Runnable drop =
         failInsert(
@@ -211,8 +215,7 @@ class PartnerPersistenceIT extends PartnerIntegrationIntegrationTest {
   }
 
   @Test
-  @DisplayName(
-      "S2 suspend stores the reason; reinstate clears it (§11 suspension_reason)")
+  @DisplayName("S2 suspend stores the reason; reinstate clears it (§11 suspension_reason)")
   void suspensionReason() {
     Partner p = importReady();
 
