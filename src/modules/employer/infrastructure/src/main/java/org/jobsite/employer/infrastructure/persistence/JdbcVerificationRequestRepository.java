@@ -22,8 +22,8 @@ import org.jobsite.employer.domain.model.VerificationRequestId;
 import org.jobsite.employer.domain.model.VerificationState;
 import org.jobsite.employer.domain.repository.VerificationRequestRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
  * {@link VerificationRequestRepository} on plain JDBC. The claim leases requests with {@code FOR
@@ -125,8 +125,8 @@ public final class JdbcVerificationRequestRepository implements VerificationRequ
               .param("version", request.version())
               .update();
       if (updated == 0) {
-        throw new ObjectOptimisticLockingFailureException(
-            VerificationRequest.class, request.id().value().toString());
+        throw new OptimisticLockingFailureException(
+            "VerificationRequest " + request.id().value().toString() + " was changed concurrently");
       }
       int stored =
           jdbc.sql(

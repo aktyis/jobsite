@@ -31,6 +31,11 @@ public final class VerificationStatusReconciler {
   private final System.Logger log;
   private final Map<EmployerId, Integer> failures = new HashMap<>();
 
+  /** Consecutive failures per candidate (unit tests). */
+  int failureCount(EmployerId id) {
+    return failures.getOrDefault(id, 0);
+  }
+
   public VerificationStatusReconciler(CommandBus commands, QueryBus queries, IdGenerator ids) {
     this(commands, queries, ids, DEFAULT_LOG);
   }
@@ -54,6 +59,8 @@ public final class VerificationStatusReconciler {
           candidates.error().code());
       return;
     }
+    // An employer that is no longer a candidate was repaired elsewhere (review N1).
+    failures.keySet().retainAll(new java.util.HashSet<>(candidates.value()));
     for (EmployerId id : candidates.value()) {
       String reason;
       try {

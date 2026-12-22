@@ -28,6 +28,7 @@ class VerificationStatusReconcilerTest {
   private final List<EmployerId> synced = new ArrayList<>();
   private final Set<EmployerId> broken = new java.util.HashSet<>(Set.of(failing));
   private boolean throwInstead;
+  private boolean failingIsCandidate = true;
   private final RecordingLogger log = new RecordingLogger();
 
   private final CommandBus commands =
@@ -57,7 +58,8 @@ class VerificationStatusReconcilerTest {
         @Override
         @SuppressWarnings("unchecked")
         public <R> Result<R> ask(Query<R> query) {
-          return (Result<R>) Result.success(List.of(failing, healthy));
+          return (Result<R>)
+              Result.success(failingIsCandidate ? List.of(failing, healthy) : List.of(healthy));
         }
       };
 
@@ -94,6 +96,22 @@ class VerificationStatusReconcilerTest {
 
     reconciler.run();
     assertThat(log.warnings()).hasSize(1);
+  }
+
+  @Test
+  void anEmployerNoLongerACandidateIsForgotten() {
+    reconciler.run();
+    reconciler.run();
+    assertThat(reconciler.failureCount(failing)).isEqualTo(2);
+
+    failingIsCandidate = false;
+    reconciler.run();
+    assertThat(reconciler.failureCount(failing)).isZero();
+
+    failingIsCandidate = true;
+    reconciler.run();
+    reconciler.run();
+    assertThat(log.warnings()).as("the count restarted").isEmpty();
   }
 
   /** A System.Logger that keeps formatted messages per level. */
