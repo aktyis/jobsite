@@ -44,13 +44,13 @@ import org.jobsite.matching.domain.model.WeightedSkill;
  * Hand-written, versioned JSON shape ({@code "schema":1}) of the jsonb columns (package section
  * 11). The shapes carry codes, numbers and enum names only.
  */
-final class MatchingJson {
+public final class MatchingJson {
 
   static final int SCHEMA = 1;
 
   private final ObjectMapper mapper;
 
-  MatchingJson(ObjectMapper mapper) {
+  public MatchingJson(ObjectMapper mapper) {
     this.mapper = mapper;
   }
 
