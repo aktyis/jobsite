@@ -251,3 +251,10 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 21:55 status: wave 3 closed (G-W3 passed); wave 4 planners BC-09/BC-10 active, no plan files yet
 - 2026-12-22 22:11 status: BC-09 planner active; BC-10 planner silent since 22:02, nudged via SendMessage; no plan files yet
 - 2026-12-22 BC-09 plan written (9 slices S0-S8, ACs 28/28), P01-P17 defaults accepted -> test-designer (3.2)
+- 2026-12-22 BC-10 plan written (8 slices S0-S7, ACs 16/16), P01-P15 defaults accepted, ActivityType count fixed to 19 -> test-designer (3.2)
+- 2026-12-22 22:22 status: both plans done; BC-09 and BC-10 test-designers active (3.2), no commits yet
+- 2026-12-22 22:38 status: BC-10 red tests committed 719f8b0 (designer finishing gates); BC-09 designer writing (6 files uncommitted)
+- 2026-12-22 BC-10 red tests done (719f8b0, 94ce736; arch/red PASS per designer: 62 acc + 32 IT + 4 arch); test-auditor dispatched
+- 2026-12-22 BC-09 red tests done (81819a4; 82 acc + 31 IT + 6 + 5 arch; arch/red PASS per designer); test-auditor dispatched
+- 2026-12-22 BC-10 test audit APPROVE (0B/4S/5N, 04deca5); SHOULDs to test-designer before lock
+- 2026-12-22 BC-10 tests locked (30 files; 3e93a74), merged to main; BC-10 builder started
