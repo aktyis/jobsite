@@ -6,7 +6,6 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.employer.application.command.RequestReverificationCommand;
-import org.jobsite.employer.application.command.SyncEmployerVerificationStatusCommand;
 import org.jobsite.employer.domain.model.VerificationRequestId;
 
 /**
@@ -25,11 +24,7 @@ public final class EmployerVerificationProcess {
     Result<VerificationRequestId> opened =
         commands.send(new RequestReverificationCommand(employerId, actor));
     if (opened.isSuccess()) {
-      try {
-        commands.send(new SyncEmployerVerificationStatusCommand(employerId));
-      } catch (RuntimeException ex) {
-        // the reconciler repairs it (SAGA-EV-4)
-      }
+      StatusSync.bestEffort(commands, employerId);
     }
     return opened;
   }
