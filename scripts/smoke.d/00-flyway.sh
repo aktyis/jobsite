@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 # Built modules: BC-01 identity_access, BC-02 taxonomy, BC-03 document_language, BC-04
-# job_seeker_profile, BC-05 employer, BC-06 content, BC-07 job_posting, BC-08 partner_integration. Add the schema of every module a wave adds.
-for schema in ${SMOKE_SCHEMAS:-identity_access taxonomy document_language job_seeker_profile employer content job_posting partner_integration}; do
+# job_seeker_profile, BC-05 employer, BC-06 content, BC-07 job_posting, BC-08 partner_integration, BC-09 cv_job_analysis, BC-10 activity_tracking. Add the schema of every module a wave adds.
+for schema in ${SMOKE_SCHEMAS:-identity_access taxonomy document_language job_seeker_profile employer content job_posting partner_integration cv_job_analysis activity_tracking}; do
   out="$(docker compose exec -T postgres psql -U jobsite -d jobsite -Atc \
     "select count(*) filter (where success), count(*) filter (where not success), max(version) from $schema.flyway_schema_history")"
   IFS='|' read -r ok bad ver <<<"$out"
