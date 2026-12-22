@@ -268,4 +268,11 @@ class SectionMapperTest {
                 .value())
         .hasSize(1);
   }
+
+  @Test
+  void malformedSkillCodeTextIsUnknown() {
+    fails(mapper.activeSkill(" "), JobSeekerProfileErrors.UNKNOWN_SKILL);
+    fails(mapper.activeSkill("bad code!"), JobSeekerProfileErrors.UNKNOWN_SKILL);
+    assertThat(mapper.activeSkill("JAVA").value()).isEqualTo(new SkillCode("JAVA"));
+  }
 }
