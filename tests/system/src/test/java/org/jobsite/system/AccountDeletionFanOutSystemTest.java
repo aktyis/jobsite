@@ -54,7 +54,8 @@ class AccountDeletionFanOutSystemTest extends SystemTest {
     // kernel defect shown in RestHappyPathSystemTest T-SYS-33), and an unrelated employer document
     Login seeker = givenActiveSeeker();
     UUID seekerId = seeker.id().value();
-    givenStored(OwnerType.JOB_SEEKER, seekerId, DocumentPurpose.CV, "cv.pdf", SampleFiles.pdf("cv"));
+    givenStored(
+        OwnerType.JOB_SEEKER, seekerId, DocumentPurpose.CV, "cv.pdf", SampleFiles.pdf("cv"));
     givenStored(
         OwnerType.JOB_SEEKER,
         seekerId,

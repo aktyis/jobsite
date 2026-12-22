@@ -27,10 +27,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
 /**
- * S2b — Saga_Catalog AccountDeletion §2.3 failure, compensation, timeout and escalation paths across
- * the real host: real BC-04 process manager and reconciler, real BC-01 and BC-03 purgers, the five
- * unbuilt purgers as stand-ins with injected faults ({@link PurgeFaults}); every message goes
- * through the real outbox relay and inbox. Time is moved with the shared {@code MutableClock}.
+ * S2b — Saga_Catalog AccountDeletion §2.3 failure, compensation, timeout and escalation paths
+ * across the real host: real BC-04 process manager and reconciler, real BC-01 and BC-03 purgers,
+ * the five unbuilt purgers as stand-ins with injected faults ({@link PurgeFaults}); every message
+ * goes through the real outbox relay and inbox. Time is moved with the shared {@code MutableClock}.
  */
 class AccountDeletionCompensationSystemTest extends SystemTest {
 
@@ -168,7 +168,8 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
     // ACT fails on every attempt; the kernel retries until the row is DEAD
     await(Duration.ofSeconds(20))
         .until(() -> "FAILED".equals(inboxStatus("activity_tracking", origin, actHandler)));
-    for (int i = 0; i < 15 && !"DEAD".equals(inboxStatus("activity_tracking", origin, actHandler));
+    for (int i = 0;
+        i < 15 && !"DEAD".equals(inboxStatus("activity_tracking", origin, actHandler));
         i++) {
       int before = attempts("activity_tracking", origin, actHandler);
       clock.advance(Duration.ofMinutes(11));
@@ -265,7 +266,8 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
     await(Duration.ofSeconds(30))
         .untilAsserted(() -> {
           assertThat(processState(seekerId)).isEqualTo("COMPLETED");
-          assertThat(seekerStatus(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(seekerId)))
+          assertThat(
+                  seekerStatus(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(seekerId)))
               .isEqualTo("DELETED");
         });
   }
@@ -297,7 +299,8 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
 
   private Map<String, Object> process(UUID seekerId) {
     return single(
-        rows("SELECT * FROM job_seeker_profile.account_deletion WHERE job_seeker_id = ?", seekerId));
+        rows(
+            "SELECT * FROM job_seeker_profile.account_deletion WHERE job_seeker_id = ?", seekerId));
   }
 
   private String processState(UUID seekerId) {

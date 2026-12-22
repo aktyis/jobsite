@@ -38,11 +38,16 @@ class TaxonomyRetirementPropagationSystemTest extends SystemTest {
         postJson(
             CHANGE_SET + "/skills",
             Map.of(
-                "code", code,
-                "labelAr", "مهارة " + code,
-                "labelEn", "Skill " + code,
-                "skillType", "HARD",
-                "synonyms", List.of()),
+                "code",
+                code,
+                "labelAr",
+                "مهارة " + code,
+                "labelEn",
+                "Skill " + code,
+                "skillType",
+                "HARD",
+                "synonyms",
+                List.of()),
             admin);
     assertThat(proposed.getStatusCode().value()).as(proposed.getBody()).isEqualTo(201);
     UUID added = publishRelease(admin);
@@ -64,10 +69,7 @@ class TaxonomyRetirementPropagationSystemTest extends SystemTest {
 
     // When the ADMIN retires the skill and publishes the next release
     ResponseEntity<String> retire =
-        postJson(
-            CHANGE_SET + "/retirements",
-            Map.of("itemType", "SKILL", "code", code),
-            admin);
+        postJson(CHANGE_SET + "/retirements", Map.of("itemType", "SKILL", "code", code), admin);
     assertThat(retire.getStatusCode().value()).as(retire.getBody()).isEqualTo(201);
     UUID retired = publishRelease(admin);
 

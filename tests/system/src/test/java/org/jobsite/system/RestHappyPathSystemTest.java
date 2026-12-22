@@ -19,8 +19,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 
 /**
- * S4 — one happy path per built module over real HTTP through the host's full security filter
- * chain (stub authentication, profile {@code it}).
+ * S4 — one happy path per built module over real HTTP through the host's full security filter chain
+ * (stub authentication, profile {@code it}).
  */
 class RestHappyPathSystemTest extends SystemTest {
 

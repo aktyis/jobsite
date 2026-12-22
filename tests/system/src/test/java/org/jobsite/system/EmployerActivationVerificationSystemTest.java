@@ -34,7 +34,8 @@ class EmployerActivationVerificationSystemTest extends SystemTest {
       "T-SYS-40 T-SAGA-EmployerVerification-01/02 employer registers over REST, the owner activates by OTP: IAM #45(EMPLOYER) through the real relay+inbox makes BC-05 ACTIVE (BC-04 acknowledges #45 without effect), own #20 opens one AUTO_CHECK_PENDING request, the worker (stub registry) records MANUAL_REVIEW with one #21b reason REGISTRY_UNAVAILABLE and the employer is PENDING; a redelivered #20 opens no second request; all envelopes keep the activation's correlationId")
   void activationOpensVerification() throws Exception {
     // Given an employer registered over REST (BC-05 provisions the owner account in IAM)
-    String companyId = "SY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+    String companyId =
+        "SY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     String mobile = nextMobile();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("companyName", "Acme " + companyId);
@@ -83,8 +84,7 @@ class EmployerActivationVerificationSystemTest extends SystemTest {
           assertThat(inboxStatus("job_seeker_profile", activation, JSP_45)).isEqualTo("PROCESSED");
           assertThat(employer(employerId, "status")).isEqualTo("ACTIVE");
         });
-    assertThat(
-            count("SELECT count(*) FROM job_seeker_profile.job_seeker WHERE id = ?", owner))
+    assertThat(count("SELECT count(*) FROM job_seeker_profile.job_seeker WHERE id = ?", owner))
         .isZero();
     UUID activatedEvent = single(outboxEvents(employerId, "EmployerActivated"));
 
@@ -133,9 +133,7 @@ class EmployerActivationVerificationSystemTest extends SystemTest {
 
     // The owner sees the pending verification through BC-05's API
     ResponseEntity<String> status =
-        get(
-            "/api/v1/employers/" + employerId + "/verification",
-            owner + ";roles=EMPLOYER_OWNER");
+        get("/api/v1/employers/" + employerId + "/verification", owner + ";roles=EMPLOYER_OWNER");
     assertThat(status.getStatusCode().value()).as(status.getBody()).isEqualTo(200);
     assertThat(status.getBody()).contains("PENDING");
   }
