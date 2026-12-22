@@ -6,7 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jobsite.jobseekerprofile.application.process.DeletionMetrics;
 
-/** Gauge {@code jobsite.account_deletion.stalled} and counter {@code ….escalations} (plan S8). */
+/** Gauge {@code jobseeker.account_deletion.stalled} and counter {@code ….escalated} (Saga §2.3). */
 public final class MicrometerDeletionMetrics implements DeletionMetrics {
 
   private final AtomicLong stalled = new AtomicLong();
@@ -17,11 +17,11 @@ public final class MicrometerDeletionMetrics implements DeletionMetrics {
       escalations = null;
       return;
     }
-    Gauge.builder("jobsite.account_deletion.stalled", stalled, AtomicLong::get)
+    Gauge.builder("jobseeker.account_deletion.stalled", stalled, AtomicLong::get)
         .description("AccountDeletion processes currently STALLED")
         .register(registry);
     escalations =
-        Counter.builder("jobsite.account_deletion.escalations")
+        Counter.builder("jobseeker.account_deletion.escalated")
             .description("AccountDeletion escalations at requestedAt + 7 days")
             .register(registry);
   }

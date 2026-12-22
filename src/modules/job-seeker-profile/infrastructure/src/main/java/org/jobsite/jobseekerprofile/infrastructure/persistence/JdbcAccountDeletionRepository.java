@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletion;
+import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionRef;
 import org.jobsite.jobseekerprofile.domain.model.deletion.AccountDeletionState;
 import org.jobsite.jobseekerprofile.domain.model.deletion.DeletionContext;
 import org.jobsite.jobseekerprofile.domain.model.deletion.PurgeAck;
@@ -59,7 +60,8 @@ public final class JdbcAccountDeletionRepository implements AccountDeletionRepos
                   + " retry_count, last_retry_at, completed_at, escalated_at, origin_event_id,"
                   + " origin_correlation_id, version) VALUES (:id, :state, :requested, :deadline,"
                   + " :retries, :lastRetry, :completed, :escalated, :originEvent,"
-                  + " :originCorrelation, 1)")
+                  + " :originCorrelation, 1)"
+                  + " ON CONFLICT (job_seeker_id) DO NOTHING")
           .param("id", d.jobSeekerId().value())
           .param("state", d.state().name())
           .param("requested", ts(d.requestedAt()))
@@ -130,6 +132,45 @@ public final class JdbcAccountDeletionRepository implements AccountDeletionRepos
         .param("state", state == null ? AccountDeletionState.COMPLETED.name() : state.name())
         .query(Long.class)
         .single();
+  }
+
+  @Override
+  public List<AccountDeletionRef> findOpen(JobSeekerId after, int limit) {
+    return refs(
+        "SELECT d.job_seeker_id, d.origin_event_id, d.origin_correlation_id FROM "
+            + T
+            + "account_deletion d WHERE d.state <> 'COMPLETED'",
+        after,
+        limit);
+  }
+
+  @Override
+  public List<AccountDeletionRef> findCompletedAwaitingPurge(JobSeekerId after, int limit) {
+    return refs(
+        "SELECT d.job_seeker_id, d.origin_event_id, d.origin_correlation_id FROM "
+            + T
+            + "account_deletion d JOIN "
+            + T
+            + "job_seeker s ON s.id = d.job_seeker_id WHERE d.state = 'COMPLETED'"
+            + " AND s.account_status = 'DELETION_REQUESTED'",
+        after,
+        limit);
+  }
+
+  /** Keyset page on job_seeker_id; ids and origin only, no ack rows. */
+  private List<AccountDeletionRef> refs(String select, JobSeekerId after, int limit) {
+    return jdbc.sql(
+            select
+                + " AND (CAST(:after AS uuid) IS NULL OR d.job_seeker_id > CAST(:after AS uuid))"
+                + " ORDER BY d.job_seeker_id LIMIT :limit")
+        .param("after", after == null ? null : after.value())
+        .param("limit", limit)
+        .query((rs, i) ->
+            new AccountDeletionRef(
+                new JobSeekerId(uuid(rs, "job_seeker_id")),
+                uuid(rs, "origin_event_id"),
+                uuid(rs, "origin_correlation_id")))
+        .list();
   }
 
   private static String where(AccountDeletionState state) {

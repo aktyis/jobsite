@@ -21,15 +21,12 @@ public final class FlagRetiredSkillsHandler
 
   @Override
   public Result<Void> handle(FlagRetiredSkillsCommand c) {
-    Result<Void> r =
-        seekers.change(
-            c.jobSeekerId(),
-            s -> {
-              s.flagRetiredSkills(c.retiredCodes());
-              return Result.success();
-            });
-    return r.isFailure() && JobSeekerProfileErrors.NOT_FOUND.equals(r.error().code())
-        ? Result.success()
-        : r;
+    Result<Boolean> r =
+        seekers.changeIfChanged(
+            c.jobSeekerId(), s -> Result.success(s.flagRetiredSkills(c.retiredCodes())));
+    if (r.isFailure() && !JobSeekerProfileErrors.NOT_FOUND.equals(r.error().code())) {
+      return Result.failure(r.error());
+    }
+    return Result.success();
   }
 }

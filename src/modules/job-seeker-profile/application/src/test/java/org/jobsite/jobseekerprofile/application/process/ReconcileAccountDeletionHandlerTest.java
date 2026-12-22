@@ -61,7 +61,7 @@ class ReconcileAccountDeletionHandlerTest {
   private final CountingMetrics metrics = new CountingMetrics();
   private final TestClock clock = new TestClock();
   private final ReconcileAccountDeletionHandler handler =
-      new ReconcileAccountDeletionHandler(deletions, POLICY, metrics, events, clock);
+      new ReconcileAccountDeletionHandler(deletions, POLICY, events, clock);
   private final JobSeekerId id = new JobSeekerId(UUID.randomUUID());
 
   private AccountDeletion started() {
@@ -71,15 +71,20 @@ class ReconcileAccountDeletionHandlerTest {
     return d;
   }
 
-  private void runAt(Instant at) {
+  private ReconcileOutcome runAt(Instant at) {
     clock.now = at;
-    assertThat(handler.handle(new ReconcileAccountDeletionCommand(id)).isSuccess()).isTrue();
+    var r = handler.handle(new ReconcileAccountDeletionCommand(id));
+    assertThat(r.isSuccess()).isTrue();
+    if (r.value().escalated()) {
+      metrics.recordEscalation();
+    }
+    return r.value();
   }
 
   @Test
   void nothingHappensBeforeTheAckDeadline() {
     started();
-    runAt(T0.plus(Duration.ofDays(3)).minusMillis(1));
+    assertThat(runAt(T0.plus(Duration.ofDays(3)).minusMillis(1)).changed()).isFalse();
     assertThat(deletions.saves).isZero();
     assertThat(events.events).isEmpty();
     assertThat(deletions.rows.get(id).state()).isEqualTo(AccountDeletionState.IN_PROGRESS);
@@ -89,7 +94,20 @@ class ReconcileAccountDeletionHandlerTest {
   void stallsAtTheDeadlineAndRepublishesTheOriginalRequest() {
     started();
     Instant deadline = T0.plus(Duration.ofDays(3));
-    runAt(deadline);
+    ReconcileOutcome o = runAt(deadline);
+    assertThat(o.stalled()).isTrue();
+    assertThat(o.republished()).isTrue();
+    assertThat(o.escalated()).isFalse();
+    assertThat(o.retryCount()).isEqualTo(1);
+    assertThat(o.deadlineAt()).isEqualTo(deadline);
+    assertThat(o.missing())
+        .containsExactly(
+            DeletionContext.MR,
+            DeletionContext.JD,
+            DeletionContext.ACT,
+            DeletionContext.APP,
+            DeletionContext.IAM,
+            DeletionContext.DLS);
 
     AccountDeletion d = deletions.rows.get(id);
     assertThat(d.state()).isEqualTo(AccountDeletionState.STALLED);
@@ -99,7 +117,7 @@ class ReconcileAccountDeletionHandlerTest {
         .singleElement()
         .satisfies(e -> assertThat(e.requestedAt()).isEqualTo(T0));
 
-    runAt(deadline.plus(Duration.ofHours(23)));
+    assertThat(runAt(deadline.plus(Duration.ofHours(23))).changed()).isFalse();
     assertThat(events.events).hasSize(1);
 
     runAt(deadline.plus(Duration.ofHours(24)));
@@ -115,7 +133,9 @@ class ReconcileAccountDeletionHandlerTest {
     runAt(escalation.minusMillis(1));
     assertThat(metrics.escalations).isZero();
 
-    runAt(escalation);
+    ReconcileOutcome o = runAt(escalation);
+    assertThat(o.escalated()).isTrue();
+    assertThat(o.legalDeadlineAt()).isEqualTo(T0.plus(Duration.ofDays(30)));
     AccountDeletion d = deletions.rows.get(id);
     assertThat(metrics.escalations).isEqualTo(1);
     assertThat(d.escalatedAt()).isEqualTo(escalation);
@@ -128,7 +148,7 @@ class ReconcileAccountDeletionHandlerTest {
 
   @Test
   void unknownOrCompletedProcessIsLeftAlone() {
-    runAt(T0.plus(Duration.ofDays(10)));
+    assertThat(runAt(T0.plus(Duration.ofDays(10)))).isEqualTo(ReconcileOutcome.none());
     assertThat(deletions.saves).isZero();
 
     AccountDeletion d = started();
