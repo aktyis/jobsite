@@ -1,5 +1,5 @@
 {
-  "project": "JobSite – AI-Driven Job Matching Platform (Phase 1)",
+  "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
   "updatedAt": "2026-12-22",
   "stack": {
@@ -69,7 +69,7 @@
           "batch": 4,
           "agents": [
             "architect: Foundations revision",
-            "planners: BC-01…BC-15 revisions"
+            "planners: BC-01\u2026BC-15 revisions"
           ],
           "status": "DONE"
         }
@@ -94,7 +94,7 @@
           "agent": "architect",
           "status": "DONE",
           "commit": "82a199a",
-          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); §J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
+          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); \u00a7J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
           "openQuestions": "P1-ARCH-Q1..Q9 (build/reviews/P1.arch-rules.md)"
         },
         {
@@ -102,7 +102,7 @@
           "agent": "test-designer",
           "status": "DONE",
           "verified": "2026-12-01 orchestrator: GATE red PASS (both source sets, buildingblocks symbols only); test-auditor APPROVE on re-review; KERNEL locked; 184 tests",
-          "decisions": "questions.md §K"
+          "decisions": "questions.md \u00a7K"
         },
         {
           "id": "1.4",
@@ -117,7 +117,7 @@
           "agent": "code-reviewer+architect",
           "status": "DONE",
           "verified": "2026-12-01 code-reviewer APPROVE + architect APPROVE on re-review (fix loop 1); gates all KERNEL/mutation KERNEL 96%/smoke PASS",
-          "decisions": "questions.md §L"
+          "decisions": "questions.md \u00a7L"
         }
       ],
       "gateResult": "G1 PASSED 2026-12-01"
@@ -148,7 +148,7 @@
           "what": "G2 errata: contract code + kernel (CX-02, replay prod) and package texts"
         }
       ],
-      "gateResult": "G2 PASSED 2026-12-03 (questions.md §N)",
+      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)",
       "contractsFrozen": "2026-12-03"
     },
     {
@@ -269,8 +269,12 @@
       "folder": "job-posting",
       "type": "Supporting",
       "wave": 3,
-      "status": "IN_PROGRESS",
-      "slices": []
+      "status": "DONE",
+      "slices": [],
+      "mutation": "679/779 (87%)",
+      "doneAt": "2026-12-22",
+      "reviews": "code+arch loop 1 fixed",
+      "note": "Deferred: P3-BC07-DEFER, P3-BC07-S3"
     },
     {
       "bc": "BC-08",
@@ -278,9 +282,13 @@
       "folder": "partner-integration",
       "type": "Supporting",
       "wave": 3,
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "slices": [],
-      "testsLocked": "2026-12-22"
+      "testsLocked": "2026-12-22",
+      "mutation": "412/457 (90%)",
+      "doneAt": "2026-12-22",
+      "reviews": "code APPROVE, arch loop 1",
+      "note": "Deferred: P3-BC08-FENCE; P3-W3-GOV"
     },
     {
       "bc": "BC-09",
@@ -288,7 +296,7 @@
       "folder": "cv-job-analysis",
       "type": "Core",
       "wave": 4,
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "slices": []
     },
     {
@@ -297,7 +305,7 @@
       "folder": "activity-tracking",
       "type": "Supporting",
       "wave": 4,
-      "status": "TODO",
+      "status": "IN_PROGRESS",
       "slices": []
     },
     {
@@ -384,7 +392,7 @@
         "BC-08"
       ],
       "why": "JobPosting calls Employer (owner check) + Taxonomy; Partner Integration feeds JobPosting",
-      "status": "IN_PROGRESS"
+      "status": "DONE"
     },
     {
       "wave": 4,
@@ -393,7 +401,7 @@
         "BC-10"
       ],
       "why": "CVA reads JSP, JP, TAX, DLS; Activity only consumes events",
-      "status": "TODO"
+      "status": "IN_PROGRESS"
     },
     {
       "wave": 5,
@@ -422,7 +430,7 @@
       "status": "TODO"
     }
   ],
-  "wavePlanStatus": "DRAFT – approve at G0",
+  "wavePlanStatus": "DRAFT \u2013 approve at G0",
   "openBlocking": [],
   "eventVersioning": "additive-only (Q-PROC-01, 2026-11-30)",
   "deferred": [
@@ -432,7 +440,7 @@
     "G0": {
       "status": "PASSED",
       "date": "2026-11-30",
-      "record": "build/questions.md §H, §I"
+      "record": "build/questions.md \u00a7H, \u00a7I"
     },
     "G-W1": {
       "status": "PASSED",
@@ -443,6 +451,11 @@
       "status": "PASSED",
       "date": "2026-12-22",
       "record": "build/reviews/wave-2.report.md; build/questions.md P3-KERNEL-NONTX-QUERY, P3-OUTBOX-PII, P3-BC05-ARCH-ROLE, P3-BC05-CR-B1"
+    },
+    "G-W3": {
+      "status": "PASSED",
+      "date": "2026-12-22",
+      "record": "build/reviews/wave-3.report.md; human approved with defaults (deferrals to Phase 5)"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"

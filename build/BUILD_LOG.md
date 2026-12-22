@@ -247,3 +247,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-07 merged to main (7994b69); main checkout arch fail = stale gitignored bin/main IDE dirs (not code), clean worktree arch/locked/build PASS; Phase 4 wave 3 integration-engineer dispatched (worktree wave3-integration)
 - 2026-12-22 21:39 status: BC-07 fix loop already verified+merged (7994b69); wave3 integration-engineer active, host wiring committed 9dd0ce9
 - 2026-12-22 wave 3 integration merged (69a6e1a test(smoke): BC-07 job-posting and BC-08 partner-integration happy paths, schemas in 00-flyway); orchestrator clean-worktree verify: locked, all, system 27/27 PASS; wave-3.report.md written; awaiting human gate G-W3
+- 2026-12-22 G-W3 PASSED (human, defaults). BC-07, BC-08 DONE. Wave 4 (BC-09, BC-10) started: planners step 3.1
