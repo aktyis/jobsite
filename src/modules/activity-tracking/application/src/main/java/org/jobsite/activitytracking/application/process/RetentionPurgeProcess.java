@@ -6,7 +6,6 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import org.jobsite.activitytracking.application.ActivityTrackingSettings;
 import org.jobsite.activitytracking.application.command.FailPurgeRunCommand;
 import org.jobsite.activitytracking.application.command.FinishPurgeRunCommand;
 import org.jobsite.activitytracking.application.command.PurgeActivityBatchCommand;
@@ -14,6 +13,7 @@ import org.jobsite.activitytracking.application.command.StartPurgeRunCommand;
 import org.jobsite.activitytracking.contracts.api.PurgeRunView;
 import org.jobsite.activitytracking.domain.model.ActivityTrackingErrors;
 import org.jobsite.activitytracking.domain.model.ActivityType;
+import org.jobsite.activitytracking.domain.policy.RetentionPolicy;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.MessageContext;
@@ -31,13 +31,18 @@ public final class RetentionPurgeProcess {
   private static final System.Logger LOG = System.getLogger(RetentionPurgeProcess.class.getName());
 
   private final CommandBus commands;
-  private final ActivityTrackingSettings settings;
+  private final RetentionPolicy retention;
+  private final int batchSize;
   private final IdGenerator ids;
 
   public RetentionPurgeProcess(
-      CommandBus commands, ActivityTrackingSettings settings, IdGenerator ids) {
+      CommandBus commands, RetentionPolicy retention, int batchSize, IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
-    this.settings = Objects.requireNonNull(settings, "settings");
+    this.retention = Objects.requireNonNull(retention, "retention");
+    if (batchSize < 1) {
+      throw new IllegalArgumentException("batchSize must be >= 1, was " + batchSize);
+    }
+    this.batchSize = batchSize;
     this.ids = Objects.requireNonNull(ids, "ids");
   }
 
@@ -56,12 +61,12 @@ public final class RetentionPurgeProcess {
     ActivityType current = null;
     try {
       for (ActivityType type : ActivityType.values()) {
-        Duration retention = settings.retention().retentionOf(type).orElse(null);
-        if (retention == null) {
+        Duration keep = retention.retentionOf(type).orElse(null);
+        if (keep == null) {
           continue;
         }
         current = type;
-        counts.put(type, purgeType(type, asOf.minus(retention)));
+        counts.put(type, purgeType(type, asOf.minus(keep)));
       }
       return send(new FinishPurgeRunCommand(runId, counts));
     } catch (RuntimeException e) {
@@ -73,7 +78,7 @@ public final class RetentionPurgeProcess {
   }
 
   private long purgeType(ActivityType type, Instant cutoff) {
-    int size = settings.purgeBatchSize();
+    int size = batchSize;
     long total = 0;
     int deleted;
     do {

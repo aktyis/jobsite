@@ -119,6 +119,7 @@ public final class ActivityTrackingApplicationModule {
   /** The retention purge; its steps run as system commands on {@code commands}. */
   public static RetentionPurgeProcess retentionPurgeProcess(
       ActivityTrackingDependencies d, CommandBus commands) {
-    return new RetentionPurgeProcess(commands, d.settings(), d.ids());
+    return new RetentionPurgeProcess(
+        commands, d.settings().retention(), d.settings().purgeBatchSize(), d.ids());
   }
 }
