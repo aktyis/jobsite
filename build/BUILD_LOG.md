@@ -231,3 +231,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-08 red tests merged; orchestrator verify: GATE red PASS (all missing symbols in org.jobsite.partnerintegration); gate lock BC-08 → tests locked; locked PASS
 - 2026-12-22 BC-07 red tests ea47b73 (71 acc + 31 IT, trace 36/36 ACs, red PASS by compilation, stub-compile 0 errors) → test audit; BC-08 builder started (build/bc08-partner)
 - 2026-12-22 BC-08 builder blocked before S0: locked seam vs arch N07; human approved test-only rename unlock → test-designer
+- 2026-12-22 BC-08 N07 test rename done, arch PASS, red PASS, re-locked (521 files verified), merged to main (a501367); BC-08 builder restart
+- 2026-12-22 BC-07 re-audit round 2 REQUEST_CHANGES (B-5: JobPostingSearch/Page in domain.repository violate N07); test-designer re-dispatched; P3-BC07-S1 recorded
