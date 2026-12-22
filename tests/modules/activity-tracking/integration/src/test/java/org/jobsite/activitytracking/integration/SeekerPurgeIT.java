@@ -103,9 +103,10 @@ class SeekerPurgeIT extends ActivityTrackingIntegrationTest {
     assertThat(
             count(
                 "SELECT count(*) FROM activity_tracking.activity_record WHERE activity_type ="
-                    + " 'JOB_APPLIED' AND occurred_at = ?",
-                java.sql.Timestamp.from(utc(2020, 3, 4))))
-        .isGreaterThanOrEqualTo(1);
+                    + " 'JOB_APPLIED' AND occurred_at = ? AND target_id = ?",
+                java.sql.Timestamp.from(utc(2020, 3, 4)),
+                job.value().toString()))
+        .isOne();
     assertThat(
             count(
                 "SELECT count(*) FROM activity_tracking.activity_record WHERE actor_id = ?",
@@ -134,6 +135,7 @@ class SeekerPurgeIT extends ActivityTrackingIntegrationTest {
             .singleRow();
     assertThat(outbox.get("aggregate_type")).isEqualTo("JobSeeker");
     assertThat(outbox.get("causation_id")).isEqualTo(request.eventId());
+    assertThat(((Number) outbox.get("event_version")).intValue()).isEqualTo(1);
     JsonNode payload = latestOutboxPayload("SeekerDataPurged", s.toString());
     assertThat(payload.path("context").asText()).isEqualTo("ACT");
     assertThat(payload.path("jobSeekerId").asText()).isEqualTo(s.toString());

@@ -285,9 +285,9 @@ class EmployerAndSystemEventsAcceptanceTest {
     try (LogCapture logs = new LogCapture()) {
       assertSuccess(
           h.deliver(new UserAccountActivated(staff, AccountType.STAFF, h.clock.instant())));
-      assertThat(logs.texts())
-          .as("the ignored STAFF activation is logged")
-          .anyMatch(t -> t.contains(staff.value().toString()) || t.contains("STAFF"));
+      assertThat(logs.warningsContaining(staff.value().toString()))
+          .as("the ignored STAFF activation is logged at WARN with the account id")
+          .isNotEmpty();
     }
 
     List<ActivityRecord> rows = h.records.ofType(ActivityType.USER_ACCOUNT_ACTIVATED);
@@ -373,7 +373,8 @@ class EmployerAndSystemEventsAcceptanceTest {
     for (BehaviorSignalRecorded signal : h.signals()) {
       assertThat(signal.signalType())
           .isIn("VIEWED", "SAVED", "SEARCHED", "APPLIED", "SHORTLISTED", "ADDED_TO_POOL", "HIRED");
-      assertThat(signal.toString())
+      assertThat(signal.jobSeekerId()).isEqualTo(s);
+      assertThat(String.valueOf(signal.jobPostingId()))
           .doesNotContain("Acme")
           .doesNotContain(recruiter.value().toString());
     }

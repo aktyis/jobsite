@@ -279,8 +279,8 @@ class TrackActivityIT extends ActivityTrackingIntegrationTest {
         SEARCHED_HANDLER);
     JsonNode signal = latestOutboxPayload("BehaviorSignalRecorded", s.toString());
     assertThat(signal.path("signalType").asText()).isEqualTo("SEARCHED");
-    assertThat(signal.path("jobPostingId").isNull() || signal.path("jobPostingId").isMissingNode())
-        .isTrue();
+    assertThat(signal.has("jobPostingId")).as("key present").isTrue();
+    assertThat(signal.get("jobPostingId").isNull()).as("value is JSON null").isTrue();
     assertThat(signal.toString().toLowerCase(Locale.ROOT)).doesNotContain("secret");
   }
 }

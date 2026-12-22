@@ -133,6 +133,21 @@ class TrackingCoreAcceptanceTest {
 
   @Test
   @DisplayName(
+      "T-BC10-U11 INV-BC10-09 consent true at T, then a different #47 false with the same changedAt T: equal is not newer, consent stays true")
+  void equalChangedAtIsNotNewer() {
+    JobSeekerId s = h.newSeeker();
+    Instant t = ActivityTrackingHarness.T0.plus(Duration.ofMinutes(10));
+    assertSuccess(h.deliver(new BehaviorConsentChanged(s, true, t)));
+    assertSuccess(h.deliver(new BehaviorConsentChanged(s, false, t)));
+
+    assertThat(h.consents.find(s).get().consentGiven()).isTrue();
+    assertThat(h.consents.find(s).get().changedAt()).isEqualTo(t);
+    assertSuccess(h.deliver(new JobSaved(s, h.newJob())));
+    assertThat(h.signals()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
       "AC-BC10-05 INV-BC10-02 consent is per seeker: S consented, S2 did not; the same JobSaved by S2 publishes nothing")
   void consentIsPerSeeker() {
     JobSeekerId s = h.newSeeker();

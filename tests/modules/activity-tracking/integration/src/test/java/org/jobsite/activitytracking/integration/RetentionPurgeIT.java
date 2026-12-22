@@ -67,15 +67,13 @@ class RetentionPurgeIT extends ActivityTrackingIntegrationTest {
   @DisplayName(
       "T-BC10-A09 AC-BC10-07 AC-BC10-08 INV-BC10-07 INV-BC10-08 rows in the default and monthly partitions: JOB_VIEWED 400 d, 100 d (the P90D override applies) and 10 d old; CANDIDATE_SEARCHED 400 d and 100 d; JOB_APPLIED 400 d and JOB_PUBLISHED 1000 d (business). The purge deletes the two old views and the old search only; one purge_run row COMPLETED with deleted_counts {JOB_VIEWED: 2, CANDIDATE_SEARCHED: 1}, total_deleted 3, started_at and finished_at set")
   void purgeAcrossPartitions() throws Exception {
-    List<UUID> all = new ArrayList<>();
-    all.add(insertRecord("JOB_VIEWED", ago(400)));
-    all.add(insertRecord("JOB_VIEWED", ago(100)));
+    insertRecord("JOB_VIEWED", ago(400));
+    insertRecord("JOB_VIEWED", ago(100));
     UUID recentView = insertRecord("JOB_VIEWED", ago(10));
-    all.add(search(ago(400)));
+    search(ago(400));
     UUID recentSearch = search(ago(100));
     UUID applied = insertRecord("JOB_APPLIED", ago(400));
     UUID published = insertRecord("JOB_PUBLISHED", ago(1000));
-    all.addAll(List.of(recentView, recentSearch, applied, published));
 
     Result<PurgeRunView> result = retention.run(clock.instant());
 

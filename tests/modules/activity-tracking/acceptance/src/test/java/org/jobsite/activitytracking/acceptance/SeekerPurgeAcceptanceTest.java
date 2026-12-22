@@ -309,7 +309,8 @@ class SeekerPurgeAcceptanceTest {
         .containsExactlyElementsOf(afterFirst);
     assertThat(h.purged.size()).isOne();
     assertThat(h.events.eventsOfType(SeekerDataPurged.class))
-        .isNotEmpty()
+        .as("each delivery acknowledges (package 8.2: always re-acks)")
+        .hasSize(2)
         .allSatisfy(p -> assertThat(p.jobSeekerId()).isEqualTo(s));
   }
 }

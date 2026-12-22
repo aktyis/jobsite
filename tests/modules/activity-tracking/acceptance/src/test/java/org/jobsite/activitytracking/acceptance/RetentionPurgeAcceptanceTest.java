@@ -154,7 +154,7 @@ class RetentionPurgeAcceptanceTest {
 
   @Test
   @DisplayName(
-      "AC-BC10-08 a run with nothing to delete is still logged: COMPLETED, empty counts, total 0; a second run over the same data deletes nothing more; the log keeps both, newest first")
+      "AC-BC10-08 a run with nothing to delete is still logged: COMPLETED, total 0; a second run over the same data deletes nothing more; the log keeps both, newest first")
   void emptyAndRepeatedRuns() {
     view(daysBefore(400));
     PurgeRunView first = runPurge();
