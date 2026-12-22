@@ -13,6 +13,28 @@ import org.testcontainers.junit.jupiter.Container;
 public interface PostgresTestContainer {
 
   /** {@code postgres:16-alpine}, as in docker-compose (Foundations §7.1). */
-  @Container @ServiceConnection
-  PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+  @Container @ServiceConnection PostgreSQLContainer<?> POSTGRES = new SingletonPostgres();
+
+  /**
+   * Stays up for the whole JVM: a closing Spring context (for example after a class with
+   * {@code @DirtiesContext}) must not stop the database that other cached contexts still use. The
+   * JVM ends with a shutdown hook that really stops it, so nothing leaks when Ryuk is disabled
+   * (Ryuk stays enabled and is the second line). {@code close()} also goes through {@code stop()}
+   * and is therefore a no-op too.
+   */
+  final class SingletonPostgres extends PostgreSQLContainer<SingletonPostgres> {
+    SingletonPostgres() {
+      super("postgres:16-alpine");
+      Runtime.getRuntime().addShutdownHook(new Thread(this::reallyStop, "stop-postgres-test"));
+    }
+
+    private void reallyStop() {
+      super.stop();
+    }
+
+    @Override
+    public void stop() {
+      // intentionally empty: see the class comment
+    }
+  }
 }

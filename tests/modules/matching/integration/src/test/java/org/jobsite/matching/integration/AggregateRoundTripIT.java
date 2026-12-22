@@ -53,6 +53,7 @@ class AggregateRoundTripIT extends MatchingIntegrationTest {
   @Autowired TalentPoolRepository pools;
   @Autowired RecommendationRepository recommendations;
   @Autowired JobQualificationRequirementRepository requirements;
+  @Autowired org.jobsite.matching.application.process.WeeklyRecommendationRunner weekly;
 
   private static Instant instant(Object column) {
     if (column instanceof java.sql.Timestamp t) {
@@ -241,7 +242,7 @@ class AggregateRoundTripIT extends MatchingIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC11-I02 a Recommendation reloads equal to its row when issued, after it was viewed and after it was dismissed (state, channel, reason, top criteria, score at issue, issued at, state changed at); open by pair and dismissed set follow the state")
+      "T-BC11-I02 an IN_APP Recommendation created by MarkRecommendationViewed (ISSUED, then VIEWED) reloads equal to its row when viewed and when dismissed (state, channel, reason, top criteria, score at issue, issued at, state changed at); open by pair and dismissed set follow the state")
   void recommendationRoundTrip() throws Exception {
     EmployerId employer = newEmployer();
     JobPostingId job = newJob();
@@ -249,20 +250,17 @@ class AggregateRoundTripIT extends MatchingIntegrationTest {
     seedJob(job, employer, 1);
     seedSeeker(seeker, 100);
     settle();
-
-    List<Recommendation> issued = recommendations.findOpenByPair(seeker, job);
-    assertThat(issued).hasSize(1);
-    assertThat(issued.get(0).state()).isEqualTo(RecommendationState.ISSUED);
-    assertThat(issued.get(0).channel()).isEqualTo(RecommendationChannel.IN_APP);
-    assertThat(issued.get(0).matchScoreAtIssue()).isEqualTo(100);
-    assertRecommendationMatchesRow(issued.get(0));
+    assertThat(recommendations.findOpenByPair(seeker, job))
+        .as("package 10.1: the IN_APP recommendation is created by the first view")
+        .isEmpty();
 
     assertSuccess(commands.send(new MarkRecommendationViewed(seekerActor(seeker), job)));
 
     List<Recommendation> viewed = recommendations.findOpenByPair(seeker, job);
     assertThat(viewed).hasSize(1);
-    assertThat(viewed.get(0).id()).isEqualTo(issued.get(0).id());
     assertThat(viewed.get(0).state()).isEqualTo(RecommendationState.VIEWED);
+    assertThat(viewed.get(0).channel()).isEqualTo(RecommendationChannel.IN_APP);
+    assertThat(viewed.get(0).matchScoreAtIssue()).isEqualTo(100);
     assertThat(viewed.get(0).stateChangedAt()).isAfterOrEqualTo(viewed.get(0).issuedAt());
     assertRecommendationMatchesRow(viewed.get(0));
     assertThat(recommendations.findDismissed(seeker)).isEmpty();
@@ -273,13 +271,40 @@ class AggregateRoundTripIT extends MatchingIntegrationTest {
     assertThat(recommendations.findDismissed(seeker)).containsExactly(job);
     assertThat(
             jdbc.sql(
-                    "SELECT state FROM matching.recommendation WHERE job_seeker_id = ? AND"
+                    "SELECT id, state FROM matching.recommendation WHERE job_seeker_id = ? AND"
                         + " job_posting_id = ?")
                 .param(1, seeker.value())
                 .param(2, job.value())
-                .query(String.class)
-                .list())
-        .containsExactly("DISMISSED");
+                .query()
+                .listOfRows())
+        .hasSize(1)
+        .allSatisfy(row -> {
+          assertThat(row.get("state")).isEqualTo("DISMISSED");
+          assertThat(row.get("id")).isEqualTo(viewed.get(0).id().value());
+        });
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC11-I02 a WEEKLY_DIGEST Recommendation issued by the weekly batch reloads equal to its row in the ISSUED state (batch week, channel, reason, top criteria, score at issue, issued at)")
+  void weeklyRecommendationRoundTrip() throws Exception {
+    EmployerId employer = newEmployer();
+    JobPostingId job = newJob();
+    JobSeekerId seeker = newSeeker();
+    seedJob(job, employer, 1);
+    seedSeeker(seeker, 100);
+    settle();
+    java.time.LocalDate week = java.time.LocalDate.of(2026, 3, 2);
+
+    weekly.run(week);
+
+    List<Recommendation> issued = recommendations.findOpenByPair(seeker, job);
+    assertThat(issued).hasSize(1);
+    assertThat(issued.get(0).state()).isEqualTo(RecommendationState.ISSUED);
+    assertThat(issued.get(0).channel()).isEqualTo(RecommendationChannel.WEEKLY_DIGEST);
+    assertThat(issued.get(0).batchWeek()).isEqualTo(week);
+    assertThat(issued.get(0).matchScoreAtIssue()).isEqualTo(100);
+    assertRecommendationMatchesRow(issued.get(0));
   }
 
   private void assertRecommendationMatchesRow(Recommendation r) throws Exception {
@@ -303,8 +328,11 @@ class AggregateRoundTripIT extends MatchingIntegrationTest {
     assertThat(row.get("state")).isEqualTo(r.state().name());
     assertThat(((Number) row.get("match_score_at_issue")).intValue())
         .isEqualTo(r.matchScoreAtIssue());
-    assertThat(r.batchWeek()).isNull();
-    assertThat(row.get("batch_week")).isNull();
+    if (r.batchWeek() == null) {
+      assertThat(row.get("batch_week")).isNull();
+    } else {
+      assertThat(((java.sql.Date) row.get("batch_week")).toLocalDate()).isEqualTo(r.batchWeek());
+    }
     assertThat(instant(row.get("issued_at"))).isEqualTo(micros(r.issuedAt()));
     assertThat(instant(row.get("state_changed_at"))).isEqualTo(micros(r.stateChangedAt()));
   }

@@ -654,7 +654,7 @@ dcf0663f4539dad2c9bf36c3b41d8041e62247a49ad39a86ac87e367fbcc6892  tests/modules/
 5a5e4786c2ae9f0235f6c503dc42ed493f8e04a93a4f8db48c08d58b04045142  tests/modules/cv-job-analysis/integration/src/test/java/org/jobsite/cvjobanalysis/integration/support/FakeUpstreamTranslator.java
 8def3bc2b64fcb453092e6ffffe914b3f232dfcc29088f35a37c1b29ddf9a61c  tests/modules/cv-job-analysis/integration/src/test/java/org/jobsite/cvjobanalysis/integration/support/ScriptedLanguageModel.java
 efd96cbd14663f261bd8635e1e01e6da2b5fb1ac85bc197a13bc61668775fd8c  tests/modules/cv-job-analysis/integration/src/test/java/org/jobsite/cvjobanalysis/integration/support/UpstreamFakesConfiguration.java
-# lock-root tests/modules/matching 2026-12-22T20:01:38Z BC-11
+# lock-root tests/modules/matching 2026-12-22T23:14:58Z BC-11
 813921b23142d517aa1aec59cba8239b17a859b0074a54f15fc32cd3281cc1f3  tests/modules/matching/acceptance/build.gradle.kts
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/modules/matching/acceptance/src/test/java/org/jobsite/matching/.gitkeep
 c2979582f3e136448cefbfb8bcba42cf56cfcf8b8cb244f8cf8a3d9996486482  tests/modules/matching/acceptance/src/test/java/org/jobsite/matching/acceptance/JobEmployerLifecycleAcceptanceTest.java
@@ -692,7 +692,7 @@ f7d264a2869da82ca92ebe8c360c80ce7fed04896c876fba97a9a899be68956b  tests/modules/
 72cc456593306ddfd55e8b7e4fe161f01f1b0a719e81271dca43f14d2cd74ce5  tests/modules/matching/acceptance/src/test/java/org/jobsite/matching/acceptance/WeeklyRecommendationsAcceptanceTest.java
 b88bdb43e4655883a1b5b4f06bcfb4ea22363f5f6e3c6e10a6c6043741f823e9  tests/modules/matching/integration/build.gradle.kts
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/modules/matching/integration/src/test/java/org/jobsite/matching/.gitkeep
-bee569dc10bbf4441030c7506466f2d581b035fcc9a86ee137094e13e2513a32  tests/modules/matching/integration/src/test/java/org/jobsite/matching/integration/AggregateRoundTripIT.java
+96062b91d10a79c8b1bb34e45745ccb3cf2e8f84684a02d1c335bf69553e40c4  tests/modules/matching/integration/src/test/java/org/jobsite/matching/integration/AggregateRoundTripIT.java
 9dfdc1381fb31e822ac744d3a04c3e17fd75982e4a4df71740086b7e9ca45f04  tests/modules/matching/integration/src/test/java/org/jobsite/matching/integration/FacadeIT.java
 897c3f32c4493bd44c08c0af69e4763220d52cc5b928ce9055a54be18da52a1b  tests/modules/matching/integration/src/test/java/org/jobsite/matching/integration/InboxDedupeIT.java
 79ad2a2f0f939114ec81233e49de7e40e401eb74d46c3ae070c44c59dcb1760c  tests/modules/matching/integration/src/test/java/org/jobsite/matching/integration/LatencyIT.java
