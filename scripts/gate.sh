@@ -2,10 +2,11 @@
 # gate.sh — single entry point for every build gate (BUILD_ORCHESTRATOR.md §6, Foundations §10.7).
 #
 # Usage: scripts/gate.sh <gate> [BC-NN|KERNEL] [<gate> [BC-NN|KERNEL] ...]
-#   gates: build unit arch integration coverage locked red lock mutation all smoke
+#   gates: build unit arch integration coverage locked red lock mutation all smoke system
 #   lock targets: BC-NN (tests/modules/<folder>), KERNEL (tests/kernel), ARCH (tests/architecture)
 #   mutation targets: BC-NN (domain + application), KERNEL (building-blocks kernel + application)
 #   all [target] = build arch locked unit integration coverage (mutation runs separately, §10)
+#   system = tests/system (T-SYS-##, full host on Testcontainers; needs Docker), always re-run
 # Gates run in order and stop at the first failure. Every gate ends with
 #   GATE <name> <PASS|FAIL> exit=<code>
 # Logs: build/gates/[<target>.][<slice>.]<gate>.log  (set GATE_SLICE=S03 for slice logs)
@@ -20,7 +21,7 @@ LOCK_FILE="$ROOT/build/locks/tests.lock"
 STATE="$ROOT/build/state.json"
 mkdir -p "$LOG_DIR" "$(dirname "$LOCK_FILE")"
 
-GATES="build unit arch integration coverage locked red lock mutation all smoke"
+GATES="build unit arch integration coverage locked red lock mutation all smoke system"
 HEALTH_URL="${HEALTH_URL:-http://localhost:${APP_PORT:-8080}/actuator/health}"
 
 # JDK 21 for the Gradle client (the daemon is pinned by gradle/gradle-daemon-jvm.properties).
@@ -302,6 +303,27 @@ gate_smoke() {
   done
   [ $n -eq 0 ] && say "smoke: 0 module happy paths (no scripts/smoke.d/*.sh yet)"
   if [ "${SMOKE_KEEP:-0}" != 1 ]; then (cd "$ROOT" && docker compose down) >>"$LOG" 2>&1; fi
+  return $rc
+}
+
+# system: the tests/system suite (Phase 4 system / saga tests, T-SYS-##). Not part of unit,
+# integration or all (root build.gradle.kts excludes tests-system). --rerun: never served from the
+# Gradle cache or up-to-date checks, so a gate run always executes the suite. Takes no target.
+gate_system() {
+  local dir="$ROOT/out/tests-system/test-results"
+  rm -rf "$dir"
+  gradle :tests-system:test --rerun
+  local rc=$? t f e s
+  read -r t f e s <<<"$(junit_counts "$dir")"
+  say "system: $t tests, $f failures, $e errors, $s skipped"
+  if [ "$rc" -eq 0 ] && [ "$t" -eq 0 ]; then say "system: 0 tests ran"; return 1; fi
+  if [ "$rc" -ne 0 ] && [ $((f + e)) -gt 0 ]; then
+    say "system: failing tests:"
+    find "$dir" -name 'TEST-*.xml' -print0 | xargs -0 awk '
+      /<testcase / { match($0, /name="[^"]*"/); n = substr($0, RSTART+6, RLENGTH-7);
+                     match($0, /classname="[^"]*"/); c = substr($0, RSTART+11, RLENGTH-12) }
+      /<failure|<error/ { print "  " c " > " n }' | tee -a "$LOG"
+  fi
   return $rc
 }
 
