@@ -209,3 +209,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 2026-12-22 | P3 BC-05 | builder + orchestrator | 1394e34/abd3c41/8d9b495: R1 FieldLimits = columns + trim; T1–T10 unit tests close all 32 GAPs; no real bug found. Merged 6bfe48a; verified in clean worktree. Mutation re-check dispatched. Erratum §Q P3-BC05-LIMITS. | GATE all PASS exit=0; GATE mutation PASS exit=0 670/698 (95%)
 2026-12-22 | P3 BC-05 | test-auditor + orchestrator | Mutation re-check APPROVE (32 GAPs killed; 28 left = 1 EQUIVALENT + 27 LOW). BC-05 DONE. | GATE all PASS; GATE mutation PASS 670/698 (95%)
 - 2026-12-22 BC-04 fix loop 1 merged c98953a; orchestrator clean-worktree verify: gate all BC-04 PASS, mutation BC-04 PASS 871/1011 killed (86%); → mutation audit
+- 2026-12-22 Phase 4 wave 2 started in parallel with BC-04 mutation audit: integration-engineer in worktree wave2-integration (branch build/wave2-integration @75fe00b)
