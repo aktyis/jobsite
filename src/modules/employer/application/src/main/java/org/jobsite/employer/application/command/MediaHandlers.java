@@ -62,7 +62,13 @@ final class MediaHandlers {
       return stored;
     }
     DocumentId id = stored.value();
-    Result<Void> saved = change.apply(employer, id).flatMap(v -> employers.save(employer));
+    Result<Void> saved;
+    try {
+      saved = change.apply(employer, id).flatMap(v -> employers.save(employer));
+    } catch (RuntimeException ex) {
+      delete(employer.id(), id);
+      throw ex;
+    }
     if (saved.isFailure()) {
       delete(employer.id(), id);
       return Result.failure(saved.error());

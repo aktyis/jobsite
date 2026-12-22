@@ -44,9 +44,15 @@ public final class AddMemberHandler implements CommandHandler<AddMemberCommand, 
       return granted;
     }
     Employer e = loaded.value();
-    Result<Void> saved =
-        e.addMember(c.userAccountId(), c.role(), c.actor().userAccountId(), clock.instant())
-            .flatMap(v -> employers.save(e));
+    Result<Void> saved;
+    try {
+      saved =
+          e.addMember(c.userAccountId(), c.role(), c.actor().userAccountId(), clock.instant())
+              .flatMap(v -> employers.save(e));
+    } catch (RuntimeException ex) {
+      iam.revokeEmployerRole(c.userAccountId(), c.role());
+      throw ex;
+    }
     if (saved.isFailure()) {
       iam.revokeEmployerRole(c.userAccountId(), c.role());
     }

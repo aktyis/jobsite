@@ -59,6 +59,7 @@ final class Fixtures {
   static final class Employers implements EmployerRepository {
     final Map<EmployerId, Employer> byId = new LinkedHashMap<>();
     int saves;
+    RuntimeException throwOnSave;
 
     Employer put(Employer e) {
       byId.put(e.id(), e);
@@ -94,6 +95,9 @@ final class Fixtures {
 
     @Override
     public Result<Void> save(Employer employer) {
+      if (throwOnSave != null) {
+        throw throwOnSave;
+      }
       saves++;
       byId.put(employer.id(), employer);
       return Result.success();
