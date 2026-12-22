@@ -233,3 +233,8 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-08 builder blocked before S0: locked seam vs arch N07; human approved test-only rename unlock → test-designer
 - 2026-12-22 BC-08 N07 test rename done, arch PASS, red PASS, re-locked (521 files verified), merged to main (a501367); BC-08 builder restart
 - 2026-12-22 BC-07 re-audit round 2 REQUEST_CHANGES (B-5: JobPostingSearch/Page in domain.repository violate N07); test-designer re-dispatched; P3-BC07-S1 recorded
+- 2026-12-22 BC-07 tests re-audit APPROVE (round 3), locked (567 files verified), merged to main; BC-07 builder next
+- 2026-12-22 17:28 status check: BC-08 builder (49 files uncommitted) and BC-07 builder (34 files uncommitted) both active; no restart needed
+- 2026-12-22 BC-08 builder done (4 commits 0d4f875..28377b0); orchestrator verified locked/arch/all PASS; mutation 403/448 (89%); code-reviewer + architect dispatched
+- 2026-12-22 BC-08 reviews: arch 0B/3S/4N, code APPROVE 0B/3S/4N; fix loop 1 to builder; host wiring P3-BC08-HOST recorded
+- 2026-12-22 BC-08 fix loop 1 done (e104742), orchestrator verified locked+all PASS, mutation 412/457 (90%); fencing deferred (P3-BC08-FENCE); merged to main
