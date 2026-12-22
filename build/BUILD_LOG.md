@@ -279,3 +279,8 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 G-W4 PASSED (human, defaults). BC-09, BC-10 DONE. Wave 5 (BC-11) started: planner step 3.1
 - 2026-12-23 BC-11 plan written (9 slices S0-S8), P01-P21 defaults accepted; architect: @StaffOnly on MatchingPolicyAdminApi + Foundations §6.2 erratum before tests
 - 2026-12-23 BC-11 architect items merged (59f7fcb @StaffOnly MatchingPolicyAdminApi, ab314c3 Foundations §6.2 recommendation exception); Foundations copied to Vault/Handover_Packages (diff was only the erratum); test-designer BC-11 next
+- 2026-12-23 BC-11 red tests done (81 acc + 32 IT + 6 arch; arch/red PASS per designer); test-auditor dispatched
+- 2026-12-23 BC-11 test audit REQUEST_CHANGES (5B/6S/5N, f388afd); designer fixing
+- 2026-12-23 BC-11 designer fixes committed 220c079 (5B/6S/5N); re-audit dispatched
+- 2026-12-23 BC-11 re-audit round 2 REQUEST_CHANGES (B6 frozen-clock vs now() in RecalculationIT, ee03258); designer fixing; then orchestrator verifies gates and locks (auditor: B1-B5 verified)
+- 2026-12-23 BC-11 tests locked (55 files; 651f044) after B6 fix; merged to main; BC-11 builder started
