@@ -238,3 +238,9 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-08 builder done (4 commits 0d4f875..28377b0); orchestrator verified locked/arch/all PASS; mutation 403/448 (89%); code-reviewer + architect dispatched
 - 2026-12-22 BC-08 reviews: arch 0B/3S/4N, code APPROVE 0B/3S/4N; fix loop 1 to builder; host wiring P3-BC08-HOST recorded
 - 2026-12-22 BC-08 fix loop 1 done (e104742), orchestrator verified locked+all PASS, mutation 412/457 (90%); fencing deferred (P3-BC08-FENCE); merged to main
+- 2026-12-22 BC-07 builder done: arch/locked/unit/integration/coverage/mutation(86%) PASS, build FAIL spotless on locked tests; human approved formatting-only unlock; test-designer applying + re-lock; builder resumed (after API error) for 11 missing domain unit tests
+- 2026-12-22 21:03 status: BC-07 builder committed unit tests (19ddee6); test-designer spotlessApply in progress (uncommitted); both agents active
+- 2026-12-22 BC-07 spotless unlock done (66f32bb, re-locked 567 files); builder unit tests U01..U34 (19ddee6); orchestrator verified gate all PASS, mutation 676/767 (88%); code-reviewer + architect dispatched
+- 2026-12-22 BC-07 reviews: arch 1B/4S/5N (B1 host bean cycle via QueryBus), code 1B/7S/6N (B1 = pause task re-arm, same as arch S1); fix loop 1 to builder
+- 2026-12-22 21:28 status: BC-07 fix loop 1 committed aac8cbe, builder still finishing gates/reply
+- 2026-12-22 BC-07 fix loop 1 done (913989f); orchestrator verified arch/locked/all PASS; mutation 679/779 (87%) per builder; deferrals P3-BC07-DEFER/S3; merged to main
