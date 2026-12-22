@@ -15,7 +15,11 @@ class JsonLdEscapeTest {
     String json =
         new JacksonJsonLdSerializer(new ObjectMapper())
             .serialize(Map.of("title", "</script><script>alert(1)&\u2028"));
-    assertThat(json).doesNotContain("<").doesNotContain(">").doesNotContain("&").doesNotContain("\u2028");
+    assertThat(json)
+        .doesNotContain("<")
+        .doesNotContain(">")
+        .doesNotContain("&")
+        .doesNotContain("\u2028");
     assertThat(json).contains("\\u003c/script\\u003e");
   }
 }

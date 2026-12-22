@@ -87,7 +87,9 @@ public final class JobPostingErrors {
         "The posting is not Schema.org compliant" + FIELD_SEPARATOR + String.join(",", fields));
   }
 
-  /** The violations as {@code field=rule} tokens after the last separator (read by the REST layer). */
+  /**
+   * The violations as {@code field=rule} tokens after the last separator (read by the REST layer).
+   */
   public static Error noncompliant(org.jobsite.jobposting.domain.policy.ComplianceResult result) {
     return noncompliant(
         result.violations().stream().map(v -> v.field() + "=" + v.rule()).distinct().toList());

@@ -13,10 +13,12 @@ public record JobPostingProperties(
     zone = zone == null ? ZoneId.of("Asia/Hebron") : zone;
     expiry = expiry == null ? new Expiry(null, 0) : expiry;
     employerPause =
-        withDelay(employerPause == null ? new Batched(null, 0) : employerPause, Duration.ofSeconds(1));
+        withDelay(
+            employerPause == null ? new Batched(null, 0) : employerPause, Duration.ofSeconds(1));
     retiredCodeFlag =
         withDelay(
-            retiredCodeFlag == null ? new Batched(null, 0) : retiredCodeFlag, Duration.ofMinutes(1));
+            retiredCodeFlag == null ? new Batched(null, 0) : retiredCodeFlag,
+            Duration.ofMinutes(1));
   }
 
   private static Batched withDelay(Batched b, Duration fallback) {
