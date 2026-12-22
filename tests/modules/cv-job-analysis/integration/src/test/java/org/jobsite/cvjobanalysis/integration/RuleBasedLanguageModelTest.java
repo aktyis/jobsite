@@ -136,4 +136,33 @@ class RuleBasedLanguageModelTest {
   void deterministic() {
     assertThat(analyze(EN_CV)).isEqualTo(analyze(EN_CV));
   }
+
+  @Test
+  @DisplayName("T-BC09-I12 Q-BC09-P06 headings are case-insensitive and may end with a colon")
+  void headingsAreForgiving() {
+    LanguageAnalysis a = analyze("SKILLS:\nExcel\nexperience\nAccountant at Acme\n");
+
+    assertThat(has(a, FieldSection.SKILL, "Excel", 85)).isTrue();
+    assertThat(has(a, FieldSection.EXPERIENCE, "Accountant at Acme", 85)).isTrue();
+  }
+
+  @Test
+  @DisplayName("T-BC09-I12 Q-BC09-P06 skill lines are also split at semicolons")
+  void skillsSplitAtSemicolons() {
+    LanguageAnalysis a = analyze("Skills\nExcel; Bookkeeping\n");
+
+    assertThat(has(a, FieldSection.SKILL, "Excel", 85)).isTrue();
+    assertThat(has(a, FieldSection.SKILL, "Bookkeeping", 85)).isTrue();
+  }
+
+  @Test
+  @DisplayName("T-BC09-A05 Q-BC09-P06 a heading without content gives no mention")
+  void emptySectionGivesNoMention() {
+    LanguageAnalysis a = analyze("Skills\nExcel\nExperience\nEducation\nBSc Accounting\n");
+
+    assertThat(a.mentions())
+        .extracting(EntityMention::section)
+        .doesNotContain(FieldSection.EXPERIENCE);
+    assertThat(has(a, FieldSection.EDUCATION, "BSc Accounting", 85)).isTrue();
+  }
 }

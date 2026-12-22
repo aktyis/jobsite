@@ -73,7 +73,7 @@ class ParseResumeIT extends CvJobAnalysisIntegrationTest {
       Upload u = deliverCv(seeker, CV);
       awaitAttempted(u.envelope(), ON_RESUME_UPLOADED);
 
-      assertThat(inboxStatus(u.envelope(), ON_RESUME_UPLOADED)).isNotEqualTo("PROCESSED");
+      assertThat(inboxStatus(u.envelope(), ON_RESUME_UPLOADED)).isEqualTo("FAILED");
       assertThat(
               count(
                   "SELECT count(*) FROM cv_job_analysis.parsed_resume WHERE resume_id = ?",
@@ -101,7 +101,7 @@ class ParseResumeIT extends CvJobAnalysisIntegrationTest {
       u = deliverCv(seeker, CV);
       awaitAttempted(u.envelope(), ON_RESUME_UPLOADED);
       String status = inboxStatus(u.envelope(), ON_RESUME_UPLOADED);
-      assertThat(status).isNotEqualTo("PROCESSED").isNotEqualTo("REJECTED");
+      assertThat(status).isEqualTo("FAILED");
       assertThat(
               count(
                   "SELECT count(*) FROM cv_job_analysis.parsed_resume WHERE resume_id = ?",

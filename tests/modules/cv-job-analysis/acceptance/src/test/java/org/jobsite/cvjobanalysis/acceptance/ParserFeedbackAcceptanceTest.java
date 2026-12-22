@@ -167,7 +167,8 @@ class ParserFeedbackAcceptanceTest {
       assertThat(log.texts())
           .anyMatch(t ->
               t.startsWith("INFO")
-                  && (t.contains(seeker.toString()) || t.contains(cv.resumeId().toString())));
+                  && t.contains(seeker.toString())
+                  && t.contains(cv.resumeId().toString()));
       assertThat(log.texts()).noneMatch(t -> t.contains("Excell") || t.contains("Unknown Person"));
     }
     ParsedResume p = h.parsed(cv);

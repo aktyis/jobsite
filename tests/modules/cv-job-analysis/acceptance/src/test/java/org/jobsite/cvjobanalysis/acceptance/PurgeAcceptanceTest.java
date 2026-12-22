@@ -1,6 +1,7 @@
 package org.jobsite.cvjobanalysis.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jobsite.cvjobanalysis.acceptance.support.FakeLanguageModel.mention;
 import static org.jobsite.cvjobanalysis.acceptance.support.Fixtures.confirmed;
 import static org.jobsite.cvjobanalysis.acceptance.support.Fixtures.skill;
@@ -124,17 +125,9 @@ class PurgeAcceptanceTest {
     givenSeekerData();
     h.publisher.failOn(SeekerDataPurged.class);
 
-    Throwable thrown = null;
-    Result<Void> r = null;
-    try {
-      r = h.purge(seeker);
-    } catch (RuntimeException e) {
-      thrown = e;
-    }
-
-    assertThat(thrown != null || (r != null && !r.isSuccess()))
-        .as("the failure must not be swallowed into Success")
-        .isTrue();
+    assertThatThrownBy(() -> h.purge(seeker))
+        .as("the publisher failure is infrastructure: not caught, so the kernel inbox retries")
+        .isInstanceOf(IllegalStateException.class);
     assertThat(h.parsedResumes.forSeeker(seeker)).hasSize(2);
     assertThat(h.seekerAnalyses.findById(seeker)).isPresent();
     assertThat(h.tasks.forTarget(seeker.value())).hasSize(1);

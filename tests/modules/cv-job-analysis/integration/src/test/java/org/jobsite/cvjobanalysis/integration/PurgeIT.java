@@ -46,11 +46,11 @@ class PurgeIT extends CvJobAnalysisIntegrationTest {
         envelopes.envelope(new ProfileUpdated(seeker, List.of("SKILLS")));
     deliver(JOB_SEEKER_PROFILE, p);
     awaitInbox(p, ON_PROFILE_UPDATED, "PROCESSED");
-    taxonomy.version(5);
+    taxonomy.version(8);
     EventEnvelope<TaxonomyUpdated> t =
         envelopes.envelope(
             new TaxonomyUpdated(
-                new TaxonomyVersion(5),
+                new TaxonomyVersion(8),
                 List.of(
                     new TaxonomyChange(
                         TaxonomyItemType.SKILL, "S-ACCOUNTING", ChangeType.RETIRED))));
@@ -121,7 +121,7 @@ class PurgeIT extends CvJobAnalysisIntegrationTest {
       deliver(JOB_SEEKER_PROFILE, env);
       awaitAttempted(env, ON_ACCOUNT_DELETION);
 
-      assertThat(inboxStatus(env, ON_ACCOUNT_DELETION)).isNotEqualTo("PROCESSED");
+      assertThat(inboxStatus(env, ON_ACCOUNT_DELETION)).isEqualTo("FAILED");
       assertThat(rows(seeker)).isEqualTo(before);
       assertThat(
               count(

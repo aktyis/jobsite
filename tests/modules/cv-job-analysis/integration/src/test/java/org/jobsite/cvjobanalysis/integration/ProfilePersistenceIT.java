@@ -198,6 +198,13 @@ class ProfilePersistenceIT extends CvJobAnalysisIntegrationTest {
     JobAnalysis loaded = jobAnalysisRepository.findById(job).orElseThrow();
     assertThat(loaded.profileVersion()).isEqualTo(1);
     assertThat(outboxCount("JobRequirementProfileUpdated", job.value().toString())).isOne();
+    List<String> jobKeys = new ArrayList<>();
+    outboxPayload("JobRequirementProfileUpdated", job.value().toString())
+        .fieldNames()
+        .forEachRemaining(jobKeys::add);
+    assertThat(jobKeys)
+        .as("ids and version only (P3-OUTBOX-PII)")
+        .containsExactlyInAnyOrder("jobPostingId", "profileVersion");
 
     EventEnvelope<JobPublished> again =
         envelopes.envelope(

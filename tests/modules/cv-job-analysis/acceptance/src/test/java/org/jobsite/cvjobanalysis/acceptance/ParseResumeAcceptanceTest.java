@@ -355,4 +355,30 @@ class ParseResumeAcceptanceTest {
 
     assertThat(h.fields(h.parsed(cv).id()).get(0).normalizedValue()).isNull();
   }
+
+  @Test
+  @DisplayName(
+      "T-BC09-A01 AC-BC09-26 U18 an exact label match has band 100: a parser confidence of 95 stays 95")
+  void exactBandIsHundred() {
+    Cv cv = h.givenCv(Language.EN, mention(FieldSection.SKILL, "Excel", 95));
+
+    assertSuccess(h.upload(seeker, cv));
+
+    ExtractedFieldView f = h.fields(h.parsed(cv).id()).get(0);
+    assertThat(f.normalizedValue()).isEqualTo(Codes.EXCEL.value());
+    assertThat(f.confidence()).isEqualTo(95);
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC09-A01 AC-BC09-26 U18 a synonym match has band 90: a parser confidence of 95 becomes 90")
+  void synonymBandIsNinety() {
+    Cv cv = h.givenCv(Language.EN, mention(FieldSection.SKILL, "MS Excel", 95));
+
+    assertSuccess(h.upload(seeker, cv));
+
+    ExtractedFieldView f = h.fields(h.parsed(cv).id()).get(0);
+    assertThat(f.normalizedValue()).isEqualTo(Codes.EXCEL.value());
+    assertThat(f.confidence()).isEqualTo(90);
+  }
 }

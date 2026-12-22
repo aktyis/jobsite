@@ -52,12 +52,19 @@ public final class InMemoryReNormalizationTaskRepository
     return tasks.values().stream()
         .filter(t -> states.get(t.id()).status().equals("PENDING"))
         .limit(limit)
+        .map(this::withAttempts)
         .toList();
   }
 
   @Override
   public Optional<ReNormalizationTask> findById(UUID id) {
-    return Optional.ofNullable(tasks.get(id));
+    return Optional.ofNullable(tasks.get(id)).map(this::withAttempts);
+  }
+
+  /** The task as a JDBC-backed repository returns it: rebuilt with the stored attempt count. */
+  private ReNormalizationTask withAttempts(ReNormalizationTask t) {
+    return ReNormalizationTask.restore(
+        t.id(), t.targetType(), t.targetId(), t.taxonomyVersion(), states.get(t.id()).attempts());
   }
 
   @Override
