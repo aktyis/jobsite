@@ -278,3 +278,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 wave 4 integration merged (a60d7b4 test(smoke): BC-09 CV parse and BC-10 ADMIN reads, flyway schemas); orchestrator clean-worktree verify: locked, all, system 31/31 PASS; wave-4.report.md written; awaiting human gate G-W4
 - 2026-12-23 G-W4 PASSED (human, defaults). BC-09, BC-10 DONE. Wave 5 (BC-11) started: planner step 3.1
 - 2026-12-23 BC-11 plan written (9 slices S0-S8), P01-P21 defaults accepted; architect: @StaffOnly on MatchingPolicyAdminApi + Foundations §6.2 erratum before tests
+- 2026-12-23 BC-11 architect items merged (59f7fcb @StaffOnly MatchingPolicyAdminApi, ab314c3 Foundations §6.2 recommendation exception); Foundations copied to Vault/Handover_Packages (diff was only the erratum); test-designer BC-11 next
