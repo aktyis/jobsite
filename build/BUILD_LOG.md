@@ -225,3 +225,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 #28 reason-code contract merged (3b086bf; build/arch/system PASS per architect); in-place v1 exception logged P3-BC07-C28
 - 2026-12-22 KERNEL-W3 code review APPROVE (0 B / 6 S / 8 N); S1, S2, S6 + NIT → kernel builder; S3-S5 recorded in §Q
 - 2026-12-22 orchestrator clean-worktree verify of kernel-w3 merged with main (5b94ffe): unit/integration KERNEL PASS, arch PASS, all BC-01..06 PASS, system 20/20. Merge to main after the review fix loop.
+- 2026-12-22 kernel W3 merged 514c7f3; orchestrator clean-worktree verify: gate all PASS, system 20/20
