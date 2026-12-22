@@ -130,6 +130,8 @@ class ParseResumeAcceptanceTest {
   @DisplayName(
       "T-BC09-A01 AC-BC09-26 a fuzzy skill match is capped at 79 (XR-48) and a distant one gives no code")
   void fuzzyMatchIsCapped() {
+    // default threshold is 70, so 79 is not low; raise it to 85 so the capped match is flagged
+    assertSuccess(h.settingChanged(CvJobAnalysisHarness.THRESHOLD_KEY, "85"));
     Cv cv =
         h.givenCv(
             Language.EN,

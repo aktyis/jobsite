@@ -156,3 +156,16 @@ jobsite:
       worker-delay: PT10S
       max-bytes: 10485760
       max-rows: 5000
+  # BC-09 cv-job-analysis (package section 13). Phase 1 accepted limit (code review S3, arch review
+  # S1): OnResumeUploaded holds the seeker advisory lock and one pooled connection while BC-03
+  # extracts text (OCR up to 60 s), so other events of the same seeker (#4, #5, #8, #48) wait for
+  # it. The inbox claim for that handler must therefore outlast 60 s plus the parse; the integrator
+  # confirms it cannot expire mid-handler. Phase 5: extract before the transaction, lock for the write.
+  cv-job-analysis:
+    low-confidence-threshold-default: 70
+    renormalization:
+      enabled: true
+      batch: 50
+      delay: PT1M
+    query:
+      translator-timeout: PT0.2S
