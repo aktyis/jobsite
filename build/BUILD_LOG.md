@@ -258,3 +258,7 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-09 red tests done (81819a4; 82 acc + 31 IT + 6 + 5 arch; arch/red PASS per designer); test-auditor dispatched
 - 2026-12-22 BC-10 test audit APPROVE (0B/4S/5N, 04deca5); SHOULDs to test-designer before lock
 - 2026-12-22 BC-10 tests locked (30 files; 3e93a74), merged to main; BC-10 builder started
+- 2026-12-22 22:51 BC-09 test audit REQUEST_CHANGES (2B/5S/6N, 2d1ba2f) -> test-designer fix loop; BC-10 builder active in bc10-activity
+- 2026-12-22 BC-09 designer fixes committed febf144 (2B/5S done); re-audit dispatched
+- 2026-12-22 BC-09 re-audit round 2 REQUEST_CHANGES (R2-B1 IT state leakage, 8e1339d); designer fixing; auditor says gate rerun suffices after fix
+- 2026-12-22 BC-09 tests locked (47 files; fcacd62) after R2-B1 fix; merged to main; BC-09 builder started
