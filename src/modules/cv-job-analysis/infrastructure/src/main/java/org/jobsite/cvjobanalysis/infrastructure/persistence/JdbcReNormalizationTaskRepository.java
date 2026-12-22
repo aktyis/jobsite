@@ -63,6 +63,14 @@ public final class JdbcReNormalizationTaskRepository implements ReNormalizationT
     return jdbc.sql(SELECT + "WHERE id = :id").param("id", id).query((rs, n) -> map(rs)).optional();
   }
 
+  @Override
+  public Optional<ReNormalizationTask> claimPending(UUID id) {
+    return jdbc.sql(SELECT + "WHERE id = :id AND status = 'PENDING' FOR UPDATE SKIP LOCKED")
+        .param("id", id)
+        .query((rs, n) -> map(rs))
+        .optional();
+  }
+
   private static ReNormalizationTask map(java.sql.ResultSet rs) throws java.sql.SQLException {
     return ReNormalizationTask.restore(
         rs.getObject("id", UUID.class),
@@ -77,7 +85,7 @@ public final class JdbcReNormalizationTaskRepository implements ReNormalizationT
     jdbc.sql(
             "UPDATE "
                 + T
-                + "renormalization_task SET status = 'DONE', processed_at = :at WHERE id = :id")
+                + "renormalization_task SET status = 'DONE', processed_at = :at WHERE id = :id AND status = 'PENDING'")
         .param("at", Sql.ts(at))
         .param("id", id)
         .update();
@@ -89,7 +97,7 @@ public final class JdbcReNormalizationTaskRepository implements ReNormalizationT
             "UPDATE "
                 + T
                 + "renormalization_task SET status = 'FAILED', attempts = attempts + 1,"
-                + " last_error = :error, processed_at = :at WHERE id = :id")
+                + " last_error = :error, processed_at = :at WHERE id = :id AND status = 'PENDING'")
         .param("error", errorCode)
         .param("at", Sql.ts(at))
         .param("id", id)
@@ -102,7 +110,7 @@ public final class JdbcReNormalizationTaskRepository implements ReNormalizationT
             "UPDATE "
                 + T
                 + "renormalization_task SET status = 'PENDING', attempts = attempts + 1,"
-                + " last_error = :error WHERE id = :id")
+                + " last_error = :error WHERE id = :id AND status = 'PENDING'")
         .param("error", errorCode)
         .param("id", id)
         .update();

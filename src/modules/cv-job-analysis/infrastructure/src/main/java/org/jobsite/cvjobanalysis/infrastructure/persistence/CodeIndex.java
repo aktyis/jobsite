@@ -14,6 +14,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 final class CodeIndex {
 
+  /** Codes per statement: two bind parameters each, far below the 65 535 limit of PostgreSQL. */
+  static final int CHUNK = 500;
+
   private CodeIndex() {}
 
   static void rewrite(
@@ -39,10 +42,20 @@ final class CodeIndex {
     if (codes.isEmpty()) {
       return List.of();
     }
+    List<TaxonomyCodeRef> all = List.copyOf(codes);
+    java.util.Set<UUID> found = new java.util.TreeSet<>();
+    for (int from = 0; from < all.size(); from += CHUNK) {
+      found.addAll(
+          findChunk(jdbc, table, keyColumn, all.subList(from, Math.min(all.size(), from + CHUNK))));
+    }
+    return List.copyOf(found);
+  }
+
+  private static List<UUID> findChunk(
+      JdbcClient jdbc, String table, String keyColumn, List<TaxonomyCodeRef> list) {
     List<UUID> out = new ArrayList<>();
     StringBuilder sql =
         new StringBuilder("SELECT DISTINCT " + keyColumn + " FROM " + T + table + " WHERE ");
-    List<TaxonomyCodeRef> list = List.copyOf(codes);
     for (int n = 0; n < list.size(); n++) {
       if (n > 0) {
         sql.append(" OR ");

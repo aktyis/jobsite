@@ -11,7 +11,7 @@ import org.jobsite.cvjobanalysis.domain.port.LanguageAnalysis;
 import org.jobsite.cvjobanalysis.domain.port.LanguageModel;
 
 /** Returns a fixed analysis (or failure) for every text. */
-final class ScriptedLanguageModel implements LanguageModel {
+class ScriptedLanguageModel implements LanguageModel {
 
   Language dominant = Language.EN;
   final List<EntityMention> mentions = new ArrayList<>();

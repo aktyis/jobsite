@@ -15,6 +15,8 @@ import org.springframework.beans.factory.ObjectProvider;
  */
 public final class TextExtractorAdapter implements TextExtractor {
 
+  private static final System.Logger LOG = System.getLogger(TextExtractorAdapter.class.getName());
+
   private final ObjectProvider<org.jobsite.documentlanguage.contracts.api.TextExtractor> upstream;
 
   public TextExtractorAdapter(
@@ -28,6 +30,7 @@ public final class TextExtractorAdapter implements TextExtractor {
     try {
       r = upstream.getObject().extract(documentId);
     } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "text extraction failed: " + e.getClass().getName());
       return Result.failure(CvJobAnalysisErrors.upstreamUnavailable());
     }
     return r.map(v -> new ExtractedText(v.text() == null ? "" : v.text(), null));

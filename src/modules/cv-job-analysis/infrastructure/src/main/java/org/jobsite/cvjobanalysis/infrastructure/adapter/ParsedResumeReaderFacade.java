@@ -10,7 +10,12 @@ import org.jobsite.cvjobanalysis.contracts.api.ExtractedFieldView;
 import org.jobsite.cvjobanalysis.contracts.api.ParsedResumeReader;
 import org.jobsite.cvjobanalysis.domain.model.ParsedResumeId;
 
-/** {@link ParsedResumeReader} over the query bus. */
+/**
+ * {@link ParsedResumeReader} over the query bus. An unknown, purged or FAILED id gives an empty
+ * list; any other failure is an unchecked {@link IllegalStateException} (callers are inbox
+ * handlers, a throw means retry). Field values are returned without an owner check: the caller
+ * (BC-04) must only pass ids it received for its own seeker.
+ */
 public final class ParsedResumeReaderFacade implements ParsedResumeReader {
 
   private final QueryBus queries;

@@ -17,7 +17,9 @@ public class TranslatorBeans {
   @Bean(destroyMethod = "close")
   Translator cvJobAnalysisTranslator(
       ObjectProvider<org.jobsite.documentlanguage.contracts.api.Translator> upstream,
-      @Value("${jobsite.cv-job-analysis.query.translator-timeout:200ms}") Duration timeout) {
-    return new TimeBoundedTranslator(new TranslatorAdapter(upstream), timeout);
+      @Value("${jobsite.cv-job-analysis.query.translator-timeout:#{null}}") Duration timeout) {
+    return new TimeBoundedTranslator(
+        new TranslatorAdapter(upstream),
+        timeout == null ? TimeBoundedTranslator.DEFAULT_SLICE : timeout);
   }
 }

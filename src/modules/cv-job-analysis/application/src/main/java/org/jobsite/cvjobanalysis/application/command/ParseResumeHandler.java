@@ -23,7 +23,14 @@ import org.jobsite.cvjobanalysis.domain.service.ParseOutcome;
 import org.jobsite.cvjobanalysis.domain.service.ResumeParser;
 import org.jobsite.cvjobanalysis.domain.service.SkillNormalizer;
 
-/** #3: parses one CV once; unavailable dependencies are retried, everything else is final. */
+/**
+ * #3: parses one CV once; unavailable dependencies are retried, everything else is final.
+ *
+ * <p>Accepted Phase 1 limit (Q-BC09-P05, P10): the seeker lock is taken before the text extraction,
+ * so it, and one pooled connection, are held for the whole extraction (OCR up to 60 s). Other
+ * events of the same seeker (#4, #5, #8, #48) wait behind it; the inbox claim of this handler must
+ * outlast it. Phase 5: extract before the transaction and lock only for the write.
+ */
 public final class ParseResumeHandler implements CommandHandler<ParseResume, Void> {
 
   private final CommandDependencies d;

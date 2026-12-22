@@ -26,6 +26,9 @@ import org.springframework.beans.factory.ObjectProvider;
 /** BC-07 as the {@link JobPostingReader} port (resolved at call time). */
 public final class JobPostingReaderAdapter implements JobPostingReader {
 
+  private static final System.Logger LOG =
+      System.getLogger(JobPostingReaderAdapter.class.getName());
+
   private final ObjectProvider<org.jobsite.jobposting.contracts.api.JobPostingReader> upstream;
 
   public JobPostingReaderAdapter(
@@ -35,11 +38,15 @@ public final class JobPostingReaderAdapter implements JobPostingReader {
 
   @Override
   public Result<Optional<PostingData>> findById(JobPostingId id) {
+    Optional<JobPostingView> read;
     try {
-      return Result.success(upstream.getObject().findById(id).map(JobPostingReaderAdapter::map));
+      read = upstream.getObject().findById(id);
     } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "BC-07 posting read failed: " + e.getClass().getName());
       return Result.failure(CvJobAnalysisErrors.upstreamUnavailable());
     }
+    // a mapping error is a data bug, not an outage: it propagates instead of being retried as one
+    return Result.success(read.map(JobPostingReaderAdapter::map));
   }
 
   private static PostingData map(JobPostingView v) {

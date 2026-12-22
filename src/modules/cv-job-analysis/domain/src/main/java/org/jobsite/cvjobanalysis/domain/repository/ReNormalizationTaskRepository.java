@@ -16,6 +16,15 @@ public interface ReNormalizationTaskRepository {
 
   Optional<ReNormalizationTask> findById(UUID id);
 
+  /**
+   * Claims a task for processing inside the caller's transaction: present only while the task is
+   * still PENDING and no other node holds it (row lock, skip locked). The default answers like
+   * {@link #findById}, which is right for single-node in-memory implementations.
+   */
+  default Optional<ReNormalizationTask> claimPending(UUID id) {
+    return findById(id);
+  }
+
   void markDone(UUID id, Instant at);
 
   void markFailed(UUID id, String errorCode, Instant at);

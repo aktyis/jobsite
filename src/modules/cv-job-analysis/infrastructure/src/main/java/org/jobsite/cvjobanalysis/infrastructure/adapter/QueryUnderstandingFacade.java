@@ -17,6 +17,9 @@ import org.jobsite.cvjobanalysis.domain.model.TermOrigin;
 /** {@link QueryUnderstanding} over the module's query bus; never throws for a slow dependency. */
 public final class QueryUnderstandingFacade implements QueryUnderstanding {
 
+  private static final System.Logger LOG =
+      System.getLogger(QueryUnderstandingFacade.class.getName());
+
   private final QueryBus queries;
   private volatile long lastVersion = 1;
 
@@ -34,6 +37,7 @@ public final class QueryUnderstandingFacade implements QueryUnderstanding {
     try {
       r = queries.ask(new ExpandQuery(queryText, language));
     } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "query expansion failed: " + e.getClass().getName());
       return fallback(queryText.strip(), language);
     }
     if (r.isFailure()) {

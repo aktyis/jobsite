@@ -33,6 +33,9 @@ import org.springframework.beans.factory.ObjectProvider;
 /** BC-04 as the {@link SeekerProfileReader} port (resolved at call time). */
 public final class SeekerProfileReaderAdapter implements SeekerProfileReader {
 
+  private static final System.Logger LOG =
+      System.getLogger(SeekerProfileReaderAdapter.class.getName());
+
   private final ObjectProvider<org.jobsite.jobseekerprofile.contracts.api.SeekerProfileReader>
       upstream;
 
@@ -43,23 +46,30 @@ public final class SeekerProfileReaderAdapter implements SeekerProfileReader {
 
   @Override
   public Result<Optional<ConfirmedSeekerData>> findConfirmedProfile(JobSeekerId id) {
+    Optional<ConfirmedSeekerProfile> read;
     try {
-      return Result.success(upstream.getObject().findConfirmedProfile(id).map(this::map));
+      read = upstream.getObject().findConfirmedProfile(id);
     } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "BC-04 profile read failed: " + e.getClass().getName());
       return Result.failure(CvJobAnalysisErrors.upstreamUnavailable());
     }
+    // a mapping error is a data bug, not an outage: it propagates instead of being retried as one
+    return Result.success(read.map(this::map));
   }
 
   @Override
   public Result<List<ParseDecision>> findParseDecisions(JobSeekerId id, ResumeId resumeId) {
+    List<org.jobsite.jobseekerprofile.contracts.api.ParseDecisionDto> read;
     try {
-      return Result.success(
-          upstream.getObject().findParseDecisions(id, resumeId.value()).stream()
-              .map(d -> new ParseDecision(d.fieldId(), d.decision(), d.correctedValue()))
-              .toList());
+      read = upstream.getObject().findParseDecisions(id, resumeId.value());
     } catch (RuntimeException e) {
+      LOG.log(System.Logger.Level.WARNING, "BC-04 decision read failed: " + e.getClass().getName());
       return Result.failure(CvJobAnalysisErrors.upstreamUnavailable());
     }
+    return Result.success(
+        read.stream()
+            .map(d -> new ParseDecision(d.fieldId(), d.decision(), d.correctedValue()))
+            .toList());
   }
 
   private ConfirmedSeekerData map(ConfirmedSeekerProfile p) {

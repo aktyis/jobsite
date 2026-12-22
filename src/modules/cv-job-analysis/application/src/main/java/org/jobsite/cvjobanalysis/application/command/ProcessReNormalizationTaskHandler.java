@@ -39,7 +39,7 @@ public final class ProcessReNormalizationTaskHandler
 
   @Override
   public Result<Void> handle(ProcessReNormalizationTask c) {
-    Optional<ReNormalizationTask> found = d.tasks().findById(c.taskId());
+    Optional<ReNormalizationTask> found = d.tasks().claimPending(c.taskId());
     if (found.isEmpty()) {
       return Result.success();
     }

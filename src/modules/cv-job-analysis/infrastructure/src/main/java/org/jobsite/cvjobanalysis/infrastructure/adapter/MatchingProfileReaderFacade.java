@@ -13,7 +13,12 @@ import org.jobsite.cvjobanalysis.contracts.api.MatchingProfileReader;
 import org.jobsite.cvjobanalysis.contracts.api.SeekerMatchingProfileView;
 import org.jobsite.cvjobanalysis.domain.model.CvJobAnalysisErrors;
 
-/** {@link MatchingProfileReader} over the query bus; an unknown profile is empty. */
+/**
+ * {@link MatchingProfileReader} over the query bus; an unknown profile is empty. Any other failure
+ * is an unchecked {@link IllegalStateException}: callers are inbox handlers, so a throw means
+ * retry. No owner check is made here; the caller (BC-11, BC-12) must authorise access to a seeker's
+ * profile.
+ */
 public final class MatchingProfileReaderFacade implements MatchingProfileReader {
 
   private final QueryBus queries;
