@@ -16,9 +16,11 @@ import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.infrastructure.EventPublisherFactory;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
+import org.jobsite.jobposting.contracts.events.JobSuspended;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.jobsite.jobseekerprofile.contracts.events.PurgeContext;
 import org.jobsite.jobseekerprofile.contracts.events.SeekerDataPurged;
+import org.jobsite.partnerintegration.contracts.events.PartnerOnboarded;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -55,6 +57,12 @@ public class UpstreamStandIns {
   public static final ModuleId JOB_DISCOVERY = new ModuleId("job-discovery");
   public static final ModuleId APPLICATION_TRACKING = new ModuleId("application-tracking");
 
+  /** Inbox handler of the BC-12 stand-in that consumes #28 JobSuspended (wave 3). */
+  public static final String JOB_SUSPENDED_HANDLER = "job-discovery.SystemTestOnJobSuspended";
+
+  /** Inbox handler of the BC-14 stand-in that consumes #34 PartnerOnboarded (wave 3). */
+  public static final String PARTNER_ONBOARDED_HANDLER = "back-office.SystemTestOnPartnerOnboarded";
+
   /** Inbox handler name of a purger stand-in in {@code module}. */
   public static String purgeHandler(ModuleId module) {
     return module.folder() + ".SystemTestPurgeStandIn";
@@ -85,7 +93,7 @@ public class UpstreamStandIns {
         BACK_OFFICE,
         List.of(new Publish<>(PublishAsBackOffice.class, outbox, PublishAsBackOffice::event)),
         List.of(),
-        List.of());
+        List.of(new Consume<>(PartnerOnboarded.class, PARTNER_ONBOARDED_HANDLER)));
   }
 
   // ---------------------------------------------------------------- AccountDeletion purgers
@@ -138,7 +146,12 @@ public class UpstreamStandIns {
   @Bean
   HandlerSet jobDiscoveryStandInHandlers(
       EventPublisherFactory publishers, Clock clock, PurgeFaults faults) {
-    return purger(JOB_DISCOVERY, PurgeContext.JD, publishers, clock, faults, List.of());
+    HandlerSet purger =
+        purger(JOB_DISCOVERY, PurgeContext.JD, publishers, clock, faults, List.of());
+    List<IntegrationEventHandler<?>> subscribers =
+        new java.util.ArrayList<>(purger.eventHandlers());
+    subscribers.add(new Consume<>(JobSuspended.class, JOB_SUSPENDED_HANDLER));
+    return new HandlerSet(JOB_DISCOVERY, purger.commandHandlers(), List.of(), subscribers);
   }
 
   @Bean
@@ -164,6 +177,33 @@ public class UpstreamStandIns {
         commands,
         List.of(),
         List.of(new PurgeAndAck(module, context, publishers.forModule(module), clock, faults)));
+  }
+
+  /** Consumes an event and does nothing: the PROCESSED inbox row is the evidence of delivery. */
+  static final class Consume<E extends IntegrationEvent> implements IntegrationEventHandler<E> {
+
+    private final Class<E> type;
+    private final String name;
+
+    Consume(Class<E> type, String name) {
+      this.type = Objects.requireNonNull(type);
+      this.name = Objects.requireNonNull(name);
+    }
+
+    @Override
+    public Class<E> eventType() {
+      return type;
+    }
+
+    @Override
+    public String name() {
+      return name;
+    }
+
+    @Override
+    public Result<Void> handle(EventEnvelope<E> envelope) {
+      return Result.success();
+    }
   }
 
   /** Appends the command's event to the stand-in module's outbox in the command transaction. */

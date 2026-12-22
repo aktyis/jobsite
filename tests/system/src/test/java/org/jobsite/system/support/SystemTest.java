@@ -59,7 +59,7 @@ import software.amazon.awssdk.services.s3.model.ServerSideEncryptionRule;
 
 /**
  * Base of the Phase 4 system tests (Foundations §10.1 "System / saga tests"): the REAL {@link
- * JobSiteApplication} (every built module: BC-01 … BC-06, kernel relay and inbox, full security
+ * JobSiteApplication} (every built module: BC-01 … BC-08, kernel relay and inbox, full security
  * filter chain; stand-ins only for unbuilt modules, see {@link UpstreamStandIns}) on a random HTTP
  * port, profile {@code it} (stub security), PostgreSQL and MinIO from Testcontainers (random ports
  * only), DLS on its S3 adapter. One shared context; tests isolate themselves with fresh accounts
@@ -75,6 +75,12 @@ import software.amazon.awssdk.services.s3.model.ServerSideEncryptionRule;
       "jobsite.jobseeker.deletion.reconcile-interval=PT1S",
       "jobsite.jobseeker.retired-skill-worker-interval=PT1S",
       "jobsite.employer.verification.auto-check-delay=PT1S",
+      // BC-07 retired-code flag worker (#36) and BC-08 import worker: every second.
+      "jobsite.jobposting.retired-code-flag.delay=PT1S",
+      "jobsite.jobposting.employer-pause.delay=PT1S",
+      "jobsite.partner.import.worker-delay=PT1S",
+      // the hourly expiry job stays off, no system test crosses a deadline
+      "jobsite.jobposting.expiry.cron=-",
       "jobsite.employer.verification.reconcile-interval=PT2S",
       "jobsite.adapters.blob-storage=s3",
       "jobsite.document-language.public-base-url=https://jobsite.example",

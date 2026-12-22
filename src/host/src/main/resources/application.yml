@@ -124,3 +124,26 @@ jobsite:
       webhook-secret: ${JOBSITE_CMS_WEBHOOK_SECRET:}
       connect-timeout: 2s
       read-timeout: 3s
+  # BC-07 job-posting (package §13). zone: the business time zone of deadlines and the hourly expiry
+  # job (cron "-" disables it). Workers are fixed-delay: the employer-deactivation pause worker
+  # (SAGA-DC-1 step 2) and the retired-code flag worker (#36).
+  jobposting:
+    zone: Asia/Hebron
+    expiry:
+      cron: "0 0 * * * *"
+      batch: 100
+    employer-pause:
+      delay: PT1S
+      batch: 50
+    retired-code-flag:
+      delay: PT1M
+      batch: 50
+  # BC-08 partner-integration (slice plan rule 10; Q-BC08-P04). The import worker thread starts with
+  # the host (ImportRunScheduler); stuck-after is the lease after which a RUNNING run is reclaimed.
+  # max-bytes stays below servlet.multipart.max-file-size (10MB).
+  partner:
+    import:
+      stuck-after: PT30M
+      worker-delay: PT10S
+      max-bytes: 10485760
+      max-rows: 5000
