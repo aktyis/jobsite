@@ -5,7 +5,16 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ContentErrors;
 
-/** Shared handler helpers: degradation and input checks (slice plan S1, S2). */
+/**
+ * Shared handler helpers: degradation and input checks (slice plan S1, S2).
+ *
+ * <p>P3-KERNEL-NONTX-QUERY: every query handler that reads through the {@code ContentReader} (CMS,
+ * possibly HTTP; cache in memory) is a {@code NonTransactionalQueryHandler}, so no pooled DB
+ * connection is held during the CMS call. Such a handler must not touch the database at all (no
+ * write would be rolled back, review KERNEL-W3 S5). The help feedback queries read BC-06's own
+ * tables and stay plain {@code QueryHandler}s in the bus's read-only transaction. A future handler
+ * that needs both asks a transactional query of this module for the DB part.
+ */
 public final class Reads {
 
   public static final int MAX_KEYWORD = 100;
