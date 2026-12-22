@@ -218,3 +218,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-04 mutation audit loop 2: APPROVE (0 GAP, 17 EQUIV, 25 ACCEPTABLE). BC-04 DONE (969/1011, 95.8%). Wave 2 modules all DONE.
 - 2026-12-22 Phase 4 wave 2 complete; whole-build gate all PASS @99af0b5; wave-2.report.md written; awaiting human gate G-W2
 - 2026-12-22 G-W2 PASSED (human): NONTX query yes, outbox PII (a)+(c) 14d, ArchUnit officer/admin rule yes, reverify locked case no, TOTP race → Phase 5; wave 3 (BC-07, BC-08) approved
+- 2026-12-22 P3-BC05-ARCH-ROLE: architect blocked (BC-05 handlers role-free by design); human chose option A (@StaffOnly caller restriction)
