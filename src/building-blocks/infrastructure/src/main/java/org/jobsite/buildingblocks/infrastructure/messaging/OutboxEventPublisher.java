@@ -75,15 +75,16 @@ public final class OutboxEventPublisher implements EventPublisher {
 
   private ExecutionScope.Frame requirePublishingFrame() {
     ExecutionScope.Frame frame = scope.current();
+    // K-42 first: a query without a transaction (P3-KERNEL-NONTX-QUERY) gets the query message
+    if (frame != null && frame.kind() == ExecutionScope.Kind.QUERY) {
+      throw new IllegalStateException(
+          "EventPublisher of " + module + " used inside a query handler (K-42)");
+    }
     if (frame == null || !TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException(
           "EventPublisher of "
               + module
               + " used outside a command or event-handler transaction (K-43)");
-    }
-    if (frame.kind() == ExecutionScope.Kind.QUERY) {
-      throw new IllegalStateException(
-          "EventPublisher of " + module + " used inside a query handler (K-42)");
     }
     if (!frame.module().equals(module)) {
       throw new IllegalStateException(

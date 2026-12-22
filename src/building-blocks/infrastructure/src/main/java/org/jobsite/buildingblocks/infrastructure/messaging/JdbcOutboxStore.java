@@ -189,6 +189,35 @@ public final class JdbcOutboxStore implements OutboxStore {
         .update();
   }
 
+  /**
+   * Outbox retention (P3-OUTBOX-PII): deletes up to {@code limit} PUBLISHED rows published before
+   * {@code cutoff}. PENDING rows (new or failing) are never deleted. Rows another transaction holds
+   * are skipped ({@code SKIP LOCKED}), so several instances can run this at once on disjoint rows.
+   *
+   * @return the number of deleted rows
+   */
+  public int deletePublishedBefore(ModuleId module, Instant cutoff, int limit) {
+    Objects.requireNonNull(cutoff, "cutoff");
+    if (limit < 1) {
+      throw new IllegalArgumentException("limit must be >= 1, was " + limit);
+    }
+    String schema = module.schema();
+    // MATERIALIZED: as "position IN (SELECT ... LIMIT ...)" PostgreSQL may rescan the locking
+    // subquery per row and delete more than :limit rows
+    return jdbc.sql(
+            "WITH batch AS MATERIALIZED (SELECT position FROM "
+                + schema
+                + ".outbox WHERE status = 'PUBLISHED' AND published_at < :cutoff"
+                + " LIMIT :limit FOR UPDATE SKIP LOCKED)"
+                + " DELETE FROM "
+                + schema
+                + ".outbox o USING batch WHERE o.position = batch.position"
+                + " AND o.status = 'PUBLISHED'")
+        .param("cutoff", Rows.utc(cutoff), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("limit", limit)
+        .update();
+  }
+
   /** PENDING rows that failed at least once (health detail, review N2). */
   public long countFailing(ModuleId module) {
     return jdbc.sql(

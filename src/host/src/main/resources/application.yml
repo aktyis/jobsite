@@ -49,6 +49,15 @@ jobsite:
     relay-poll-interval: 200ms
     inbox-poll-interval: 200ms
     max-attempts: 10
+    # questions.md P3-OUTBOX-PII (G-W2): MessageRetentionJob deletes PUBLISHED outbox rows and
+    # scrubs the payloads of PROCESSED/REJECTED inbox rows after these periods (business clock).
+    # The 14 days are PENDING legal/privacy confirmation. PROCESSED inbox rows are still deleted
+    # whole after kernel.inbox-retention-days (30, G1-RET).
+    retention:
+      outbox-days: 14
+      inbox-payload-days: 14
+      interval: 1h
+      batch-size: 1000
   opensearch:
     url: http://localhost:9200
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
