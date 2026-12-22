@@ -3,6 +3,7 @@ package org.jobsite.matching.contracts.api;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 
@@ -11,6 +12,7 @@ import org.jobsite.buildingblocks.sharedkernel.AdminId;
  * enforces role MATCHING_POLICY_OWNER + MFA; BC-11 re-checks through {@code CurrentUser}
  * (INV-BC11-32). Both commands run through {@code CommandBus.send} (K-47, G-XQ-20).
  */
+@StaffOnly
 public interface MatchingPolicyAdminApi {
 
   /**
