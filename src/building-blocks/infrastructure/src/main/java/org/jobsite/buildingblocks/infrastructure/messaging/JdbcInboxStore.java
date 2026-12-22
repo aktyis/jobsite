@@ -264,6 +264,39 @@ public final class JdbcInboxStore implements InboxStore {
         .update();
   }
 
+  /**
+   * Inbox payload retention (P3-OUTBOX-PII): replaces the payload of up to {@code limit} PROCESSED
+   * or REJECTED rows handled before {@code cutoff} by an empty JSON object and sets {@code
+   * payload_scrubbed_at = at}. The row and its dedupe key stay; RECEIVED, FAILED and DEAD rows are
+   * never touched. Rows another transaction holds are skipped ({@code SKIP LOCKED}).
+   *
+   * @return the number of scrubbed rows
+   */
+  public int scrubPayloadsBefore(ModuleId subscriber, Instant cutoff, Instant at, int limit) {
+    Objects.requireNonNull(cutoff, "cutoff");
+    Objects.requireNonNull(at, "at");
+    if (limit < 1) {
+      throw new IllegalArgumentException("limit must be >= 1, was " + limit);
+    }
+    String schema = subscriber.schema();
+    // MATERIALIZED: a locking LIMIT subquery inside IN (...) may be rescanned per row
+    return jdbc.sql(
+            "WITH batch AS MATERIALIZED (SELECT event_id, handler_name FROM "
+                + schema
+                + ".inbox WHERE status IN ('PROCESSED', 'REJECTED') AND processed_at < :cutoff"
+                + " AND payload_scrubbed_at IS NULL LIMIT :limit FOR UPDATE SKIP LOCKED)"
+                + " UPDATE "
+                + schema
+                + ".inbox i SET payload = CAST('{}' AS jsonb), payload_scrubbed_at = :at"
+                + " FROM batch WHERE i.event_id = batch.event_id"
+                + " AND i.handler_name = batch.handler_name"
+                + " AND i.status IN ('PROCESSED', 'REJECTED')")
+        .param("at", Rows.utc(at), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("cutoff", Rows.utc(cutoff), Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("limit", limit)
+        .update();
+  }
+
   /** DEAD rows per handler of the module (metric and health detail, §6.3 item 8). */
   public Map<String, Long> countDeadByHandler(ModuleId subscriber) {
     Map<String, Long> counts = new LinkedHashMap<>();
