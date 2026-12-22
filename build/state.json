@@ -1,5 +1,5 @@
 {
-  "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
+  "project": "JobSite – AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
   "updatedAt": "2026-12-22",
   "stack": {
@@ -69,7 +69,7 @@
           "batch": 4,
           "agents": [
             "architect: Foundations revision",
-            "planners: BC-01\u2026BC-15 revisions"
+            "planners: BC-01…BC-15 revisions"
           ],
           "status": "DONE"
         }
@@ -94,7 +94,7 @@
           "agent": "architect",
           "status": "DONE",
           "commit": "82a199a",
-          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); \u00a7J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
+          "verified": "2026-11-30 orchestrator: GATE arch PASS, 157 tests (71+14 negative); §J decisions applied (2a299cd), 165 tests; tests/architecture locked (ARCH, 164 files)",
           "openQuestions": "P1-ARCH-Q1..Q9 (build/reviews/P1.arch-rules.md)"
         },
         {
@@ -102,7 +102,7 @@
           "agent": "test-designer",
           "status": "DONE",
           "verified": "2026-12-01 orchestrator: GATE red PASS (both source sets, buildingblocks symbols only); test-auditor APPROVE on re-review; KERNEL locked; 184 tests",
-          "decisions": "questions.md \u00a7K"
+          "decisions": "questions.md §K"
         },
         {
           "id": "1.4",
@@ -117,7 +117,7 @@
           "agent": "code-reviewer+architect",
           "status": "DONE",
           "verified": "2026-12-01 code-reviewer APPROVE + architect APPROVE on re-review (fix loop 1); gates all KERNEL/mutation KERNEL 96%/smoke PASS",
-          "decisions": "questions.md \u00a7L"
+          "decisions": "questions.md §L"
         }
       ],
       "gateResult": "G1 PASSED 2026-12-01"
@@ -148,7 +148,7 @@
           "what": "G2 errata: contract code + kernel (CX-02, replay prod) and package texts"
         }
       ],
-      "gateResult": "G2 PASSED 2026-12-03 (questions.md \u00a7N)",
+      "gateResult": "G2 PASSED 2026-12-03 (questions.md §N)",
       "contractsFrozen": "2026-12-03"
     },
     {
@@ -224,10 +224,16 @@
       "folder": "job-seeker-profile",
       "type": "Supporting",
       "wave": 2,
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "slices": [],
       "note": "Wave 2 step 3.1 planner dispatched 2026-12-08",
-      "testsLocked": "2026-12-10"
+      "testsLocked": "2026-12-10",
+      "doneAt": "2026-12-22",
+      "mutation": {
+        "killed": 969,
+        "total": 1011,
+        "score": 95.8
+      }
     },
     {
       "bc": "BC-05",
@@ -415,7 +421,7 @@
       "status": "TODO"
     }
   ],
-  "wavePlanStatus": "DRAFT \u2013 approve at G0",
+  "wavePlanStatus": "DRAFT – approve at G0",
   "openBlocking": [],
   "eventVersioning": "additive-only (Q-PROC-01, 2026-11-30)",
   "deferred": [
@@ -425,7 +431,7 @@
     "G0": {
       "status": "PASSED",
       "date": "2026-11-30",
-      "record": "build/questions.md \u00a7H, \u00a7I"
+      "record": "build/questions.md §H, §I"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
