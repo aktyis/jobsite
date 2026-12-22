@@ -165,6 +165,11 @@ class SchemaIT extends PartnerIntegrationIntegrationTest {
     assertThatThrownBy(() ->
             jdbc.sql(INSERT_MAPPING).param(1, partner).param(2, 4).param(3, "ACTIVE").update())
         .hasMessageContaining("uq_mapping_one_active");
+    // leave no mapping-less ACTIVE version behind in the shared database (review N-7)
+    jdbc.sql(
+            "UPDATE partner_integration.data_mapping_version SET state = 'RETIRED' WHERE partner_id = ?")
+        .param(1, partner)
+        .update();
   }
 
   @Test

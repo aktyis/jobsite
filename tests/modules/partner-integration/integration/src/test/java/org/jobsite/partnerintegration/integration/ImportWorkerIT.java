@@ -3,6 +3,8 @@ package org.jobsite.partnerintegration.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -90,39 +92,60 @@ class ImportWorkerIT extends PartnerIntegrationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC08-I12 AC-BC08-13 a second run of the same file on the real DB: unchanged 1, accepted 0, no new outbox row; first_imported_at does not move")
+      "T-BC08-I12 AC-BC08-13 §5.4 on the real DB: the same file again -> unchanged 1, accepted 0, no new outbox row, reference untouched; later the row CHANGED -> accepted, new outbox row, first_imported_at kept, last_imported_at = the new clock instant, last_payload_hash replaced")
   void secondRunUnchanged() {
     Partner p = importReady();
     String a = "IT-" + tag();
     byte[] file = csv(row(a, "Accountant"));
     processUntilDone(queue(p, file));
-    Object firstImported =
-        jdbc.sql(
-                "SELECT first_imported_at FROM partner_integration.external_job_reference"
-                    + " WHERE partner_id = :p")
-            .param("p", p.id().value())
-            .query()
-            .optionalValue()
-            .orElse(null);
+    Reference first = reference(p, a);
+    assertThat(first.firstImportedAt()).isNotNull();
+    assertThat(first.hash()).isNotNull();
 
-    assertThat(firstImported).isNotNull();
-
+    clock.advance(Duration.ofMinutes(5));
     UUID second = queue(p, file);
     processUntilDone(second);
 
     assertThat(runColumn(second, "unchanged")).isEqualTo(1);
     assertThat(runColumn(second, "accepted")).isEqualTo(0);
     assertThat(outboxCount("JobImportedFromPartner", p.id())).isOne();
+    assertThat(reference(p, a)).isEqualTo(first);
+
+    clock.advance(Duration.ofMinutes(5));
+    Timestamp changedAt = Timestamp.from(clock.instant());
+    UUID third = queue(p, csv(row(a, "Senior Accountant")));
+    processUntilDone(third);
+
+    assertThat(runColumn(third, "accepted")).isEqualTo(1);
+    assertThat(outboxCount("JobImportedFromPartner", p.id())).isEqualTo(2);
+    Reference updated = reference(p, a);
+    assertThat(updated.firstImportedAt()).isEqualTo(first.firstImportedAt());
+    assertThat(updated.hash()).isNotEqualTo(first.hash()).matches("[0-9a-f]{64}");
     assertThat(
-            jdbc.sql(
-                    "SELECT first_imported_at FROM partner_integration.external_job_reference"
-                        + " WHERE partner_id = :p")
-                .param("p", p.id().value())
-                .query()
-                .optionalValue()
-                .orElse(null))
-        .isEqualTo(firstImported);
+            count(
+                "SELECT count(*) FROM partner_integration.external_job_reference"
+                    + " WHERE partner_id = ? AND external_job_ref = ? AND last_imported_at = ?"
+                    + " AND first_imported_at < last_imported_at",
+                p.id().value(),
+                a,
+                changedAt))
+        .isOne();
   }
+
+  /** The reference row of {@code ref}, compared as text so no driver type mapping matters. */
+  private Reference reference(Partner p, String ref) {
+    return jdbc.sql(
+            "SELECT first_imported_at::text AS f, last_imported_at::text AS l,"
+                + " trim(last_payload_hash) AS h FROM partner_integration.external_job_reference"
+                + " WHERE partner_id = :p AND external_job_ref = :r")
+        .param("p", p.id().value())
+        .param("r", ref)
+        .query((rs, n) -> new Reference(rs.getString("f"), rs.getString("l"), rs.getString("h")))
+        .optional()
+        .orElseThrow(() -> new AssertionError("no external_job_reference row for " + ref));
+  }
+
+  private record Reference(String firstImportedAt, String lastImportedAt, String hash) {}
 
   @Test
   @DisplayName(

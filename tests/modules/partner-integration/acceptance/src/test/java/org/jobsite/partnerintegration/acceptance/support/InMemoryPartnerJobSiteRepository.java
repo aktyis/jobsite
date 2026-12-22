@@ -31,6 +31,11 @@ import org.jobsite.partnerintegration.domain.repository.PartnerJobSiteRepository
  * once, on another thread, at the first {@code findById} for which the condition holds, before the
  * aggregate is returned. The other thread is outside every bus unit of the loading thread, so it
  * can send through the module's facades like a concurrent admin request.
+ *
+ * <p>{@code findById} returns the stored instance (no copy), so domain events still pending on it
+ * stay there across calls. The per-row import handler must pull the aggregate's events on every
+ * outcome, including UNCHANGED and rejected rows; otherwise a later accepted row publishes stale
+ * events too (review S-1; JDBC loads a fresh instance per row and would hide this).
  */
 public final class InMemoryPartnerJobSiteRepository implements PartnerJobSiteRepository {
 

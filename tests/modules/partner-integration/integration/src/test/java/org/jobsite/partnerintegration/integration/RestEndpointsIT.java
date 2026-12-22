@@ -151,6 +151,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(registrationJson(newWebsite(), null)));
     assertThat(missing.getStatus()).as(missing.getContentAsString()).isEqualTo(400);
+    // Foundations K-72: a bean-validation failure on the request DTO maps to
+    // COMMON_VALIDATION_FAILED;
+    // a check in the handler gives the module code. Both are correct, so do not tighten this.
     assertThat(body(missing).path("code").asText())
         .isIn("PARTNER_INTEGRATION_VALIDATION_FAILED", "COMMON_VALIDATION_FAILED");
   }
@@ -233,6 +236,9 @@ class RestEndpointsIT extends PartnerIntegrationIntegrationTest {
     page.path("items").forEach(i -> ids.add(i.path("partnerId").asText()));
     page.path("items").forEach(i -> assertThat(i.path("status").asText()).isEqualTo("APPROVED"));
     assertThat(ids).doesNotContain(registered.id().value().toString());
+    assertThat(r.getContentAsString())
+        .as("plan rule 8: no contact data in the directory")
+        .doesNotContain(CONTACT_EMAIL, CONTACT_PHONE, CONTACT_NAME);
     if (page.path("totalItems").asLong() <= 100) {
       assertThat(ids).contains(approved.id().value().toString());
     }
