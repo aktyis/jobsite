@@ -19,11 +19,20 @@ import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.ResponseEntity;
 
-/** S1 — the real host boots with all three wave-1 modules on one context and one datasource. */
+/**
+ * S1 — the real host boots with every built module (waves 1 and 2: BC-01 … BC-06) on one context
+ * and one datasource.
+ */
 class HostBootSystemTest extends SystemTest {
 
-  private static final List<String> WAVE_1 =
-      List.of("identity-access", "taxonomy", "document-language");
+  private static final List<String> BUILT =
+      List.of(
+          "identity-access",
+          "taxonomy",
+          "document-language",
+          "job-seeker-profile",
+          "employer",
+          "content");
 
   @Autowired ApplicationContext context;
   @Autowired ModuleFlywayMigrator migrator;
@@ -31,7 +40,7 @@ class HostBootSystemTest extends SystemTest {
 
   @Test
   @DisplayName(
-      "T-SYS-01 the JobSiteApplication context holds every wave-1 module configuration, exactly one DataSource, and the migrator covers the three module schemas")
+      "T-SYS-01 the JobSiteApplication context holds every built module configuration (BC-01 … BC-06), exactly one DataSource, and the migrator covers the six module schemas")
   void oneContextOneDataSource() {
     assertThat(context.getBeansOfType(JobSiteApplication.class)).hasSize(1);
     assertThat(context.getBeansOfType(DataSource.class)).hasSize(1);
@@ -49,14 +58,35 @@ class HostBootSystemTest extends SystemTest {
                 org.jobsite.documentlanguage.infrastructure.config
                     .DocumentLanguageModuleConfiguration.class))
         .isNotNull();
+    assertThat(
+            context.getBean(
+                org.jobsite.jobseekerprofile.infrastructure.config
+                    .JobSeekerProfileModuleConfiguration.class))
+        .isNotNull();
+    assertThat(
+            context.getBean(
+                org.jobsite.employer.infrastructure.config.EmployerModuleConfiguration.class))
+        .isNotNull();
+    assertThat(
+            context.getBean(
+                org.jobsite.content.infrastructure.config.ContentModuleConfiguration.class))
+        .isNotNull();
     assertThat(migrator.modules().stream().map(ModuleDescriptor::id).map(ModuleId::folder))
-        .containsAll(WAVE_1);
+        .containsAll(BUILT);
   }
 
   @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"identity_access", "taxonomy", "document_language"})
+  @ValueSource(
+      strings = {
+        "identity_access",
+        "taxonomy",
+        "document_language",
+        "job_seeker_profile",
+        "employer",
+        "content"
+      })
   @DisplayName(
-      "T-SYS-02 each wave-1 schema is migrated by its own Flyway run: history table with only successful migrations (kernel V0_1 included), outbox and inbox present")
+      "T-SYS-02 each built module's schema is migrated by its own Flyway run: history table with only successful migrations (kernel V0_1 included), outbox and inbox present")
   void schemaMigrated(String schema) {
     assertThat(
             count(

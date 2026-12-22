@@ -9,3 +9,9 @@ dependencies {
   // the PostgreSQL driver and MutableClock come with the shared test fixtures.
   testImplementation(project(":building-blocks-testing"))
 }
+
+dependencies {
+  // K-47 nested ask under Spring Boot's JpaTransactionManager (HibernateJpaDialect, no savepoints),
+  // as in the host: NestedQueryTransactionManagersIT. Test-only; the kernel itself stays JDBC.
+  testImplementation(libs.spring.boot.starter.data.jpa)
+}
