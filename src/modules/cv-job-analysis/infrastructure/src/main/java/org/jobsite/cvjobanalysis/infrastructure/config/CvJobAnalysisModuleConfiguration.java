@@ -37,8 +37,7 @@ import org.jobsite.cvjobanalysis.infrastructure.adapter.RuleBasedLanguageModel;
 import org.jobsite.cvjobanalysis.infrastructure.adapter.SeekerProfileReaderAdapter;
 import org.jobsite.cvjobanalysis.infrastructure.adapter.TaxonomyReaderAdapter;
 import org.jobsite.cvjobanalysis.infrastructure.adapter.TextExtractorAdapter;
-import org.jobsite.cvjobanalysis.infrastructure.adapter.TimeBoundedTranslator;
-import org.jobsite.cvjobanalysis.infrastructure.adapter.TranslatorAdapter;
+import org.jobsite.cvjobanalysis.infrastructure.adapter.TranslatorBeans;
 import org.jobsite.cvjobanalysis.infrastructure.messaging.ReNormalizationScheduler;
 import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcAnalysisSettingsStore;
 import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcJobAnalysisRepository;
@@ -47,10 +46,10 @@ import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcPurgedSeekerRepo
 import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcReNormalizationTaskRepository;
 import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcSeekerAnalysisRepository;
 import org.jobsite.cvjobanalysis.infrastructure.persistence.JdbcSeekerLock;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -61,6 +60,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CvJobAnalysisProperties.class)
+@Import({
+  TextExtractorAdapter.class,
+  TranslatorBeans.class,
+  TaxonomyReaderAdapter.class,
+  SeekerProfileReaderAdapter.class,
+  JobPostingReaderAdapter.class
+})
 public class CvJobAnalysisModuleConfiguration {
 
   @Bean
@@ -105,40 +111,8 @@ public class CvJobAnalysisModuleConfiguration {
   }
 
   @Bean
-  TextExtractor cvJobAnalysisTextExtractor(
-      ObjectProvider<org.jobsite.documentlanguage.contracts.api.TextExtractor> upstream) {
-    return new TextExtractorAdapter(upstream);
-  }
-
-  @Bean(destroyMethod = "close")
-  Translator cvJobAnalysisTranslator(
-      ObjectProvider<org.jobsite.documentlanguage.contracts.api.Translator> upstream,
-      CvJobAnalysisProperties p) {
-    return new TimeBoundedTranslator(
-        new TranslatorAdapter(upstream), p.query().translatorTimeout());
-  }
-
-  @Bean
   LanguageModel cvJobAnalysisLanguageModel() {
     return new RuleBasedLanguageModel();
-  }
-
-  @Bean
-  TaxonomyReader cvJobAnalysisTaxonomyReader(
-      ObjectProvider<org.jobsite.taxonomy.contracts.api.TaxonomyReader> upstream) {
-    return new TaxonomyReaderAdapter(upstream);
-  }
-
-  @Bean
-  SeekerProfileReader cvJobAnalysisSeekerProfileReader(
-      ObjectProvider<org.jobsite.jobseekerprofile.contracts.api.SeekerProfileReader> upstream) {
-    return new SeekerProfileReaderAdapter(upstream);
-  }
-
-  @Bean
-  JobPostingReader cvJobAnalysisJobPostingReader(
-      ObjectProvider<org.jobsite.jobposting.contracts.api.JobPostingReader> upstream) {
-    return new JobPostingReaderAdapter(upstream);
   }
 
   @Bean
