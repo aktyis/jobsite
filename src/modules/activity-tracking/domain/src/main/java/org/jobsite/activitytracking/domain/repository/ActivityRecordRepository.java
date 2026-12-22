@@ -27,4 +27,13 @@ public interface ActivityRecordRepository {
    * Deletes up to {@code limit} records of the type with {@code occurredAt < cutoff}, oldest first.
    */
   int deleteExpiredBatch(ActivityType type, Instant cutoff, int limit);
+
+  /**
+   * Removes the seeker's behavior signals that are still in this module's outbox (the aggregate id
+   * of #37 is the seeker id, so they would outlive the purge, P3-OUTBOX-PII). Returns how many.
+   * In-memory stores have no outbox.
+   */
+  default int deleteQueuedSignalsOfSeeker(JobSeekerId seeker) {
+    return 0;
+  }
 }

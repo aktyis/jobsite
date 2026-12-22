@@ -32,6 +32,7 @@ public final class PurgeSeekerActivityService {
     purgedSeekers.lockSeeker(seeker);
     int deleted = records.deleteNonBusinessForSeeker(seeker);
     int anonymized = records.anonymizeBusinessForSeeker(seeker);
+    records.deleteQueuedSignalsOfSeeker(seeker);
     consents.delete(seeker);
     purgedSeekers.upsert(new PurgedSeeker(seeker, purgedAt));
     return new SeekerPurgeResult(deleted, anonymized, purgedAt);
