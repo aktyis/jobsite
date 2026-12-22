@@ -39,8 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
 /** Candidates, shortlist and qualification requirement of one job (package §12). */
 @RestController
 @RequestMapping("/api/v1/job-postings/{jobPostingId}")
-@PreAuthorize("hasAnyRole('EMPLOYER_OWNER','EMPLOYER_RECRUITER')")
 public class JobPostingMatchingController {
+
+  private static final String ROLE = "hasAnyRole('EMPLOYER_OWNER','EMPLOYER_RECRUITER')";
 
   private final CommandBus commands;
   private final QueryBus queries;
@@ -54,6 +55,7 @@ public class JobPostingMatchingController {
   }
 
   @GetMapping("/candidates")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> candidates(
       @PathVariable UUID jobPostingId,
       @RequestParam(defaultValue = "0") int page,
@@ -67,6 +69,7 @@ public class JobPostingMatchingController {
   }
 
   @GetMapping("/candidates/{jobSeekerId}")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> candidate(
       @PathVariable UUID jobPostingId, @PathVariable UUID jobSeekerId) {
     return ResultResponses.ok(
@@ -77,6 +80,7 @@ public class JobPostingMatchingController {
   }
 
   @GetMapping("/shortlist")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> shortlist(@PathVariable UUID jobPostingId) {
     return ResultResponses.ok(
         queries.ask(new GetShortlist(currentUser.actor(), new JobPostingId(jobPostingId))),
@@ -84,6 +88,7 @@ public class JobPostingMatchingController {
   }
 
   @PostMapping("/shortlist/entries")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> addToShortlist(
       @PathVariable UUID jobPostingId, @RequestBody(required = false) ShortlistEntryRequest body) {
     if (body == null || body.jobSeekerId() == null) {
@@ -109,6 +114,7 @@ public class JobPostingMatchingController {
   }
 
   @DeleteMapping("/shortlist/entries/{jobSeekerId}")
+  @PreAuthorize(ROLE)
   public ResponseEntity<Void> removeFromShortlist(
       @PathVariable UUID jobPostingId, @PathVariable UUID jobSeekerId) {
     return ResultResponses.noContent(
@@ -120,6 +126,7 @@ public class JobPostingMatchingController {
   }
 
   @GetMapping("/qualification-requirement")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> qualification(@PathVariable UUID jobPostingId) {
     return ResultResponses.ok(
         queries.ask(
@@ -129,6 +136,7 @@ public class JobPostingMatchingController {
   }
 
   @PutMapping("/qualification-requirement")
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> setQualification(
       @PathVariable UUID jobPostingId,
       @RequestBody(required = false) QualificationRequirementRequest body) {

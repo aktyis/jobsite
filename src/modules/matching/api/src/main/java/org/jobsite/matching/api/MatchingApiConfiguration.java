@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 @Import({
   SeekerRecommendationController.class,
   JobPostingMatchingController.class,
-  EmployerMatchingController.class
+  EmployerMatchingController.class,
+  CandidateSearchController.class
 })
 public class MatchingApiConfiguration {}

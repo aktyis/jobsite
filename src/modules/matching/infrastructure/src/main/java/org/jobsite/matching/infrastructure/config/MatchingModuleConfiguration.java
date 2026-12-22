@@ -10,8 +10,6 @@ import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.infrastructure.EventPublisherFactory;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
 import org.jobsite.buildingblocks.sharedkernel.CurrentUser;
-import org.jobsite.cvjobanalysis.contracts.api.MatchingProfileReader;
-import org.jobsite.employer.contracts.api.EmployerMembershipReader;
 import org.jobsite.matching.application.MatchingApplicationModule;
 import org.jobsite.matching.application.MatchingDependencies;
 import org.jobsite.matching.application.MatchingSettings;
@@ -62,11 +60,10 @@ import org.jobsite.matching.infrastructure.persistence.JdbcShortlistRepository;
 import org.jobsite.matching.infrastructure.persistence.JdbcTalentPoolRepository;
 import org.jobsite.matching.infrastructure.persistence.JdbcWeeklyBatchRunRepository;
 import org.jobsite.matching.infrastructure.persistence.MatchingJson;
-import org.jobsite.taxonomy.contracts.api.TaxonomyReader;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -77,6 +74,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(MatchingProperties.class)
+@Import({
+  MatchingProfileSourceAdapter.class,
+  EmployerMembershipAdapter.class,
+  TaxonomyCodeCheckerAdapter.class
+})
 public class MatchingModuleConfiguration {
 
   @Bean
@@ -162,21 +164,6 @@ public class MatchingModuleConfiguration {
   @Bean
   BehaviorSignalInboxPurger matchingInboxPurger(JdbcClient jdbc) {
     return new JdbcBehaviorSignalInboxPurger(jdbc);
-  }
-
-  @Bean
-  MatchingProfileSource matchingProfileSource(ObjectProvider<MatchingProfileReader> upstream) {
-    return new MatchingProfileSourceAdapter(upstream);
-  }
-
-  @Bean
-  EmployerMembershipPort matchingMembershipPort(ObjectProvider<EmployerMembershipReader> upstream) {
-    return new EmployerMembershipAdapter(upstream);
-  }
-
-  @Bean
-  TaxonomyCodeChecker matchingTaxonomyChecker(ObjectProvider<TaxonomyReader> upstream) {
-    return new TaxonomyCodeCheckerAdapter(upstream);
   }
 
   @Bean

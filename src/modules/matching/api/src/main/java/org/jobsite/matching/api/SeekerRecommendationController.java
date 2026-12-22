@@ -23,8 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 /** Job recommendations of the signed-in seeker (package §12). */
 @RestController
 @RequestMapping("/api/v1/job-seekers/me/job-recommendations")
-@PreAuthorize("hasRole('JOB_SEEKER')")
 public class SeekerRecommendationController {
+
+  private static final String ROLE = "hasRole('JOB_SEEKER')";
 
   private final CommandBus commands;
   private final QueryBus queries;
@@ -38,6 +39,7 @@ public class SeekerRecommendationController {
   }
 
   @GetMapping
+  @PreAuthorize(ROLE)
   public ResponseEntity<?> list(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
     Paging.check(page, size);
@@ -48,6 +50,7 @@ public class SeekerRecommendationController {
   }
 
   @PostMapping("/{jobPostingId}/view")
+  @PreAuthorize(ROLE)
   public ResponseEntity<Void> view(@PathVariable java.util.UUID jobPostingId) {
     return ResultResponses.noContent(
         commands.send(
@@ -55,6 +58,7 @@ public class SeekerRecommendationController {
   }
 
   @PostMapping("/{jobPostingId}/dismissal")
+  @PreAuthorize(ROLE)
   public ResponseEntity<Void> dismiss(@PathVariable java.util.UUID jobPostingId) {
     return ResultResponses.noContent(
         commands.send(
