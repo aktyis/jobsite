@@ -143,6 +143,13 @@ class BrokenSampleTest {
                   A + "contracts.events.SeekerDataPurged redefines SeekerDataPurged",
                   A + "contracts.schema.SchemaThing is in contracts package")),
           Map.entry(
+              "R26",
+              List.of(
+                  A
+                      + "infrastructure.adapter.UsesStaffContract depends on @StaffOnly type "
+                      + Fixtures.ROOT
+                      + ".broken.beta.contracts.api.BetaStaffCommands outside module backoffice")),
+          Map.entry(
               "N01",
               List.of(
                   A + "MisplacedInModuleRoot is not in one of the layers",
