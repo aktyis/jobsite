@@ -266,3 +266,7 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-10 builder done (1308d06, 23ee437, f5f4443): orchestrator verified locked/arch/all PASS; mutation 243/309 (78%); conflict: SeekerPurgeIT.lateEventsAreDropped vs #37 outbox rows (builder deletes kernel outbox rows via SQL) -> ruling asked of architect; code-reviewer + architect dispatched
 - 2026-12-22 BC-10 reviews: arch 2 integration blockers (B1 host import, B2 UpstreamStandIns ACT duplicate descriptor, needs test unlock) + outbox delete accepted w/ refactor; code 0B/4S/5N + @StaffOnly on PurgeRunReader owed by architect (Q-BC10-P12); fix loop dispatched
 - 2026-12-22 BC-10 fix loop 1 done (ac76e2a): orchestrator verified locked/arch/all PASS, mutation 249/314 (79%); merged to main; deferrals P3-BC10-OUTBOX/INTEG/MUT
+- 2026-12-22 23:23 status: BC-10 merged to main (1243408); BC-09 builder active (domain e917e09 + application 4969059 committed, infra uncommitted)
+- 2026-12-22 23:40 BC-10 mutation audit dispatched (test-auditor, worktree bc10-activity) while BC-09 builder still active (28 files uncommitted)
+- 2026-12-22 BC-10 mutation audit REQUEST_CHANGES minor (15 GAP/1 EQ/49 ACC, 3f3fff9; builder's 'pit ignores unit tests' claim was wrong: pitUnit source set exists); GAP unit tests sent to builder
+- 2026-12-22 BC-10 mutation GAP tests merged (e332041); orchestrator verified locked/all PASS, mutation 304/314 (96%); BC-10 DONE-pending-G-W4 (integration open: P3-BC10-INTEG)
