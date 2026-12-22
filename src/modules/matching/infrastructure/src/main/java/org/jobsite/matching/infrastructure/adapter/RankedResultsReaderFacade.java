@@ -37,8 +37,8 @@ public final class RankedResultsReaderFacade implements RankedResultsReader {
   @Override
   public List<RecommendedJobView> recommendedJobs(JobSeekerId jobSeekerId, int limit) {
     Objects.requireNonNull(jobSeekerId, "jobSeekerId");
-    if (limit < 1) {
-      throw new IllegalArgumentException("limit must be positive, was " + limit);
+    if (limit < 1 || limit > 50) {
+      throw new IllegalArgumentException("limit must be 1..50, was " + limit);
     }
     List<RecommendedJob> jobs = value(queries.ask(new GetRecommendedJobs(jobSeekerId, limit)));
     if (jobs.isEmpty()) {

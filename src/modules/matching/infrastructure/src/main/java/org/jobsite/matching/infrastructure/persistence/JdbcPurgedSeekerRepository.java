@@ -19,11 +19,26 @@ public final class JdbcPurgedSeekerRepository implements PurgedSeekerRepository 
 
   @Override
   public boolean isPurged(JobSeekerId seeker) {
-    return jdbc.sql("SELECT count(*) FROM " + T + "purged_seeker WHERE job_seeker_id = :id")
-            .param("id", seeker.value())
-            .query(Long.class)
-            .single()
-        > 0;
+    return jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM " + T + "purged_seeker WHERE job_seeker_id = :id)")
+        .param("id", seeker.value())
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
+  public java.util.Set<JobSeekerId> purgedAmong(java.util.Collection<JobSeekerId> seekers) {
+    if (seekers.isEmpty()) {
+      return java.util.Set.of();
+    }
+    return jdbc
+        .sql("SELECT job_seeker_id FROM " + T + "purged_seeker WHERE job_seeker_id IN (:ids)")
+        .param("ids", seekers.stream().map(JobSeekerId::value).toList())
+        .query(java.util.UUID.class)
+        .list()
+        .stream()
+        .map(JobSeekerId::new)
+        .collect(java.util.stream.Collectors.toSet());
   }
 
   @Override

@@ -18,11 +18,18 @@ public interface PostgresTestContainer {
   /**
    * Stays up for the whole JVM: a closing Spring context (for example after a class with
    * {@code @DirtiesContext}) must not stop the database that other cached contexts still use. The
-   * Testcontainers reaper removes it when the JVM ends.
+   * JVM ends with a shutdown hook that really stops it, so nothing leaks when Ryuk is disabled
+   * (Ryuk stays enabled and is the second line). {@code close()} also goes through {@code stop()}
+   * and is therefore a no-op too.
    */
   final class SingletonPostgres extends PostgreSQLContainer<SingletonPostgres> {
     SingletonPostgres() {
       super("postgres:16-alpine");
+      Runtime.getRuntime().addShutdownHook(new Thread(this::reallyStop, "stop-postgres-test"));
+    }
+
+    private void reallyStop() {
+      super.stop();
     }
 
     @Override

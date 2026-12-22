@@ -14,7 +14,13 @@ public record MatchingProperties(
     Integer weeklyBatch) {
 
   public MatchingProperties {
-    defaultVisibility = defaultVisibility == null ? "PUBLIC" : defaultVisibility;
+    defaultVisibility = defaultVisibility == null ? "PUBLIC" : defaultVisibility.strip();
+    if (!"PUBLIC".equalsIgnoreCase(defaultVisibility)
+        && !"PRIVATE".equalsIgnoreCase(defaultVisibility)) {
+      // fails closed: a typo must not make new seekers visible to employers
+      throw new IllegalArgumentException(
+          "jobsite.matching.default-visibility must be PUBLIC or PRIVATE");
+    }
     recalculationChunkSize = recalculationChunkSize == null ? 200 : recalculationChunkSize;
     worker = worker == null ? new Worker(null, null, null, null) : worker;
     weeklyCron = weeklyCron == null ? "0 0 6 * * MON" : weeklyCron;

@@ -29,6 +29,7 @@ public final class WeeklyRecommendationRunner {
   private final WeeklyBatchRunRepository runs;
   private final Clock clock;
   private final int batch;
+  private final String owner = java.util.UUID.randomUUID().toString();
 
   public WeeklyRecommendationRunner(
       CommandBus commands,
@@ -43,8 +44,17 @@ public final class WeeklyRecommendationRunner {
     this.batch = batch;
   }
 
-  /** Runs (or resumes) the batch of the week that starts on {@code weekOf}. */
+  /** A node that stops renewing its claim for this long loses the week to another node. */
+  static final java.time.Duration CLAIM_LEASE = java.time.Duration.ofMinutes(10);
+
+  /**
+   * Runs (or resumes) the batch of the week that starts on {@code weekOf}. One node at a time: the
+   * week is claimed with a lease that is renewed for every page; a node that cannot claim returns.
+   */
   public void run(LocalDate weekOf) {
+    if (!claim(weekOf)) {
+      return;
+    }
     WeeklyBatchRun run =
         runs.find(weekOf).orElseGet(() -> new WeeklyBatchRun(weekOf, clock.instant(), null, null));
     if (run.completedAt() != null) {
@@ -52,6 +62,9 @@ public final class WeeklyRecommendationRunner {
     }
     JobSeekerId after = run.lastSeekerId();
     while (true) {
+      if (!claim(weekOf)) {
+        return;
+      }
       List<SeekerMatchingView> page = seekerViews.findActiveWithProfile(after, batch);
       for (SeekerMatchingView view : page) {
         issue(view.jobSeekerId(), weekOf);
@@ -65,6 +78,11 @@ public final class WeeklyRecommendationRunner {
         return;
       }
     }
+  }
+
+  private boolean claim(LocalDate weekOf) {
+    Instant now = clock.instant();
+    return runs.tryClaim(weekOf, owner, now, now.plus(CLAIM_LEASE));
   }
 
   private void issue(JobSeekerId seeker, LocalDate weekOf) {

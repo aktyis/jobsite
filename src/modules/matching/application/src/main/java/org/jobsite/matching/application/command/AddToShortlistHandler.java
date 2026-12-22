@@ -17,8 +17,11 @@ public final class AddToShortlistHandler implements CommandHandler<AddToShortlis
   private final CommandDependencies d;
   private final EmployerAccess access;
 
-  public AddToShortlistHandler(CommandDependencies deps) {
+  private final PurgedSeekerGuard guard;
+
+  public AddToShortlistHandler(CommandDependencies deps, PurgedSeekerGuard guard) {
     this.d = Objects.requireNonNull(deps, "deps");
+    this.guard = Objects.requireNonNull(guard, "guard");
     this.access = new EmployerAccess(d.memberships(), d.jobViews());
   }
 
@@ -36,6 +39,10 @@ public final class AddToShortlistHandler implements CommandHandler<AddToShortlis
     Result<JobMatchingView> job = access.ownedJob(member.value(), c.job(), true);
     if (!job.isSuccess()) {
       return Result.failure(job.error());
+    }
+    // INV-BC11-36: the seeker lock and the tombstone first, so a purge cannot interleave.
+    if (guard.blocks(c.seeker(), "AddToShortlist")) {
+      return Result.failure(MatchingErrors.candidateNotFound());
     }
     Optional<SeekerMatchingView> seeker = d.seekerViews().findById(c.seeker());
     if (seeker.isEmpty() || !CandidateVisibilityPolicy.isPossibleCandidate(seeker.get())) {

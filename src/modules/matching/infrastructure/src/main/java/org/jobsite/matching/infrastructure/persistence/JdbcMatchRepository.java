@@ -170,6 +170,11 @@ public final class JdbcMatchRepository implements MatchRepository {
     }
   }
 
+  /**
+   * A new match (version 0) is inserted with stored version 1 and never updates an existing row: a
+   * concurrent insert of the same pair makes this save fail optimistically, and the task retries
+   * with the match re-read. Loaded matches always carry a stored version of 1 or more.
+   */
   private void save(Match m) {
     ComputationStamp stamp = m.computedWith();
     int changed =
@@ -179,7 +184,7 @@ public final class JdbcMatchRepository implements MatchRepository {
                     + "match AS m ("
                     + COLUMNS
                     + ") VALUES (:s, :j, :employer, :overall, CAST(:breakdown AS jsonb),"
-                    + " CAST(:insight AS jsonb), :pv, :spv, :rev, :jpv, :state, :at, :expected)"
+                    + " CAST(:insight AS jsonb), :pv, :spv, :rev, :jpv, :state, :at, :expected + 1)"
                     + " ON CONFLICT (job_seeker_id, job_posting_id) DO UPDATE SET employer_id ="
                     + " EXCLUDED.employer_id, overall_score = EXCLUDED.overall_score, breakdown ="
                     + " EXCLUDED.breakdown, fit_insight = EXCLUDED.fit_insight, policy_version ="
@@ -188,7 +193,7 @@ public final class JdbcMatchRepository implements MatchRepository {
                     + " EXCLUDED.preference_revision, job_profile_version ="
                     + " EXCLUDED.job_profile_version, state = EXCLUDED.state, computed_at ="
                     + " EXCLUDED.computed_at, version = m.version + 1 WHERE m.version ="
-                    + " :expected")
+                    + " :expected AND :expected > 0")
             .param("s", m.id().jobSeekerId().value())
             .param("j", m.id().jobPostingId().value())
             .param(

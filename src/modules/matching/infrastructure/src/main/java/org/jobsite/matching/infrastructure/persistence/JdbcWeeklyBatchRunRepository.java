@@ -44,12 +44,32 @@ public final class JdbcWeeklyBatchRunRepository implements WeeklyBatchRunReposit
                 + T
                 + "weekly_batch_run (batch_week, started_at, last_seeker_id, completed_at)"
                 + " VALUES (:week, :started, :last, :completed)"
-                + " ON CONFLICT (batch_week) DO UPDATE SET last_seeker_id = EXCLUDED.last_seeker_id,"
-                + " completed_at = EXCLUDED.completed_at")
+                + " ON CONFLICT (batch_week) DO UPDATE SET last_seeker_id ="
+                + " GREATEST(weekly_batch_run.last_seeker_id, EXCLUDED.last_seeker_id),"
+                + " completed_at = COALESCE(weekly_batch_run.completed_at, EXCLUDED.completed_at)")
         .param("week", run.batchWeek())
         .param("started", Sql.ts(run.startedAt()))
         .param("last", run.lastSeekerId() == null ? null : run.lastSeekerId().value())
         .param("completed", Sql.ts(run.completedAt()))
         .update();
+  }
+
+  @Override
+  public boolean tryClaim(
+      LocalDate week, String owner, java.time.Instant now, java.time.Instant until) {
+    return jdbc.sql(
+                "INSERT INTO "
+                    + T
+                    + "weekly_batch_run AS w (batch_week, started_at, claimed_by, claimed_until)"
+                    + " VALUES (:week, :now, :owner, :until)"
+                    + " ON CONFLICT (batch_week) DO UPDATE SET claimed_by = :owner, claimed_until"
+                    + " = :until WHERE w.completed_at IS NULL AND (w.claimed_by = :owner OR"
+                    + " w.claimed_until IS NULL OR w.claimed_until < :now)")
+            .param("week", week)
+            .param("now", Sql.ts(now))
+            .param("owner", owner)
+            .param("until", Sql.ts(until))
+            .update()
+        > 0;
   }
 }

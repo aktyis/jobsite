@@ -58,6 +58,12 @@ public final class RecalculateCandidatesForJobHandler
     PolicyVersion policy = d.policies().load().activeVersion();
     Instant now = d.clock().instant();
     List<SeekerMatchingView> page = d.seekerViews().findActiveWithProfile(c.after(), d.chunkSize());
+    // INV-BC11-36: lock the chunk's seekers in ascending id order (a purge holds one lock only, so
+    // no cycle), then read the tombstones: a purge that commits later cannot leave a match behind.
+    page.stream()
+        .map(SeekerMatchingView::jobSeekerId)
+        .sorted(java.util.Comparator.comparing(id -> id.value().toString()))
+        .forEach(d.seekerLock()::lock);
     Set<JobSeekerId> purged =
         d.purged().purgedAmong(page.stream().map(SeekerMatchingView::jobSeekerId).toList());
     List<SeekerMatchingView> seekers =

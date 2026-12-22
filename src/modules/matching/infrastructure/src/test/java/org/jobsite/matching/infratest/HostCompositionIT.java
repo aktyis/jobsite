@@ -69,5 +69,7 @@ class HostCompositionIT {
     JobSeekerId seeker = new JobSeekerId(UUID.randomUUID());
     assertThatThrownBy(() -> reader.recommendedJobs(seeker, 0))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> reader.recommendedJobs(seeker, 51))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

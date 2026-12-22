@@ -19,8 +19,11 @@ public final class AddCandidateToTalentPoolHandler
   private final CommandDependencies d;
   private final EmployerAccess access;
 
-  public AddCandidateToTalentPoolHandler(CommandDependencies deps) {
+  private final PurgedSeekerGuard guard;
+
+  public AddCandidateToTalentPoolHandler(CommandDependencies deps, PurgedSeekerGuard guard) {
     this.d = Objects.requireNonNull(deps, "deps");
+    this.guard = Objects.requireNonNull(guard, "guard");
     this.access = new EmployerAccess(d.memberships(), d.jobViews());
   }
 
@@ -34,6 +37,10 @@ public final class AddCandidateToTalentPoolHandler
     Result<EmployerMembership> member = access.member(c.actor());
     if (!member.isSuccess()) {
       return Result.failure(member.error());
+    }
+    // INV-BC11-36: the seeker lock and the tombstone first, so a purge cannot interleave.
+    if (guard.blocks(c.seeker(), "AddCandidateToTalentPool")) {
+      return Result.failure(MatchingErrors.candidateNotFound());
     }
     Optional<SeekerMatchingView> seeker = d.seekerViews().findById(c.seeker());
     if (seeker.isEmpty() || !CandidateVisibilityPolicy.isPossibleCandidate(seeker.get())) {

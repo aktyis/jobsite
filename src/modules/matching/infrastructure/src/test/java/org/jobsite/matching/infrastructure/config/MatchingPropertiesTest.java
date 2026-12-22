@@ -1,6 +1,7 @@
 package org.jobsite.matching.infrastructure.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,17 @@ class MatchingPropertiesTest {
     assertThat(p.weeklyCron()).isEqualTo("0 0 6 * * MON");
     assertThat(p.weeklyZone()).isEqualTo("Asia/Hebron");
     assertThat(p.weeklyBatch()).isEqualTo(200);
+  }
+
+  @Test
+  void aTypoInTheDefaultVisibilityFailsAtStartup() {
+    assertThatThrownBy(() -> new MatchingProperties("PRIVAT", null, null, null, null, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("PUBLIC or PRIVATE");
+    assertThatThrownBy(() -> new MatchingProperties("", null, null, null, null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new MatchingProperties(" private ", null, null, null, null, null).defaultVisible())
+        .isFalse();
   }
 
   @Test

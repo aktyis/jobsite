@@ -42,16 +42,21 @@ public final class JdbcJobMatchingViewRepository implements JobMatchingViewRepos
   /**
    * Several nodes may handle #22 and #13 of one job at the same time; both read, change and write
    * the whole row. Inside a writing transaction the job is therefore serialised (transaction-scoped
-   * advisory lock, namespaced {@code matching:}); it is released at commit.
+   * advisory lock, namespaced {@code matching:}); it is released at commit. Keep recalculation
+   * chunks small (at most 200 seekers): the lock is held for the whole chunk transaction.
    */
   private void lockForUpdateTransaction(JobPostingId job) {
     if (TransactionSynchronizationManager.isActualTransactionActive()
         && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-      jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-          .param("key", "matching:job:" + job.value())
-          .query()
-          .singleRow();
+      lockJob(job);
     }
+  }
+
+  private void lockJob(JobPostingId job) {
+    jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+        .param("key", "matching:job:" + job.value())
+        .query()
+        .singleRow();
   }
 
   @Override
@@ -128,14 +133,30 @@ public final class JdbcJobMatchingViewRepository implements JobMatchingViewRepos
 
   @Override
   public List<JobPostingId> setEmployerActive(EmployerId employer, boolean active) {
+    List<UUID> ids =
+        jdbc.sql(
+                "SELECT job_posting_id FROM "
+                    + T
+                    + "job_matching_view WHERE employer_id = :e AND employer_active <> :active"
+                    + " ORDER BY job_posting_id")
+            .param("active", active)
+            .param("e", employer.value())
+            .query(UUID.class)
+            .list();
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    // The same per-job lock as findById, in ascending id order: a #13 or #22 that holds a job
+    // finishes first, and one that starts later reads the new flag.
+    ids.forEach(id -> lockJob(new JobPostingId(id)));
     return jdbc
         .sql(
             "UPDATE "
                 + T
-                + "job_matching_view SET employer_active = :active WHERE employer_id = :e AND"
-                + " employer_active <> :active RETURNING job_posting_id")
+                + "job_matching_view SET employer_active = :active WHERE job_posting_id IN (:ids)"
+                + " AND employer_active <> :active RETURNING job_posting_id")
         .param("active", active)
-        .param("e", employer.value())
+        .param("ids", ids)
         .query(UUID.class)
         .list()
         .stream()
