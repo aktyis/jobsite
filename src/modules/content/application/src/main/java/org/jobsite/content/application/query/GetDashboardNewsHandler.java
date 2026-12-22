@@ -2,7 +2,7 @@ package org.jobsite.content.application.query;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.domain.model.AudienceRole;
 import org.jobsite.content.domain.model.ContentErrors;
@@ -11,7 +11,7 @@ import org.jobsite.content.domain.port.ContentReader;
 
 /** GetDashboardNews: role from the kernel Actor (XR-03), then the INV-04 selection. */
 public final class GetDashboardNewsHandler
-    implements QueryHandler<GetDashboardNews, DashboardNewsView> {
+    implements NonTransactionalQueryHandler<GetDashboardNews, DashboardNewsView> {
 
   private final ContentReader reader;
 

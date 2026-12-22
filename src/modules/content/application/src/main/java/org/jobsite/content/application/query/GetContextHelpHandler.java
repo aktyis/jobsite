@@ -2,7 +2,7 @@ package org.jobsite.content.application.query;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ContentErrors;
@@ -11,7 +11,8 @@ import org.jobsite.content.domain.policy.LanguageFallbackPolicy;
 import org.jobsite.content.domain.port.ContentReader;
 
 /** GetContextHelp: per language (requested first) field help, then page help; else NOT_FOUND. */
-public final class GetContextHelpHandler implements QueryHandler<GetContextHelp, ContextHelpView> {
+public final class GetContextHelpHandler
+    implements NonTransactionalQueryHandler<GetContextHelp, ContextHelpView> {
 
   private final ContentReader reader;
   private final ContentViews views;

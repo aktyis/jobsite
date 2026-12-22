@@ -3,7 +3,7 @@ package org.jobsite.content.application.query;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.content.domain.policy.FeaturedJobsPolicy;
@@ -11,7 +11,7 @@ import org.jobsite.content.domain.port.ContentReader;
 
 /** GetFeaturedJobPostingIds: cached picks through FeaturedJobsPolicy at now (INV-12). */
 public final class GetFeaturedJobPostingIdsHandler
-    implements QueryHandler<GetFeaturedJobPostingIds, List<JobPostingId>> {
+    implements NonTransactionalQueryHandler<GetFeaturedJobPostingIds, List<JobPostingId>> {
 
   private final ContentReader reader;
   private final Clock clock;

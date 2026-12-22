@@ -3,7 +3,7 @@ package org.jobsite.content.application.query;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.contracts.api.NewsSummaryView;
 import org.jobsite.content.domain.policy.ContentVisibilityPolicy;
@@ -14,7 +14,7 @@ import org.jobsite.content.domain.port.ContentReader;
  * publishedAt desc, then the limit.
  */
 public final class GetLatestNewsHandler
-    implements QueryHandler<GetLatestNews, List<NewsSummaryView>> {
+    implements NonTransactionalQueryHandler<GetLatestNews, List<NewsSummaryView>> {
 
   /** Fetched per (kind, language) and cached; covers the maximum limit after filtering. */
   static final int FETCH = 50;

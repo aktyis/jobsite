@@ -1,7 +1,7 @@
 package org.jobsite.content.application.query;
 
 import java.util.Objects;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.content.domain.model.AudienceRole;
@@ -12,7 +12,8 @@ import org.jobsite.content.domain.policy.ContentVisibilityPolicy;
 import org.jobsite.content.domain.port.ContentReader;
 
 /** SearchHelp: validation, CMS query, visibility re-applied (retired, draft; INV-01). */
-public final class SearchHelpHandler implements QueryHandler<SearchHelp, Page<HelpSummaryView>> {
+public final class SearchHelpHandler
+    implements NonTransactionalQueryHandler<SearchHelp, Page<HelpSummaryView>> {
 
   private final ContentReader reader;
 

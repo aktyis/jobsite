@@ -2,7 +2,7 @@ package org.jobsite.content.application.query;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.jobsite.buildingblocks.application.QueryHandler;
+import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.content.domain.model.ContentErrors;
@@ -11,7 +11,8 @@ import org.jobsite.content.domain.policy.LanguageFallbackPolicy;
 import org.jobsite.content.domain.port.ContentReader;
 
 /** GetPolicyPage: requested language, else the other (INV-02); body sanitized (INV-06). */
-public final class GetPolicyPageHandler implements QueryHandler<GetPolicyPage, PolicyPageView> {
+public final class GetPolicyPageHandler
+    implements NonTransactionalQueryHandler<GetPolicyPage, PolicyPageView> {
 
   private final ContentReader reader;
   private final ContentViews views;

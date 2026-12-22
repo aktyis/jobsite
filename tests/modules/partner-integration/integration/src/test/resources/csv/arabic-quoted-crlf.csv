@@ -1,0 +1,6 @@
+﻿job_id,title,details,deadline
+R-1,محاسب,"تفاصيل، مع فاصلة, and a comma",31/12/2026
+R-2,"Driver, heavy","Line one
+Line two",01/01/2027
+R-3,سائق,,15/01/2027
+R-4,"He said ""hello""",x,16/01/2027

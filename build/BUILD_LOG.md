@@ -223,3 +223,11 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 clean-worktree gate all PASS after R26 lock. BC-08 plan written (8 slices S0-S7); P02 decided by human (accept #35 free text as public ad); defaults accepted → test-designer
 - 2026-12-22 BC-07 plan written (11 slices S0-S10, ACs 36/36, no stubs); P01 decided by human: #28 reason code only → architect contract change before red tests
 - 2026-12-22 #28 reason-code contract merged (3b086bf; build/arch/system PASS per architect); in-place v1 exception logged P3-BC07-C28
+- 2026-12-22 KERNEL-W3 code review APPROVE (0 B / 6 S / 8 N); S1, S2, S6 + NIT → kernel builder; S3-S5 recorded in §Q
+- 2026-12-22 orchestrator clean-worktree verify of kernel-w3 merged with main (5b94ffe): unit/integration KERNEL PASS, arch PASS, all BC-01..06 PASS, system 20/20. Merge to main after the review fix loop.
+- 2026-12-22 kernel W3 merged 514c7f3; orchestrator clean-worktree verify: gate all PASS, system 20/20
+- 2026-12-22 BC-06 non-TX adoption merged (676324e); orchestrator verify: all BC-06 PASS, mutation 459/480 (95.6%)
+- 2026-12-22 BC-08 red tests 6e8bfd7 (67 acc + 43 IT, trace complete); test audit APPROVE (0 B / 3 S / 8 N); S-2, S-3 → test-designer before lock; S-1 → builder S6 brief
+- 2026-12-22 BC-08 red tests merged; orchestrator verify: GATE red PASS (all missing symbols in org.jobsite.partnerintegration); gate lock BC-08 → tests locked; locked PASS
+- 2026-12-22 BC-07 red tests ea47b73 (71 acc + 31 IT, trace 36/36 ACs, red PASS by compilation, stub-compile 0 errors) → test audit; BC-08 builder started (build/bc08-partner)
+- 2026-12-22 BC-08 builder blocked before S0: locked seam vs arch N07; human approved test-only rename unlock → test-designer

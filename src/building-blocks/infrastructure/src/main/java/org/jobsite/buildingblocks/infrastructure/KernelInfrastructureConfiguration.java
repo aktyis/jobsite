@@ -22,6 +22,8 @@ import org.jobsite.buildingblocks.infrastructure.messaging.JacksonEventSerialize
 import org.jobsite.buildingblocks.infrastructure.messaging.JdbcInboxStore;
 import org.jobsite.buildingblocks.infrastructure.messaging.JdbcOutboxStore;
 import org.jobsite.buildingblocks.infrastructure.messaging.KernelSubscriptionRegistry;
+import org.jobsite.buildingblocks.infrastructure.messaging.MessageRetentionJob;
+import org.jobsite.buildingblocks.infrastructure.messaging.MessageRetentionProperties;
 import org.jobsite.buildingblocks.infrastructure.messaging.MessagingHealthIndicator;
 import org.jobsite.buildingblocks.infrastructure.messaging.MessagingProperties;
 import org.jobsite.buildingblocks.infrastructure.messaging.MessagingSignals;
@@ -56,7 +58,11 @@ import org.springframework.transaction.PlatformTransactionManager;
  * refreshed, i.e. after every schema has been migrated.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({MessagingProperties.class, InboxRetentionProperties.class})
+@EnableConfigurationProperties({
+  MessagingProperties.class,
+  InboxRetentionProperties.class,
+  MessageRetentionProperties.class
+})
 @Import({WebConfiguration.class, SecurityConfiguration.class})
 public class KernelInfrastructureConfiguration {
 
@@ -241,6 +247,21 @@ public class KernelInfrastructureConfiguration {
       InboxRetentionProperties properties,
       RoundLimiter limiter) {
     return new InboxRetentionJob(moduleIds(migrator), store, clock, properties, limiter);
+  }
+
+  /**
+   * Deletes old PUBLISHED outbox rows and scrubs the payloads of old PROCESSED/REJECTED inbox rows
+   * (P3-OUTBOX-PII; {@code jobsite.messaging.retention.*}, 14-day defaults pending legal/privacy).
+   */
+  @Bean
+  MessageRetentionJob messageRetentionJob(
+      ModuleFlywayMigrator migrator,
+      JdbcOutboxStore outbox,
+      JdbcInboxStore inbox,
+      Clock clock,
+      MessageRetentionProperties properties,
+      RoundLimiter limiter) {
+    return new MessageRetentionJob(moduleIds(migrator), outbox, inbox, clock, properties, limiter);
   }
 
   /**
