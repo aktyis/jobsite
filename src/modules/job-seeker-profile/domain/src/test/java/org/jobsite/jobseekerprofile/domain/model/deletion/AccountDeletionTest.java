@@ -111,4 +111,44 @@ class AccountDeletionTest {
     assertThat(d.originCorrelationId()).isEqualTo(correlation);
     assertThat(d.acknowledgedContexts()).isEmpty();
   }
+
+  @Test
+  void restoredProcessKeepsItsAcks() {
+    JobSeekerId id = new JobSeekerId(UUID.randomUUID());
+    java.util.List<PurgeAck> acks =
+        java.util.List.of(
+            new PurgeAck(DeletionContext.CVA, T0, UUID.randomUUID(), T0),
+            new PurgeAck(DeletionContext.MR, T0, UUID.randomUUID(), T0),
+            new PurgeAck(DeletionContext.IAM, T0, UUID.randomUUID(), T0));
+    AccountDeletion d =
+        AccountDeletion.restore(
+            id,
+            4,
+            AccountDeletionState.IN_PROGRESS,
+            T0,
+            T0.plus(Duration.ofDays(3)),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            acks,
+            0,
+            null,
+            null,
+            null);
+
+    assertThat(d).isNotNull();
+    assertThat(d.version()).isEqualTo(4);
+    assertThat(d.acknowledgedContexts())
+        .containsExactly(DeletionContext.CVA, DeletionContext.MR, DeletionContext.IAM);
+    assertThat(d.missingContexts())
+        .containsExactly(
+            DeletionContext.JD, DeletionContext.ACT, DeletionContext.APP, DeletionContext.DLS);
+    assertThat(d.acknowledge(DeletionContext.MR, T0, UUID.randomUUID(), T0))
+        .isEqualTo(AckOutcome.IGNORED);
+    for (DeletionContext c :
+        java.util.List.of(DeletionContext.JD, DeletionContext.ACT, DeletionContext.APP)) {
+      assertThat(d.acknowledge(c, T0, UUID.randomUUID(), T0)).isEqualTo(AckOutcome.RECORDED);
+    }
+    assertThat(d.acknowledge(DeletionContext.DLS, T0, UUID.randomUUID(), T0))
+        .isEqualTo(AckOutcome.COMPLETED);
+  }
 }
