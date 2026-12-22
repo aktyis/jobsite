@@ -210,3 +210,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 2026-12-22 | P3 BC-05 | test-auditor + orchestrator | Mutation re-check APPROVE (32 GAPs killed; 28 left = 1 EQUIVALENT + 27 LOW). BC-05 DONE. | GATE all PASS; GATE mutation PASS 670/698 (95%)
 - 2026-12-22 BC-04 fix loop 1 merged c98953a; orchestrator clean-worktree verify: gate all BC-04 PASS, mutation BC-04 PASS 871/1011 killed (86%); → mutation audit
 - 2026-12-22 Phase 4 wave 2 started in parallel with BC-04 mutation audit: integration-engineer in worktree wave2-integration (branch build/wave2-integration @75fe00b)
+- 2026-12-22 BC-04 mutation audit: REQUEST_CHANGES, 99 GAP mutants (T1-T11, all unit), no locked change; → builder gap loop 1
