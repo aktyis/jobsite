@@ -277,3 +277,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 human approved UpstreamStandIns unlock (P3-W4-UNLOCK); wave 4 integration-engineer dispatched (worktree wave4-integration from main 09e8bf4)
 - 2026-12-23 wave 4 integration merged (a60d7b4 test(smoke): BC-09 CV parse and BC-10 ADMIN reads, flyway schemas); orchestrator clean-worktree verify: locked, all, system 31/31 PASS; wave-4.report.md written; awaiting human gate G-W4
 - 2026-12-23 G-W4 PASSED (human, defaults). BC-09, BC-10 DONE. Wave 5 (BC-11) started: planner step 3.1
+- 2026-12-23 BC-11 plan written (9 slices S0-S8), P01-P21 defaults accepted; architect: @StaffOnly on MatchingPolicyAdminApi + Foundations §6.2 erratum before tests
