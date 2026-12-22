@@ -19,6 +19,7 @@ import org.jobsite.buildingblocks.application.messaging.OutboxRecord;
 import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.contracts.IntegrationEvent;
 import org.jobsite.buildingblocks.contracts.IntegrationEventType;
+import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
 import org.jobsite.buildingblocks.infrastructure.ModuleFlywayMigrator;
 import org.jobsite.buildingblocks.testing.MutableClock;
@@ -43,6 +44,8 @@ class MessageRetentionIT {
   private static final ModuleId BETA = new ModuleId("payload-beta");
   private static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
   private static final String PII = "{\"reason\": \"personal text\"}";
+  private static final String REJECTED_ERROR = "SEEKER_NOT_ELIGIBLE: Jane Roe, born 1990, refused";
+  private static final String FAILURE_ERROR = "IllegalStateException: Jane Roe not found";
 
   @IntegrationEventType(name = "Pinged", version = 1, aggregateType = "Ping")
   record Pinged(String aggregateId) implements IntegrationEvent {}
@@ -173,6 +176,7 @@ class MessageRetentionIT {
     inboxRow(ALPHA, "processed-old", "PROCESSED", old);
     inboxRow(ALPHA, "rejected-old", "REJECTED", old);
     inboxRow(ALPHA, "processed-young", "PROCESSED", young);
+    inboxRow(ALPHA, "rejected-young", "REJECTED", young);
     inboxRow(ALPHA, "failed", "FAILED", null);
     inboxRow(ALPHA, "dead", "DEAD", null);
     inboxRow(ALPHA, "received", "RECEIVED", null);
@@ -182,16 +186,23 @@ class MessageRetentionIT {
 
     assertThat(affected).isEqualTo(3);
     Map<String, Map<String, Object>> rows = inboxRows(ALPHA);
-    assertThat(rows).hasSize(6);
+    assertThat(rows).hasSize(7);
     for (String scrubbed : List.of("processed-old", "rejected-old")) {
       assertThat(rows.get(scrubbed).get("payload")).isEqualTo("{}");
       assertThat(rows.get(scrubbed).get("scrubbed")).isEqualTo(NOW.atOffset(ZoneOffset.UTC));
     }
-    for (String kept : List.of("processed-young", "failed", "dead", "received")) {
+    for (String kept : List.of("processed-young", "rejected-young", "failed", "dead", "received")) {
       assertThat(rows.get(kept).get("payload")).as(kept).isEqualTo(PII.replace(" ", "").trim());
       assertThat(rows.get(kept).get("scrubbed")).as(kept).isNull();
     }
+    // S2: the REJECTED error text is cut down to the code; other error texts are untouched
+    assertThat(rows.get("rejected-old").get("error")).isEqualTo("SEEKER_NOT_ELIGIBLE");
+    assertThat(rows.get("processed-old").get("error")).isNull();
+    assertThat(rows.get("rejected-young").get("error")).isEqualTo(REJECTED_ERROR);
+    assertThat(rows.get("failed").get("error")).isEqualTo(FAILURE_ERROR);
+    assertThat(rows.get("dead").get("error")).isEqualTo(FAILURE_ERROR);
     assertThat(inboxRows(BETA).get("rejected-old").get("payload")).isEqualTo("{}");
+    assertThat(inboxRows(BETA).get("rejected-old").get("error")).isEqualTo("SEEKER_NOT_ELIGIBLE");
     assertThat(job(MessageRetentionProperties.defaults()).runOnce()).as("rerun").isZero();
   }
 
@@ -233,6 +244,41 @@ class MessageRetentionIT {
 
     assertThat(inbox.receive(ALPHA, "payload-alpha.Handler", BETA, record)).isFalse();
     assertThat(inboxRows(ALPHA).get("payload-alpha.Handler").get("payload")).isEqualTo("{}");
+  }
+
+  @Test
+  @DisplayName("S2: a row rejected through the store keeps only the error code after the scrub")
+  void rejectedThroughStoreKeepsCode() {
+    UUID eventId = UUID.randomUUID();
+    OutboxRecord record =
+        new OutboxRecord(
+            2,
+            new EventEnvelope<>(
+                eventId,
+                "Pinged",
+                1,
+                NOW.minus(Duration.ofDays(20)),
+                "Ping",
+                "p-2",
+                UUID.randomUUID(),
+                null,
+                new Pinged("p-2")),
+            0);
+    inbox.receive(ALPHA, "payload-alpha.Rejecter", BETA, record);
+    inbox.markRejected(
+        ALPHA,
+        eventId,
+        "payload-alpha.Rejecter",
+        Error.conflict("SEEKER_NOT_ELIGIBLE", "Jane Roe: salary 900 too low"),
+        NOW.minus(Duration.ofDays(20)));
+    assertThat(inboxRows(ALPHA).get("payload-alpha.Rejecter").get("error"))
+        .isEqualTo("SEEKER_NOT_ELIGIBLE: Jane Roe: salary 900 too low");
+
+    assertThat(job(MessageRetentionProperties.defaults()).runOnce()).isEqualTo(1);
+
+    assertThat(inboxRows(ALPHA).get("payload-alpha.Rejecter"))
+        .containsEntry("error", "SEEKER_NOT_ELIGIBLE")
+        .containsEntry("payload", "{}");
   }
 
   @Test
@@ -333,9 +379,9 @@ class MessageRetentionIT {
                 + module.schema()
                 + ".inbox (event_id, handler_name, source_module, source_position, event_type,"
                 + " event_version, aggregate_type, aggregate_id, occurred_at, correlation_id,"
-                + " payload, status, attempts, received_at, processed_at) VALUES (:id, :handler,"
-                + " 'source', 1, 'Pinged', 1, 'Ping', 'a', :at, :corr, CAST(:payload AS jsonb),"
-                + " :status, 1, :at, :processedAt)")
+                + " payload, status, attempts, received_at, processed_at, last_error) VALUES (:id,"
+                + " :handler, 'source', 1, 'Pinged', 1, 'Ping', 'a', :at, :corr,"
+                + " CAST(:payload AS jsonb), :status, 1, :at, :processedAt, :error)")
         .param("id", UUID.randomUUID())
         .param("handler", handler)
         .param("at", NOW.minus(Duration.ofDays(60)).atOffset(ZoneOffset.UTC))
@@ -346,7 +392,17 @@ class MessageRetentionIT {
             "processedAt",
             processedAt == null ? null : processedAt.atOffset(ZoneOffset.UTC),
             Types.TIMESTAMP_WITH_TIMEZONE)
+        .param("error", errorOf(status), Types.VARCHAR)
         .update();
+  }
+
+  /** What the inbox store writes as {@code last_error} for each status. */
+  private static String errorOf(String status) {
+    return switch (status) {
+      case "REJECTED" -> REJECTED_ERROR;
+      case "FAILED", "DEAD" -> FAILURE_ERROR;
+      default -> null;
+    };
   }
 
   /** handler name -> payload (text, normalised by jsonb) and payload_scrubbed_at. */
@@ -354,12 +410,13 @@ class MessageRetentionIT {
     Map<String, Map<String, Object>> rows = new java.util.LinkedHashMap<>();
     jdbc.sql(
             "SELECT handler_name, replace(payload::text, ' ', '') AS payload,"
-                + " payload_scrubbed_at AS scrubbed FROM "
+                + " payload_scrubbed_at AS scrubbed, last_error FROM "
                 + module.schema()
                 + ".inbox")
         .query(rs -> {
           Map<String, Object> row = new java.util.HashMap<>();
           row.put("payload", rs.getString("payload"));
+          row.put("error", rs.getString("last_error"));
           row.put("scrubbed", rs.getObject("scrubbed", java.time.OffsetDateTime.class));
           rows.put(rs.getString("handler_name"), row);
         });

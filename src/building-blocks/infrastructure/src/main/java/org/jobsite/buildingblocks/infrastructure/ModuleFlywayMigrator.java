@@ -1,13 +1,14 @@
 package org.jobsite.buildingblocks.infrastructure;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationState;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
-import org.flywaydb.core.api.output.MigrateResult;
 import org.jobsite.buildingblocks.application.ModuleId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +28,15 @@ import org.springframework.beans.factory.InitializingBean;
  * the kernel lane ({@code outOfOrder}, target {@link #KERNEL_LANE_TARGET}: only pending {@code
  * V0_<n>}), then everything in order. On an empty schema this is the same order as before ({@code
  * V0_*} then {@code V1…}); module migrations are never applied out of order. Kernel migrations must
- * therefore only touch the kernel tables (outbox, inbox), which no module migration changes.
+ * therefore only touch the kernel tables (outbox, inbox), which no module migration changes ({@code
+ * KernelMigrationScopeTest} checks this).
+ *
+ * <p><b>Rollback.</b> Once a schema has {@code 0.n} applied above which module versions already
+ * were, an older binary that does not know {@code 0.n} sees it as MISSING. Both passes ignore
+ * MISSING versions, and {@link #requireOnlyKernelVersionsMissing} refuses the start if a MISSING
+ * version is a module one, so only kernel migrations are tolerated. A kernel migration must
+ * therefore stay backward compatible with the previous binary (additive: indexes, nullable
+ * columns).
  */
 public final class ModuleFlywayMigrator implements InitializingBean {
 
@@ -67,27 +76,69 @@ public final class ModuleFlywayMigrator implements InitializingBean {
   /** Migrates every module schema. */
   public void migrate() {
     for (ModuleDescriptor module : modules) {
-      String schema = module.id().schema();
-      // 1. kernel lane: pending V0_<n> only, even below already applied module versions
-      MigrateResult kernel =
-          configure(schema, module).outOfOrder(true).target(KERNEL_LANE_TARGET).load().migrate();
+      requireOnlyKernelVersionsMissing(module);
+      int kernel = migrateKernelLane(module);
       // 2. module lane: everything, strictly in order (and validated)
-      MigrateResult all = configure(schema, module).load().migrate();
-      log.info(
-          "Flyway schema {}: {} migration(s) applied",
-          schema,
-          kernel.migrationsExecuted + all.migrationsExecuted);
+      int all = configure(module).load().migrate().migrationsExecuted;
+      log.info("Flyway schema {}: {} migration(s) applied", module.id().schema(), kernel + all);
     }
   }
 
-  private FluentConfiguration configure(String schema, ModuleDescriptor module) {
+  /**
+   * Pass 1, the kernel lane: applies pending {@code V0_<n>} only, even below already applied module
+   * versions; never a module migration (target {@link #KERNEL_LANE_TARGET}).
+   *
+   * @return the number of migrations applied
+   */
+  int migrateKernelLane(ModuleDescriptor module) {
+    return configure(module)
+        .outOfOrder(true)
+        .target(KERNEL_LANE_TARGET)
+        .load()
+        .migrate()
+        .migrationsExecuted;
+  }
+
+  /**
+   * Rollback tolerance (review KERNEL-W3 S1): a binary older than a kernel migration sees its
+   * applied {@code 0.n} as MISSING (applied, not resolved, below the highest resolved version);
+   * both passes ignore MISSING so that binary still starts. Flyway cannot scope that pattern to a
+   * version, so this check refuses any MISSING version that is not a kernel {@code 0.x} one: an
+   * unknown applied module migration still fails the startup.
+   *
+   * @throws IllegalStateException if an applied module migration is not resolved
+   */
+  void requireOnlyKernelVersionsMissing(ModuleDescriptor module) {
+    List<String> missingModuleVersions =
+        Arrays.stream(configure(module).load().info().all())
+            .filter(i ->
+                i.getState() == MigrationState.MISSING_SUCCESS
+                    || i.getState() == MigrationState.MISSING_FAILED)
+            .filter(i -> i.getVersion() == null || i.getVersion().getMajor().signum() != 0)
+            .map(i -> String.valueOf(i.getVersion()))
+            .toList();
+    if (!missingModuleVersions.isEmpty()) {
+      throw new IllegalStateException(
+          "Flyway schema "
+              + module.id().schema()
+              + ": applied module migration(s) "
+              + missingModuleVersions
+              + " not found on the classpath");
+    }
+  }
+
+  private FluentConfiguration configure(ModuleDescriptor module) {
+    String schema = module.id().schema();
     return Flyway.configure()
         .dataSource(dataSource)
         .schemas(schema)
         .defaultSchema(schema)
         .createSchemas(true)
         .table("flyway_schema_history")
-        .locations(KERNEL_LOCATION, module.flywayLocation());
+        .locations(KERNEL_LOCATION, module.flywayLocation())
+        // FUTURE: newer module versions (Flyway default); MISSING: see
+        // requireOnlyKernelVersionsMissing, which allows kernel 0.x versions only
+        .ignoreMigrationPatterns("*:future", "*:missing");
   }
 
   static List<ModuleDescriptor> ordered(List<ModuleDescriptor> descriptors) {

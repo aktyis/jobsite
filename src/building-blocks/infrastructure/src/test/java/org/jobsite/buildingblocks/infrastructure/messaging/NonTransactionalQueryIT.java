@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -44,6 +45,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -81,8 +83,11 @@ class NonTransactionalQueryIT {
   @IntegrationEventType(name = "CalleePinged", version = 1, aggregateType = "Callee")
   record CalleePinged(String aggregateId) implements IntegrationEvent {}
 
-  /** What the handler observed while it ran (the remote call happens here). */
-  record Observed(boolean transaction, int activeConnections, boolean exists) {}
+  /**
+   * What the handler observed while it ran: pool usage on entry and after its own database read,
+   * i.e. while a remote call following that read would run (the BC-06 shape: read, then HTTP).
+   */
+  record Observed(boolean transaction, int activeOnEntry, int activeAfterRead, boolean exists) {}
 
   record RemoteRead(UUID id) implements Query<Observed> {}
 
@@ -99,6 +104,8 @@ class NonTransactionalQueryIT {
   private static LocalContainerEntityManagerFactoryBean emfBean;
 
   private final ExecutionScope scope = new ExecutionScope();
+  private Manager manager;
+  private EntityManager sharedEntityManager;
   private final List<MessageContext> contexts = new ArrayList<>();
   private TransactionalQueryBus queryBus;
   private TransactionalCommandBus commandBus;
@@ -145,6 +152,8 @@ class NonTransactionalQueryIT {
 
   private void buses(Manager manager) {
     EntityManagerFactory emf = emfBean.getObject();
+    this.manager = manager;
+    this.sharedEntityManager = SharedEntityManagerCreator.createSharedEntityManager(emf);
     PlatformTransactionManager transactions =
         switch (manager) {
           case JDBC -> new DataSourceTransactionManager(dataSource);
@@ -205,21 +214,38 @@ class NonTransactionalQueryIT {
             CALLEE, outbox, scope, Clock.systemUTC(), UUID::randomUUID, new MessagingSignals());
   }
 
-  /** Runs inside the handler: what a remote call would see of the pool and the transaction. */
+  /**
+   * Runs inside the handler: reads through JDBC (JDBC manager) or the shared JPA entity manager
+   * (JPA manager, as a Spring Data repository would) and samples the pool before and after the
+   * read, i.e. during a remote call that follows it.
+   */
   private Result<Observed> observe(UUID id) {
     contexts.add(scope.current().context());
-    int activeDuringRemoteCall = dataSource.getHikariPoolMXBean().getActiveConnections();
+    int onEntry = dataSource.getHikariPoolMXBean().getActiveConnections();
     boolean exists =
-        JdbcClient.create(dataSource)
-                .sql("SELECT count(*) FROM " + TABLE + " WHERE id = ?")
-                .param(id)
-                .query(Long.class)
-                .single()
-            > 0;
+        switch (manager) {
+          case JDBC ->
+              JdbcClient.create(dataSource)
+                      .sql("SELECT count(*) FROM " + TABLE + " WHERE id = ?")
+                      .param(id)
+                      .query(Long.class)
+                      .single()
+                  > 0;
+          case JPA ->
+              ((Number)
+                          sharedEntityManager
+                              .createNativeQuery("SELECT count(*) FROM " + TABLE + " WHERE id = ?1")
+                              .setParameter(1, id)
+                              .getSingleResult())
+                      .longValue()
+                  > 0;
+        };
+    int afterRead = dataSource.getHikariPoolMXBean().getActiveConnections();
     return Result.success(
         new Observed(
             TransactionSynchronizationManager.isActualTransactionActive(),
-            activeDuringRemoteCall,
+            onEntry,
+            afterRead,
             exists));
   }
 
@@ -245,7 +271,7 @@ class NonTransactionalQueryIT {
   @ParameterizedTest
   @EnumSource(Manager.class)
   @DisplayName(
-      "a top-level ask of a NonTransactionalQueryHandler holds no pooled connection while it runs")
+      "a top-level ask of a NonTransactionalQueryHandler holds no pooled connection on entry nor after its own read")
   void holdsNoConnection(Manager manager) {
     buses(manager);
     UUID id = UUID.randomUUID();
@@ -253,7 +279,7 @@ class NonTransactionalQueryIT {
 
     Result<Observed> result = queryBus.ask(new RemoteRead(id));
 
-    assertThat(result).isEqualTo(Result.success(new Observed(false, 0, true)));
+    assertThat(result).isEqualTo(Result.success(new Observed(false, 0, 0, true)));
     assertThat(dataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
   }
 
@@ -265,7 +291,7 @@ class NonTransactionalQueryIT {
 
     Result<Observed> result = queryBus.ask(new PlainRead(UUID.randomUUID()));
 
-    assertThat(result).isEqualTo(Result.success(new Observed(true, 1, false)));
+    assertThat(result).isEqualTo(Result.success(new Observed(true, 1, 1, false)));
   }
 
   @Test

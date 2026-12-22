@@ -10,7 +10,8 @@ import java.util.Set;
  * an inbox row keeps a full copy of the event payload, which can hold personal values. Once a row
  * was handled for good ({@link InboxStatus#PROCESSED} or {@link InboxStatus#REJECTED}) more than
  * {@code days} days ago, its payload is <b>scrubbed</b> (replaced by an empty JSON object, {@code
- * payload_scrubbed_at} set); the row itself stays.
+ * payload_scrubbed_at} set) and its error text is cut down to the error code (a REJECTED row keeps
+ * {@code "<code>: <message>"}, and the message may hold personal values); the row itself stays.
  *
  * <ul>
  *   <li>Kept: the dedupe key {@code (event_id, handler_name)} (K-60), and the metadata needed for

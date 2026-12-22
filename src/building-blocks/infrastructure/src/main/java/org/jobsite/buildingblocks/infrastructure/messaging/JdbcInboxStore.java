@@ -267,8 +267,10 @@ public final class JdbcInboxStore implements InboxStore {
   /**
    * Inbox payload retention (P3-OUTBOX-PII): replaces the payload of up to {@code limit} PROCESSED
    * or REJECTED rows handled before {@code cutoff} by an empty JSON object and sets {@code
-   * payload_scrubbed_at = at}. The row and its dedupe key stay; RECEIVED, FAILED and DEAD rows are
-   * never touched. Rows another transaction holds are skipped ({@code SKIP LOCKED}).
+   * payload_scrubbed_at = at}, and cuts {@code last_error} down to the error code (a REJECTED row
+   * holds {@code "<code>: <message>"}, review KERNEL-W3 S2). The row and its dedupe key stay;
+   * RECEIVED, FAILED and DEAD rows are never touched. Rows another transaction holds are skipped
+   * ({@code SKIP LOCKED}).
    *
    * @return the number of scrubbed rows
    */
@@ -287,7 +289,9 @@ public final class JdbcInboxStore implements InboxStore {
                 + " AND payload_scrubbed_at IS NULL LIMIT :limit FOR UPDATE SKIP LOCKED)"
                 + " UPDATE "
                 + schema
-                + ".inbox i SET payload = CAST('{}' AS jsonb), payload_scrubbed_at = :at"
+                + ".inbox i SET payload = CAST('{}' AS jsonb), payload_scrubbed_at = :at,"
+                // markRejected writes "<code>: <message>"; the message may hold personal values
+                + " last_error = split_part(i.last_error, ': ', 1)"
                 + " FROM batch WHERE i.event_id = batch.event_id"
                 + " AND i.handler_name = batch.handler_name"
                 + " AND i.status IN ('PROCESSED', 'REJECTED')")
