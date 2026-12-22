@@ -40,7 +40,7 @@ public final class Stubs {
                   new Call(
                       type.getSimpleName(),
                       method.getName(),
-                      args == null ? List.of() : List.of(args));
+                      args == null ? List.of() : java.util.Arrays.asList(args));
               log.add(call);
               Object result = answer.apply(call);
               return result == DEFAULT ? defaultOf(method.getReturnType()) : result;

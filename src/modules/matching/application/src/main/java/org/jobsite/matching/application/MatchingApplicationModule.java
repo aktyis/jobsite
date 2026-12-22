@@ -228,7 +228,8 @@ public final class MatchingApplicationModule {
         deps.seekerViews(),
         deps.weeklyRuns(),
         deps.clock(),
-        deps.settings().weeklyBatch());
+        deps.settings().weeklyBatch(),
+        deps.ids().newUuid().toString());
   }
 
   private static CommandDependencies commandDependencies(MatchingDependencies d) {

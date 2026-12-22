@@ -29,14 +29,16 @@ public final class WeeklyRecommendationRunner {
   private final WeeklyBatchRunRepository runs;
   private final Clock clock;
   private final int batch;
-  private final String owner = java.util.UUID.randomUUID().toString();
+  private final String owner;
 
   public WeeklyRecommendationRunner(
       CommandBus commands,
       SeekerMatchingViewRepository seekerViews,
       WeeklyBatchRunRepository runs,
       Clock clock,
-      int batch) {
+      int batch,
+      String owner) {
+    this.owner = Objects.requireNonNull(owner, "owner");
     this.commands = Objects.requireNonNull(commands, "commands");
     this.seekerViews = Objects.requireNonNull(seekerViews, "seekerViews");
     this.runs = Objects.requireNonNull(runs, "runs");
