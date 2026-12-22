@@ -6,14 +6,15 @@ import java.util.Map;
 import java.util.Optional;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.partnerintegration.domain.model.ExternalJobRef;
-import org.jobsite.partnerintegration.domain.repository.ExternalJobReferenceStore;
+import org.jobsite.partnerintegration.domain.repository.ExternalJobReferenceRepository;
 
 /**
- * Fake {@link ExternalJobReferenceStore} (package §5.4, §11 {@code external_job_reference}): key
- * {@code (partnerId, externalJobRef)}; an upsert keeps {@code firstImportedAt} and replaces the
+ * Fake {@link ExternalJobReferenceRepository} (package §5.4, §11 {@code external_job_reference}):
+ * key {@code (partnerId, externalJobRef)}; an upsert keeps {@code firstImportedAt} and replaces the
  * hash and {@code lastImportedAt}. Not rolled back by a failed send.
  */
-public final class InMemoryExternalJobReferenceStore implements ExternalJobReferenceStore {
+public final class InMemoryExternalJobReferenceRepository
+    implements ExternalJobReferenceRepository {
 
   /** One stored reference. */
   public record Entry(String hash, Instant firstImportedAt, Instant lastImportedAt) {}

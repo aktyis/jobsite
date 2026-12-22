@@ -15,11 +15,11 @@ import org.jobsite.partnerintegration.domain.model.ClaimedImportRun;
 import org.jobsite.partnerintegration.domain.model.ImportRun;
 import org.jobsite.partnerintegration.domain.model.ImportRunStatus;
 import org.jobsite.partnerintegration.domain.model.RowError;
-import org.jobsite.partnerintegration.domain.repository.ImportRunStore;
+import org.jobsite.partnerintegration.domain.repository.ImportRunRepository;
 
 /**
- * Fake {@link ImportRunStore} with the claim semantics of package §7 {@code ImportRunWorker} and
- * slice plan S6/S7 on the injected clock:
+ * Fake {@link ImportRunRepository} with the claim semantics of package §7 {@code ImportRunWorker}
+ * and slice plan S6/S7 on the injected clock:
  *
  * <ol>
  *   <li>reclaim first (SAGA-PI-1): the RUNNING run with the oldest {@code startedAt} that is older
@@ -33,7 +33,7 @@ import org.jobsite.partnerintegration.domain.repository.ImportRunStore;
  * Row errors are unique per {@code (row, code)} (package §11 PK). {@code complete}/{@code fail}
  * clear the file content. Not rolled back by a failed send.
  */
-public final class InMemoryImportRunStore implements ImportRunStore {
+public final class InMemoryImportRunRepository implements ImportRunRepository {
 
   private static final class Row {
     final UUID id;

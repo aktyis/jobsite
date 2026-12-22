@@ -101,8 +101,9 @@ public final class PartnerIntegrationHarness {
   public final RecordingEventPublisher events = new RecordingEventPublisher(MODULE);
 
   public final InMemoryPartnerJobSiteRepository partners = new InMemoryPartnerJobSiteRepository();
-  public final InMemoryExternalJobReferenceStore refs = new InMemoryExternalJobReferenceStore();
-  public final InMemoryImportRunStore runs = new InMemoryImportRunStore();
+  public final InMemoryExternalJobReferenceRepository refs =
+      new InMemoryExternalJobReferenceRepository();
+  public final InMemoryImportRunRepository runs = new InMemoryImportRunRepository();
   public final FakeJobSchemaCompliancePort compliance = new FakeJobSchemaCompliancePort();
   public final FakeOnboardingGuideLink guide = new FakeOnboardingGuideLink();
   public final SimpleCsvFeed feed = new SimpleCsvFeed();
