@@ -253,4 +253,32 @@ class RecalculationWorkerTest {
     assertThat(w.runUntilIdle()).isEqualTo(3);
     assertThat(w.runUntilIdle()).isZero();
   }
+
+  @Test
+  void everyTaskTypeStopsAtTheFirstFailedCommandAndReportsItsCode() {
+    String code = MatchingErrors.upstreamUnavailable().code();
+    busAnswer = c -> Result.failure(MatchingErrors.upstreamUnavailable());
+    for (TaskType type : TaskType.values()) {
+      sent.clear();
+      log.clear();
+      task = task(type, 4);
+      worker(5, 10).processNext();
+      assertThat(sent).as("%s sends once", type).hasSize(1);
+      assertThat(calls("RecalculationTaskRepository.markFailed").get(0).args())
+          .as("%s", type)
+          .containsExactly(42L, code);
+    }
+  }
+
+  @Test
+  void aSeekerAndAJobTaskKeepTheCursorWhenNoNextIsGiven() {
+    List<RecalculationChunk> answers =
+        new ArrayList<>(List.of(chunk(null, true), chunk(null, false)));
+    busAnswer = c -> Result.success(answers.remove(0));
+    task = task(TaskType.SEEKER, 0);
+    worker(3, 10).processNext();
+    assertThat(sent).hasSize(2);
+    assertThat(sent.get(1))
+        .isEqualTo(new RecalculateMatchesForSeeker(new JobSeekerId(TARGET), null));
+  }
 }

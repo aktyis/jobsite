@@ -26,6 +26,34 @@ class PoliciesTest {
 
   record Other(int age) {}
 
+  record Generic(java.util.List<WithGender> items) {}
+
+  record Mapped(java.util.Map<String, Generic> byKey) {}
+
+  record Self(Self next, int age) {}
+
+  record Sexy(String sex) {}
+
+  record Holder(int[] numbers, String text, Self self) {}
+
+  static final class PlainField {
+    @SuppressWarnings("unused")
+    private String gender;
+  }
+
+  static final class StaticOnly {
+    @SuppressWarnings("unused")
+    static String gender = "x";
+
+    @SuppressWarnings("unused")
+    int age;
+  }
+
+  static final class HoldsPlain {
+    @SuppressWarnings("unused")
+    PlainField inner;
+  }
+
   @Test
   @DisplayName(
       "T-BC11-U19 the scoring input has no protected attribute; a record with gender fails")
@@ -42,6 +70,28 @@ class PoliciesTest {
                 org.jobsite.matching.domain.model.GenderRequirement.class))
         .as("a type named after the attribute")
         .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void fairnessWalksGenericsFieldsAndCyclesButNotStaticsOrJdkTypes() {
+    assertThatThrownBy(() -> FairnessPolicy.assertNoProtectedAttributes(Generic.class))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> FairnessPolicy.assertNoProtectedAttributes(Mapped.class))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> FairnessPolicy.assertNoProtectedAttributes(Sexy.class))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Sexy");
+    assertThatThrownBy(() -> FairnessPolicy.assertNoProtectedAttributes(PlainField.class))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("gender");
+    assertThatThrownBy(() -> FairnessPolicy.assertNoProtectedAttributes(HoldsPlain.class))
+        .isInstanceOf(IllegalStateException.class);
+    FairnessPolicy.assertNoProtectedAttributes(StaticOnly.class);
+    FairnessPolicy.assertNoProtectedAttributes(Self.class);
+    FairnessPolicy.assertNoProtectedAttributes(Holder.class);
+    FairnessPolicy.assertNoProtectedAttributes(String.class);
+    FairnessPolicy.assertNoProtectedAttributes(int.class);
+    FairnessPolicy.assertNoProtectedAttributes(int[].class);
   }
 
   @Test
