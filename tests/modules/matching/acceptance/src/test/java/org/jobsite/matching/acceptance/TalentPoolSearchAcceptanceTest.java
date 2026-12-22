@@ -279,7 +279,7 @@ class TalentPoolSearchAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC11-A45 AC-BC11-34 INV-BC11-35 a seeker on 2 shortlists and 1 talent pool is cleaned up one aggregate per execution: CleanUpSeekerMemberships returns true, true, true, false and each of the first three saves exactly one aggregate; the queued task then finds nothing to do")
+      "T-BC11-A45 AC-BC11-34 INV-BC11-35 a seeker on 2 shortlists and 1 talent pool is cleaned up one aggregate per execution: CleanUpSeekerMemberships returns true, true, false, false (true = more aggregates remain, package 10.1) and each of the first three saves exactly one aggregate; the queued task then finds nothing to do")
   void cleanupSavesOneAggregatePerTransaction() {
     JobPostingId j1 = h.newJob();
     JobPostingId j2 = h.newJob();
@@ -298,7 +298,7 @@ class TalentPoolSearchAcceptanceTest {
       saves[0] = h.shortlists.saveCount() + h.talentPools.saveCount() - before;
       assertThat(saves[0]).as("saves in execution %d", i + 1).isEqualTo(i < 3 ? 1 : 0);
     }
-    assertThat(results).containsExactly(true, true, true, false);
+    assertThat(results).containsExactly(true, true, false, false);
     assertThat(h.shortlists.findContaining(s)).isEmpty();
     assertThat(h.talentPools.findContaining(s)).isEmpty();
 

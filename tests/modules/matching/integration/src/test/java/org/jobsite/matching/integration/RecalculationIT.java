@@ -194,4 +194,102 @@ class RecalculationIT extends MatchingIntegrationTest {
                 seeker.value()))
         .isEqualTo(450);
   }
+
+  @Test
+  @DisplayName(
+      "T-BC11-I07 AC-BC11-21 a changed job profile (#13, version 2, now needing far more experience than the candidate has) regenerates the shortlist: the generated entry is gone and the match is BELOW_THRESHOLD")
+  void changedJobProfileRegeneratesTheShortlist() {
+    EmployerId employer = newEmployer();
+    JobPostingId job = newJob();
+    JobSeekerId seeker = newSeeker();
+    seedJob(job, employer, 1);
+    seedSeeker(seeker, 100);
+    settle();
+    assertThat(
+            count(
+                "SELECT count(*) FROM matching.shortlist_entry WHERE job_posting_id = ?",
+                job.value()))
+        .as("pre-state: the candidate is on the shortlist")
+        .isOne();
+
+    profiles.put(jobView(job, employer, 2, 1000));
+    deliverAndWait(
+        CV_JOB_ANALYSIS,
+        envelope(
+            new org.jobsite.cvjobanalysis.contracts.events.JobRequirementProfileUpdated(job, 2)),
+        ON_JOB_PROFILE);
+    settle();
+
+    assertThat(
+            count(
+                "SELECT count(*) FROM matching.shortlist_entry WHERE job_posting_id = ?",
+                job.value()))
+        .isZero();
+    assertThat(
+            jdbc.sql(
+                    "SELECT state FROM matching.match WHERE job_seeker_id = ? AND job_posting_id"
+                        + " = ?")
+                .param(1, seeker.value())
+                .param(2, job.value())
+                .query(String.class)
+                .single())
+        .isEqualTo("BELOW_THRESHOLD");
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC11-I07 AC-BC11-37 a #12 that arrives after a policy adjustment, while the ALL re-rank task has not run yet, is computed with the new policy version at once, and the existing match moves to it only when the ALL task has run")
+  void newComputationsUseTheNewPolicyImmediately() {
+    EmployerId employer = newEmployer();
+    JobPostingId job = newJob();
+    JobSeekerId existing = newSeeker();
+    JobSeekerId late = newSeeker();
+    seedJob(job, employer, 1);
+    seedSeeker(existing, 100);
+    settle();
+    long old = count("SELECT number FROM matching.matching_policy_version WHERE status = 'ACTIVE'");
+
+    var adjusted = adjustPolicy(seedWeights(), 50, "it fresh");
+    assertThat(adjusted.isSuccess()).isTrue();
+    long fresh = adjusted.value().value();
+    assertThat(fresh).isGreaterThan(old);
+    awaitOwnWeightsHandled();
+    assertThat(
+            count(
+                "SELECT count(*) FROM matching.recalculation_task WHERE task_type = 'ALL' AND"
+                    + " status = 'PENDING'"))
+        .as("pre-state: the re-rank task is waiting")
+        .isOne();
+    jdbc.sql(
+            "UPDATE matching.recalculation_task SET available_at = now() + interval '1 day' WHERE"
+                + " task_type = 'ALL' AND status = 'PENDING'")
+        .update();
+    try {
+      seedSeeker(late, 100);
+      worker.runUntilIdle();
+
+      assertThat(
+              count(
+                  "SELECT policy_version FROM matching.match WHERE job_seeker_id = ?",
+                  late.value()))
+          .isEqualTo(fresh);
+      assertThat(
+              count(
+                  "SELECT policy_version FROM matching.match WHERE job_seeker_id = ?",
+                  existing.value()))
+          .as("the ALL task has not run")
+          .isEqualTo(old);
+    } finally {
+      jdbc.sql(
+              "UPDATE matching.recalculation_task SET available_at = now() WHERE task_type ="
+                  + " 'ALL' AND status = 'PENDING'")
+          .update();
+      settle();
+    }
+    assertThat(
+            count(
+                "SELECT policy_version FROM matching.match WHERE job_seeker_id = ?",
+                existing.value()))
+        .isEqualTo(fresh);
+  }
 }

@@ -18,8 +18,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Slice S4: job and employer lifecycle events (#23 #24 #25 #26 #27, #29 #30; AC-BC11-41, 43;
- * T-BC11-A06, A07, A39, A40).
+ * Slice S4: job and employer lifecycle events (JobPublished #22, JobPaused #25, JobExpired #26,
+ * JobArchived #27, JobSuspended #28, EmployerDeactivated #21d, EmployerReactivated #51; AC-BC11-41,
+ * 43; T-BC11-A06, A07, A39, A40).
  */
 @Tag("BC-11")
 class JobEmployerLifecycleAcceptanceTest {
@@ -52,7 +53,7 @@ class JobEmployerLifecycleAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC11-A06 AC-BC11-41 #24 (paused) withdraws all 3 matches: no recommendation, no matchPercentages entry; the job view is no longer recommendable")
+      "T-BC11-A06 AC-BC11-41 JobPaused (#25) withdraws all 3 matches: no recommendation, no matchPercentages entry; the job view is no longer recommendable")
   void pausedWithdrawsMatches() {
     JobPostingId job = h.newJob();
     List<JobSeekerId> seekers = threeSeekersAboveThreshold(job);
@@ -68,7 +69,7 @@ class JobEmployerLifecycleAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC11-A06 AC-BC11-41 expired (#25), archived (#26) and suspended (#27) each withdraw the matches the same way")
+      "T-BC11-A06 AC-BC11-41 expired (#26), archived (#27) and suspended (#28) each withdraw the matches the same way")
   void otherEndingsWithdrawMatches() {
     for (BiConsumer<MatchingHarness, JobPostingId> ending :
         List.<BiConsumer<MatchingHarness, JobPostingId>>of(

@@ -180,6 +180,7 @@ public abstract class MatchingIntegrationTest {
       jdbc.sql("DELETE FROM " + SCHEMA + "." + table).update();
     }
     profiles.reset();
+    taxonomy.reset();
   }
 
   @AfterEach
@@ -198,15 +199,20 @@ public abstract class MatchingIntegrationTest {
     settle();
   }
 
-  /** Waits (softly) until no inbox row is waiting for a handler. */
+  /**
+   * Waits (softly) until no inbox row is waiting for a handler. The shared {@code @Primary} test
+   * clock stands still, so a FAILED row is due only when its retry time is not after the clock, as
+   * the inbox processor sees it; a test that wants to see a retry has to {@code clock.advance(..)}
+   * and restore the clock with {@code clock.set(Instant.now())}.
+   */
   protected void awaitQuiet() {
     try {
       await(Duration.ofSeconds(20))
           .until(() ->
               count(
-                      "SELECT count(*) FROM matching.inbox WHERE status IN ('RECEIVED',"
-                          + " 'FAILED') AND (next_attempt_at IS NULL OR next_attempt_at <="
-                          + " now())")
+                      "SELECT count(*) FROM matching.inbox WHERE status = 'RECEIVED' OR"
+                          + " (status = 'FAILED' AND next_attempt_at <= ?)",
+                      java.sql.Timestamp.from(clock.instant()))
                   == 0);
     } catch (org.awaitility.core.ConditionTimeoutException ignored) {
       // a leftover row of an earlier test must not fail this one

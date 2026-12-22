@@ -154,4 +154,87 @@ class FacadeIT extends MatchingIntegrationTest {
     assertThat(outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM))
         .isEqualTo(outboxBefore);
   }
+
+  private void assertFailure(Result<Integer> r, String code, ErrorKind kind) {
+    assertThat(r.isSuccess()).as("%s", code).isFalse();
+    assertThat(r.error().code()).isEqualTo(code);
+    assertThat(r.error().kind()).isEqualTo(kind);
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC11-A37 AC-BC11-46 through the facade as MATCHING_POLICY_OWNER: an unknown weight key AGE, five weights, a sum of 0.9999 -> MATCHING_INVALID_WEIGHTS (VALIDATION); threshold 101 -> MATCHING_INVALID_THRESHOLD; a blank reason -> MATCHING_REASON_REQUIRED; each leaves the policy unchanged and writes no #18")
+  void adminApiAdjustFailures() {
+    act(TestActors.matchingPolicyOwner(true));
+    MatchingPolicyView before = adminApi.activePolicy();
+    long outboxBefore = outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM);
+    Map<String, BigDecimal> withAge = weights("0.30", "0.30");
+    withAge.remove("TRAINING");
+    withAge.put("AGE", new BigDecimal("0.05"));
+    Map<String, BigDecimal> five = weights("0.35", "0.30");
+    five.remove("TRAINING");
+    Map<String, BigDecimal> short9999 = weights("0.30", "0.2999");
+
+    assertFailure(
+        adminApi.adjust(withAge, 70, "it", policyOwnerAdmin()),
+        "MATCHING_INVALID_WEIGHTS",
+        ErrorKind.VALIDATION);
+    assertFailure(
+        adminApi.adjust(five, 70, "it", policyOwnerAdmin()),
+        "MATCHING_INVALID_WEIGHTS",
+        ErrorKind.VALIDATION);
+    assertFailure(
+        adminApi.adjust(short9999, 70, "it", policyOwnerAdmin()),
+        "MATCHING_INVALID_WEIGHTS",
+        ErrorKind.VALIDATION);
+    assertFailure(
+        adminApi.adjust(weights("0.30", "0.30"), 101, "it", policyOwnerAdmin()),
+        "MATCHING_INVALID_THRESHOLD",
+        ErrorKind.VALIDATION);
+    assertFailure(
+        adminApi.adjust(weights("0.30", "0.30"), 70, "  ", policyOwnerAdmin()),
+        "MATCHING_REASON_REQUIRED",
+        ErrorKind.VALIDATION);
+
+    assertThat(adminApi.activePolicy().version()).isEqualTo(before.version());
+    assertThat(outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM))
+        .isEqualTo(outboxBefore);
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC11-A37 AC-BC11-46 rollBack through the facade: to an unknown version -> MATCHING_POLICY_VERSION_NOT_FOUND (NOT_FOUND); to the active version -> MATCHING_ROLLBACK_TARGET_ACTIVE (CONFLICT); to an earlier version -> the number of the new active version, whose threshold is the earlier one's; the seed values are restored by the test afterwards")
+  void adminApiRollBack() {
+    act(TestActors.matchingPolicyOwner(true));
+    markPolicyChanged();
+    MatchingPolicyView seed = adminApi.activePolicy();
+    Result<Integer> adjusted =
+        adminApi.adjust(weights("0.30", "0.30"), 70, "it facade", policyOwnerAdmin());
+    assertThat(adjusted.isSuccess()).isTrue();
+    long outboxAfterAdjust = outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM);
+
+    assertFailure(
+        adminApi.rollBack(seed.version() + 1000, "it", policyOwnerAdmin()),
+        "MATCHING_POLICY_VERSION_NOT_FOUND",
+        ErrorKind.NOT_FOUND);
+    assertFailure(
+        adminApi.rollBack(adjusted.value(), "it", policyOwnerAdmin()),
+        "MATCHING_ROLLBACK_TARGET_ACTIVE",
+        ErrorKind.CONFLICT);
+    assertThat(outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM))
+        .as("the failed roll-backs wrote no #18")
+        .isEqualTo(outboxAfterAdjust);
+
+    Result<Integer> rolledBack = adminApi.rollBack(seed.version(), "it back", policyOwnerAdmin());
+
+    assertThat(rolledBack.isSuccess())
+        .as(rolledBack.isSuccess() ? "" : rolledBack.error().code())
+        .isTrue();
+    assertThat(rolledBack.value()).isGreaterThan(adjusted.value());
+    MatchingPolicyView active = adminApi.activePolicy();
+    assertThat(active.version()).isEqualTo(rolledBack.value());
+    assertThat(active.threshold()).isEqualTo(seed.threshold());
+    assertThat(outboxCount("MatchingWeightsChanged", MatchingWeightsChanged.PLATFORM))
+        .isEqualTo(outboxAfterAdjust + 1);
+  }
 }

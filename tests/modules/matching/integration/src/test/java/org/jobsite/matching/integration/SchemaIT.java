@@ -105,7 +105,8 @@ class SchemaIT extends MatchingIntegrationTest {
                         + " threshold, shortlist_size, status, changed_at, reason) VALUES"
                         + " ('PLATFORM', 90002, '{}'::jsonb, 101, 100, 'SUPERSEDED', now(), 'it')")
                 .update())
-        .isInstanceOf(DataIntegrityViolationException.class);
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasMessageContaining("violates check constraint");
 
     assertThat(count("SELECT count(*) FROM matching.matching_policy_version WHERE number >= 90000"))
         .isZero();
@@ -123,7 +124,8 @@ class SchemaIT extends MatchingIntegrationTest {
             + " computed_at, version) VALUES (?, ?, 101, '{}'::jsonb, '{}'::jsonb, 1, 1, 1,"
             + " 'BELOW_THRESHOLD', now(), 0)";
     assertThatThrownBy(() -> jdbc.sql(insert).param(1, seeker).param(2, job).update())
-        .isInstanceOf(DataIntegrityViolationException.class);
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasMessageContaining("violates check constraint");
 
     String task =
         "INSERT INTO matching.recalculation_task (task_type, target_id, status, available_at,"
@@ -132,6 +134,9 @@ class SchemaIT extends MatchingIntegrationTest {
     assertThatThrownBy(() -> jdbc.sql(task).param(1, seeker).update())
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("uq_task_pending");
+    jdbc.sql("DELETE FROM matching.recalculation_task WHERE target_id = ?")
+        .param(1, seeker)
+        .update();
   }
 
   @Test

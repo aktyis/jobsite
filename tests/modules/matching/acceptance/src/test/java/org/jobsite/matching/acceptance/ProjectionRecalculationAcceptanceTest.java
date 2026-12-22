@@ -529,7 +529,7 @@ class ProjectionRecalculationAcceptanceTest {
       for (String line : logs.texts()) {
         assertThat(line)
             .doesNotContain(
-                "S-SECRET-JOB", "S-SECRET-SKILL", "7771", "8881", "8882", "9991", "9992");
+                "S-SECRET-JOB", "S-SECRET-SKILL", "7771", "7772", "8881", "8882", "9991", "9992");
       }
     }
   }

@@ -50,33 +50,94 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
     deliverAndWait(source, envelope, handler);
   }
 
-  private long seededInboxRows;
+  private static final java.util.concurrent.atomic.AtomicLong INBOX_POSITION =
+      new java.util.concurrent.atomic.AtomicLong(9_000_000_000L);
+
+  private static final List<String> INBOX_STATUSES =
+      List.of("FAILED", "DEAD", "RECEIVED", "PROCESSED", "REJECTED");
 
   private void insertInboxRow(
       JobSeekerId seeker,
       String type,
       String handler,
       String source,
-      String status,
-      boolean future) {
+      String aggregateType,
+      String status) {
+    boolean failed = "FAILED".equals(status);
     jdbc.sql(
             "INSERT INTO matching.inbox (event_id, handler_name, source_module, source_position,"
                 + " event_type, event_version, aggregate_type, aggregate_id, occurred_at,"
                 + " correlation_id, payload, status, attempts, next_attempt_at, received_at,"
-                + " processed_at) VALUES (?, ?, ?, ?, ?, 1, 'JobSeeker', ?, now(), ?,"
-                + " CAST(? AS jsonb), ?, 0, ?, now(), ?)")
+                + " processed_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, now(), ?,"
+                + " CAST(? AS jsonb), ?, ?, ?, now(), ?)")
         .param(1, UUID.randomUUID())
         .param(2, handler)
         .param(3, source)
-        .param(4, 9_000_000_000L + seededInboxRows++)
+        .param(4, INBOX_POSITION.incrementAndGet())
         .param(5, type)
-        .param(6, seeker.value().toString())
-        .param(7, UUID.randomUUID())
-        .param(8, "{\"jobSeekerId\":\"" + seeker.value() + "\"}")
-        .param(9, status)
-        .param(10, future ? Timestamp.from(Instant.now().plus(Duration.ofDays(3650))) : null)
-        .param(11, "RECEIVED".equals(status) ? null : Timestamp.from(Instant.now()))
+        .param(6, aggregateType)
+        .param(7, seeker.value().toString())
+        .param(8, UUID.randomUUID())
+        .param(9, "{\"jobSeekerId\":\"" + seeker.value() + "\"}")
+        .param(10, status)
+        .param(11, failed || "DEAD".equals(status) ? 1 : 0)
+        .param(12, failed ? Timestamp.from(Instant.now().plus(Duration.ofDays(3650))) : null)
+        .param(
+            13,
+            "RECEIVED".equals(status) || failed || "DEAD".equals(status)
+                ? null
+                : Timestamp.from(Instant.now()))
         .update();
+  }
+
+  /**
+   * One inbox row of every status for the seeker and the event type, with the aggregate type and
+   * source module of the real row the handler wrote earlier for the template seeker. The FAILED row
+   * (far-future retry, and the test clock stands still) and the DEAD row come first, so the
+   * RECEIVED row behind them is held by the ordering guard of the inbox and stays RECEIVED.
+   */
+  private void insertInboxMatrix(
+      JobSeekerId seeker, String type, String handler, JobSeekerId template) {
+    Map<String, Object> real =
+        jdbc.sql(
+                "SELECT aggregate_type, source_module FROM matching.inbox WHERE handler_name = ?"
+                    + " AND aggregate_id = ? AND status = 'PROCESSED' LIMIT 1")
+            .param(1, handler)
+            .param(2, template.value().toString())
+            .query()
+            .singleRow();
+    for (String status : INBOX_STATUSES) {
+      insertInboxRow(
+          seeker,
+          type,
+          handler,
+          (String) real.get("source_module"),
+          (String) real.get("aggregate_type"),
+          status);
+    }
+  }
+
+  private Map<String, Long> inboxStatusCounts(JobSeekerId seeker, String handler) {
+    Map<String, Long> counts = new java.util.TreeMap<>();
+    for (Map<String, Object> row :
+        jdbc.sql(
+                "SELECT status, count(*) AS n FROM matching.inbox WHERE handler_name = ? AND"
+                    + " aggregate_id = ? GROUP BY status")
+            .param(1, handler)
+            .param(2, seeker.value().toString())
+            .query()
+            .listOfRows()) {
+      counts.put((String) row.get("status"), ((Number) row.get("n")).longValue());
+    }
+    return counts;
+  }
+
+  private void deleteInboxRowsOf(JobSeekerId... seekers) {
+    for (JobSeekerId s : seekers) {
+      jdbc.sql("DELETE FROM matching.inbox WHERE aggregate_id = ?")
+          .param(1, s.value().toString())
+          .update();
+    }
   }
 
   private void givenSeekerData(
@@ -111,7 +172,7 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC11-I08 #8 through the inbox: no business table holds a uuid equal to the seeker id any more, no inbox row of #37 or #6 about the seeker survives in any status (RECEIVED with a far-future retry, PROCESSED, REJECTED, DEAD), the tombstone and exactly one #46 outbox row (context MR) are committed, and a bystander keeps its rows")
+      "T-BC11-I08 #8 through the inbox: no business table holds a uuid equal to the seeker id any more, no inbox row of #37 or #6 about the seeker survives in any of the five statuses (RECEIVED held behind an earlier FAILED or DEAD row, FAILED with a far-future retry, PROCESSED, REJECTED, DEAD), the tombstone and exactly one #46 outbox row (context MR) are committed, and a bystander keeps its rows, inbox rows of all five statuses included")
   void purgeLeavesNoRowOfTheSeeker() throws Exception {
     JobSeekerId seeker = newSeeker();
     JobSeekerId bystander = newSeeker();
@@ -121,33 +182,76 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
     givenSeekerData(seeker, j1, j2, owner);
     seedSeeker(bystander, 100);
     settle();
-    insertInboxRow(
-        seeker, "BehaviorSignalRecorded", ON_SIGNAL, "activity-tracking", "RECEIVED", true);
-    insertInboxRow(
-        seeker, "BehaviorSignalRecorded", ON_SIGNAL, "activity-tracking", "PROCESSED", false);
-    insertInboxRow(
-        seeker, "BehaviorSignalRecorded", ON_SIGNAL, "activity-tracking", "REJECTED", false);
-    insertInboxRow(seeker, "BehaviorSignalRecorded", ON_SIGNAL, "activity-tracking", "DEAD", false);
-    insertInboxRow(
-        seeker, "JobPreferencesChanged", ON_PREFERENCES, "job-seeker-profile", "RECEIVED", true);
-    insertInboxRow(
-        seeker, "JobPreferencesChanged", ON_PREFERENCES, "job-seeker-profile", "PROCESSED", false);
-    insertInboxRow(
-        seeker, "JobPreferencesChanged", ON_PREFERENCES, "job-seeker-profile", "REJECTED", false);
-    insertInboxRow(
-        seeker, "JobPreferencesChanged", ON_PREFERENCES, "job-seeker-profile", "DEAD", false);
+    for (JobSeekerId who : List.of(seeker, bystander)) {
+      insertInboxMatrix(who, "BehaviorSignalRecorded", ON_SIGNAL, seeker);
+      insertInboxMatrix(who, "JobPreferencesChanged", ON_PREFERENCES, seeker);
+    }
+    jdbc.sql(
+            "INSERT INTO matching.recalculation_task (task_type, target_id, status, attempts,"
+                + " available_at, created_at) VALUES ('SEEKER', ?, 'PENDING', 0, now() + interval"
+                + " '3650 days', now()), ('SEEKER', ?, 'DONE', 1, now(), now())")
+        .param(1, seeker.value())
+        .param(2, seeker.value())
+        .update();
+    try {
+      runPurgeScan(seeker, bystander, owner);
+    } finally {
+      deleteInboxRowsOf(seeker, bystander);
+    }
+  }
+
+  private static final List<String> SEEKER_TABLES =
+      List.of(
+          "seeker_matching_view",
+          "match",
+          "shortlist_entry",
+          "shortlist_removed_seeker",
+          "talent_pool_member",
+          "recommendation",
+          "behavior_signal",
+          "match_outcome");
+
+  private void runPurgeScan(JobSeekerId seeker, JobSeekerId bystander, UserAccountId owner)
+      throws Exception {
+    for (String table : SEEKER_TABLES) {
+      assertThat(
+              count(
+                  "SELECT count(*) FROM matching." + table + " WHERE job_seeker_id = ?",
+                  seeker.value()))
+          .as("pre-state: %s holds rows of the seeker", table)
+          .isPositive();
+    }
     assertThat(count("SELECT count(*) FROM matching.match WHERE job_seeker_id = ?", seeker.value()))
         .isEqualTo(2);
     assertThat(
             count(
-                "SELECT count(*) FROM matching.behavior_signal WHERE job_seeker_id = ?",
+                "SELECT count(*) FROM matching.recalculation_task WHERE target_id = ? AND status"
+                    + " = 'PENDING'",
                 seeker.value()))
         .isOne();
     assertThat(
             count(
-                "SELECT count(*) FROM matching.match_outcome WHERE job_seeker_id = ?",
+                "SELECT count(*) FROM matching.recalculation_task WHERE target_id = ? AND status"
+                    + " = 'DONE'",
                 seeker.value()))
-        .isOne();
+        .isPositive();
+    // every status is present, and the held rows really are held (no flicker for half a second)
+    await(Duration.ofSeconds(5))
+        .during(Duration.ofMillis(500))
+        .untilAsserted(() -> {
+          for (String handler : List.of(ON_SIGNAL, ON_PREFERENCES)) {
+            assertThat(inboxStatusCounts(seeker, handler))
+                .as("pre-state inbox of the seeker for %s", handler)
+                .containsEntry("FAILED", 1L)
+                .containsEntry("DEAD", 1L)
+                .containsEntry("RECEIVED", 1L)
+                .containsEntry("REJECTED", 1L)
+                .containsEntry("PROCESSED", 2L);
+            assertThat(inboxStatusCounts(bystander, handler))
+                .as("pre-state inbox of the bystander for %s", handler)
+                .containsOnlyKeys("FAILED", "DEAD", "RECEIVED", "PROCESSED", "REJECTED");
+          }
+        });
     EventEnvelope<AccountDeletionRequested> request =
         envelope(new AccountDeletionRequested(seeker, Instant.now()));
 
@@ -181,6 +285,17 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
                 seeker.value().toString()))
         .as("P07: #37 and #6 inbox rows of the seeker in any status")
         .isZero();
+    for (String handler : List.of(ON_SIGNAL, ON_PREFERENCES)) {
+      assertThat(inboxStatusCounts(bystander, handler))
+          .as("the bystander keeps its inbox rows of all five statuses for %s", handler)
+          .containsOnlyKeys("FAILED", "DEAD", "RECEIVED", "PROCESSED", "REJECTED");
+    }
+    assertThat(
+            count(
+                "SELECT count(*) FROM matching.recalculation_task WHERE target_id = ?",
+                seeker.value()))
+        .as("pending and done tasks of the seeker")
+        .isZero();
     assertThat(
             count(
                 "SELECT count(*) FROM matching.purged_seeker WHERE job_seeker_id = ?",
@@ -204,7 +319,7 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC11-I08 the purge, the tombstone and the #46 outbox row are one transaction: while the outbox insert fails nothing is deleted and no tombstone exists, and once it works again the retry purges")
+      "T-BC11-I08 the purge, the tombstone and the #46 outbox row are one transaction: while the outbox insert fails nothing is deleted and no tombstone exists, and once it works again (the test clock moved past the backoff) the retry purges")
   void purgeAndAckAreAtomic() {
     JobSeekerId seeker = newSeeker();
     JobPostingId j1 = newJob();
@@ -241,8 +356,14 @@ class SeekerPurgeIT extends MatchingIntegrationTest {
       cleanup.run();
     }
 
-    await(Duration.ofSeconds(120))
-        .until(() -> "PROCESSED".equals(inboxStatus(request, ON_DELETION)));
+    // the shared test clock stands still: move it past the retry backoff so the processor retries
+    try {
+      clock.advance(Duration.ofMinutes(1));
+      await(Duration.ofSeconds(120))
+          .until(() -> "PROCESSED".equals(inboxStatus(request, ON_DELETION)));
+    } finally {
+      clock.set(Instant.now());
+    }
     assertThat(count("SELECT count(*) FROM matching.match WHERE job_seeker_id = ?", seeker.value()))
         .isZero();
     assertThat(

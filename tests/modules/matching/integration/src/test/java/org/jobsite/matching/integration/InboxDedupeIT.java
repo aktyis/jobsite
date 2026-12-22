@@ -17,7 +17,7 @@ class InboxDedupeIT extends MatchingIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC11-I06 the same #24 envelope delivered twice leaves one inbox row for matching.OnJobPaused, PROCESSED after one attempt, and the job is withdrawn once")
+      "T-BC11-I06 the same JobPaused (#25) envelope delivered twice leaves one inbox row for matching.OnJobPaused, PROCESSED after one attempt, and the job is withdrawn once")
   void sameEnvelopeTwiceRunsOnce() {
     EmployerId employer = newEmployer();
     JobPostingId job = newJob();

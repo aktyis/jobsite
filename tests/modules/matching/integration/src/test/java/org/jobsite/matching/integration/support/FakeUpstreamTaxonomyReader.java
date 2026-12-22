@@ -37,6 +37,7 @@ import org.jobsite.taxonomy.contracts.api.TrainingProgramView;
 public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
   private final AtomicLong version = new AtomicLong(4);
+  private volatile boolean unavailable;
   private final Map<String, SkillView> skills = new LinkedHashMap<>();
 
   public FakeUpstreamTaxonomyReader() {
@@ -60,6 +61,21 @@ public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
             new TaxonomyVersion(1)));
   }
 
+  /** While true the skill and reference-list reads throw, like a failing upstream. */
+  public void unavailable(boolean value) {
+    unavailable = value;
+  }
+
+  public void reset() {
+    unavailable = false;
+  }
+
+  private void check() {
+    if (unavailable) {
+      throw new IllegalStateException("BC-02 is down (integration test)");
+    }
+  }
+
   public void version(long value) {
     version.set(value);
   }
@@ -75,16 +91,19 @@ public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
   @Override
   public Optional<SkillView> findSkill(SkillCode code) {
+    check();
     return Optional.ofNullable(skills.get(code.value()));
   }
 
   @Override
   public List<SkillView> findSkills(Collection<SkillCode> codes) {
+    check();
     return codes.stream().map(this::findSkill).flatMap(Optional::stream).toList();
   }
 
   @Override
   public List<SkillView> searchSkills(String query, Language language, SkillSearchOptions options) {
+    check();
     return skills.values().stream()
         .sorted(Comparator.comparing(s -> s.code().value()))
         .limit(options.limit())
@@ -93,6 +112,7 @@ public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
   @Override
   public List<SkillView> findSkillsByTerm(String term, Language language) {
+    check();
     String wanted = canon(term);
     List<SkillView> found = new ArrayList<>();
     for (SkillView s : skills.values()) {
@@ -148,6 +168,7 @@ public final class FakeUpstreamTaxonomyReader implements TaxonomyReader {
 
   @Override
   public Optional<ReferenceListView> referenceList(ReferenceListKey key, boolean includeRetired) {
+    check();
     if (key != ReferenceListKey.EDUCATION_LEVEL) {
       return Optional.empty();
     }
