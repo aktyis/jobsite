@@ -1,8 +1,11 @@
 package org.jobsite.host;
 
+import org.jobsite.activitytracking.api.ActivityTrackingApiConfiguration;
+import org.jobsite.activitytracking.infrastructure.config.ActivityTrackingModuleConfiguration;
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
 import org.jobsite.content.api.ContentApiConfiguration;
 import org.jobsite.content.infrastructure.config.ContentModuleConfiguration;
+import org.jobsite.cvjobanalysis.infrastructure.config.CvJobAnalysisModuleConfiguration;
 import org.jobsite.documentlanguage.api.DocumentLanguageApiConfiguration;
 import org.jobsite.documentlanguage.infrastructure.config.DocumentLanguageModuleConfiguration;
 import org.jobsite.employer.api.EmployerApiConfiguration;
@@ -43,7 +46,10 @@ import org.springframework.context.annotation.Import;
   JobPostingModuleConfiguration.class,
   JobPostingApiConfiguration.class,
   PartnerIntegrationModuleConfiguration.class,
-  PartnerIntegrationApiConfiguration.class
+  PartnerIntegrationApiConfiguration.class,
+  CvJobAnalysisModuleConfiguration.class,
+  ActivityTrackingModuleConfiguration.class,
+  ActivityTrackingApiConfiguration.class
 })
 public class JobSiteApplication {
 

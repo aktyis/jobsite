@@ -25,19 +25,19 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Stand-ins for the modules that are NOT built yet (wave 2 integration). Built modules (BC-01 …
- * BC-06) run for real in the host; nothing of theirs is stubbed here.
+ * Stand-ins for the modules that are NOT built yet. Built modules (BC-01 … BC-10) run for real in
+ * the host; nothing of theirs is stubbed here.
  *
  * <ul>
  *   <li>BC-14 back-office: publishes #39 {@code SystemSettingChanged} ({@link
  *       PublishAsBackOffice}).
- *   <li>BC-09 cv-job-analysis, BC-10 activity-tracking, BC-11 matching, BC-12 job-discovery, BC-13
- *       application-tracking: the five AccountDeletion purgers that are not built. Each subscribes
- *       to #8 {@code AccountDeletionRequested} in its own schema's inbox and answers with #46
- *       {@code SeekerDataPurged(<its context>)} from its own outbox, exactly as Saga_Catalog §2.2
- *       steps 3a–3e prescribe (purge + ack in the inbox transaction, R-SAGA-2). Faults are injected
- *       per seeker through {@link PurgeFaults}, so the AccountDeletion compensation paths can be
- *       driven end to end.
+ *   <li>BC-11 matching, BC-12 job-discovery, BC-13 application-tracking: the three AccountDeletion
+ *       purgers that are not built (BC-09 and BC-10 run for real since wave 4). Each subscribes to
+ *       #8 {@code AccountDeletionRequested} in its own schema's inbox and answers with #46 {@code
+ *       SeekerDataPurged(<its context>)} from its own outbox, exactly as Saga_Catalog §2.2 steps
+ *       3a–3e prescribe (purge + ack in the inbox transaction, R-SAGA-2). Faults are injected per
+ *       seeker through {@link PurgeFaults}, so the AccountDeletion compensation paths can be driven
+ *       end to end.
  * </ul>
  *
  * Each stand-in is wired exactly like a real module (Foundations §5.6, §5.8): its own {@link
@@ -51,8 +51,6 @@ import org.springframework.context.annotation.Configuration;
 public class UpstreamStandIns {
 
   public static final ModuleId BACK_OFFICE = new ModuleId("back-office");
-  public static final ModuleId CV_JOB_ANALYSIS = new ModuleId("cv-job-analysis");
-  public static final ModuleId ACTIVITY_TRACKING = new ModuleId("activity-tracking");
   public static final ModuleId MATCHING = new ModuleId("matching");
   public static final ModuleId JOB_DISCOVERY = new ModuleId("job-discovery");
   public static final ModuleId APPLICATION_TRACKING = new ModuleId("application-tracking");
@@ -97,28 +95,6 @@ public class UpstreamStandIns {
   }
 
   // ---------------------------------------------------------------- AccountDeletion purgers
-
-  @Bean
-  ModuleDescriptor cvJobAnalysisStandInModule() {
-    return ModuleDescriptor.of(CV_JOB_ANALYSIS);
-  }
-
-  @Bean
-  HandlerSet cvJobAnalysisStandInHandlers(
-      EventPublisherFactory publishers, Clock clock, PurgeFaults faults) {
-    return purger(CV_JOB_ANALYSIS, PurgeContext.CVA, publishers, clock, faults, List.of());
-  }
-
-  @Bean
-  ModuleDescriptor activityTrackingStandInModule() {
-    return ModuleDescriptor.of(ACTIVITY_TRACKING);
-  }
-
-  @Bean
-  HandlerSet activityTrackingStandInHandlers(
-      EventPublisherFactory publishers, Clock clock, PurgeFaults faults) {
-    return purger(ACTIVITY_TRACKING, PurgeContext.ACT, publishers, clock, faults, List.of());
-  }
 
   @Bean
   ModuleDescriptor matchingStandInModule() {

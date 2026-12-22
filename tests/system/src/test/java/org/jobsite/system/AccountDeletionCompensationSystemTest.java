@@ -153,48 +153,48 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
 
   @Test
   @DisplayName(
-      "T-SYS-13 T-SAGA-AccountDeletion-26/09 ACT's #8 handler throws until its inbox row is DEAD (10 attempts, kernel backoff); the reconciler's re-published #8 waits behind the DEAD row (K-63) even after the fault is gone, the process is STALLED and, 7 days after the request, escalated once and listed with missingContexts=[ACT] by GET /api/v1/admin/account-deletions?state=STALLED; an ADMIN replays the DEAD row through /actuator/inbox, ACT acks and the process completes with one #53")
+      "T-SYS-13 T-SAGA-AccountDeletion-26/09 APP's #8 handler throws until its inbox row is DEAD (10 attempts, kernel backoff); the reconciler's re-published #8 waits behind the DEAD row (K-63) even after the fault is gone, the process is STALLED and, 7 days after the request, escalated once and listed with missingContexts=[APP] by GET /api/v1/admin/account-deletions?state=STALLED; an ADMIN replays the DEAD row through /actuator/inbox, APP acks and the process completes with one #53")
   void deadPurgeNeedsReplay() throws Exception {
     Login seeker = givenActiveSeeker();
     UUID seekerId = seeker.id().value();
-    faults.failAlways(PurgeContext.ACT, seekerId);
-    String actHandler = UpstreamStandIns.purgeHandler(UpstreamStandIns.ACTIVITY_TRACKING);
+    faults.failAlways(PurgeContext.APP, seekerId);
+    String appHandler = UpstreamStandIns.purgeHandler(UpstreamStandIns.APPLICATION_TRACKING);
 
     UUID correlation = UUID.randomUUID();
     requestDeletion(seeker, correlation);
     UUID origin = deletionRequests(seekerId).get(0);
     Instant requestedAt = Times.toInstant(process(seekerId).get("requested_at"));
 
-    // ACT fails on every attempt; the kernel retries until the row is DEAD
+    // APP fails on every attempt; the kernel retries until the row is DEAD
     await(Duration.ofSeconds(20))
-        .until(() -> "FAILED".equals(inboxStatus("activity_tracking", origin, actHandler)));
+        .until(() -> "FAILED".equals(inboxStatus("application_tracking", origin, appHandler)));
     for (int i = 0;
-        i < 15 && !"DEAD".equals(inboxStatus("activity_tracking", origin, actHandler));
+        i < 15 && !"DEAD".equals(inboxStatus("application_tracking", origin, appHandler));
         i++) {
-      int before = attempts("activity_tracking", origin, actHandler);
+      int before = attempts("application_tracking", origin, appHandler);
       clock.advance(Duration.ofMinutes(11));
       await(Duration.ofSeconds(20))
           .until(() ->
-              attempts("activity_tracking", origin, actHandler) > before
-                  || "DEAD".equals(inboxStatus("activity_tracking", origin, actHandler)));
+              attempts("application_tracking", origin, appHandler) > before
+                  || "DEAD".equals(inboxStatus("application_tracking", origin, appHandler)));
     }
-    assertThat(inboxStatus("activity_tracking", origin, actHandler)).isEqualTo("DEAD");
-    assertThat(attempts("activity_tracking", origin, actHandler)).isEqualTo(10);
+    assertThat(inboxStatus("application_tracking", origin, appHandler)).isEqualTo("DEAD");
+    assertThat(attempts("application_tracking", origin, appHandler)).isEqualTo(10);
     await(Duration.ofSeconds(20)).until(() -> ackContexts(seekerId).size() == 6);
-    assertThat(ackContexts(seekerId)).doesNotContain("ACT");
+    assertThat(ackContexts(seekerId)).doesNotContain("APP");
 
     // The fault is gone, but the re-published #8 waits behind the DEAD row (KF-4 / K-63)
-    faults.clear(PurgeContext.ACT, seekerId);
+    faults.clear(PurgeContext.APP, seekerId);
     clock.set(requestedAt.plus(ACK_TIMEOUT).plus(Duration.ofMinutes(1)));
     await(Duration.ofSeconds(20)).until(() -> deletionRequests(seekerId).size() == 2);
     UUID republished = deletionRequests(seekerId).get(1);
     await(Duration.ofSeconds(20))
-        .until(() -> inboxStatus("activity_tracking", republished, actHandler) != null);
+        .until(() -> inboxStatus("application_tracking", republished, appHandler) != null);
     Awaitility.await()
         .during(Duration.ofSeconds(2))
         .atMost(Duration.ofSeconds(5))
         .until(() ->
-            !"PROCESSED".equals(inboxStatus("activity_tracking", republished, actHandler))
+            !"PROCESSED".equals(inboxStatus("application_tracking", republished, appHandler))
                 && "STALLED".equals(processState(seekerId)));
 
     // At requestedAt + 7 days the process is escalated once and visible to an ADMIN
@@ -212,7 +212,7 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
     }
     assertThat(row).as("STALLED process listed for the ADMIN").isNotNull();
     assertThat(row.path("missingContexts")).hasSize(1);
-    assertThat(row.path("missingContexts").get(0).asText()).isEqualTo("ACT");
+    assertThat(row.path("missingContexts").get(0).asText()).isEqualTo("APP");
     assertThat(row.path("escalatedAt").isNull()).isFalse();
     assertThat(row.path("retryCount").asInt()).isGreaterThanOrEqualTo(2);
     Awaitility.await()
@@ -227,21 +227,22 @@ class AccountDeletionCompensationSystemTest extends SystemTest {
         http.exchange(
             "http://localhost:"
                 + managementPort
-                + "/actuator/inbox/activity-tracking/"
+                + "/actuator/inbox/application-tracking/"
                 + origin
                 + "/"
-                + actHandler
+                + appHandler
                 + "/replay",
             HttpMethod.POST,
             new HttpEntity<>(headers),
             String.class);
     assertThat(replayed.getStatusCode().value()).as(replayed.getBody()).isEqualTo(200);
 
-    // Then ACT acks, the waiting re-publishes are processed, and the process completes once
+    // Then APP acks, the waiting re-publishes are processed, and the process completes once
     awaitDeleted(seekerId);
-    assertThat(inboxStatus("activity_tracking", origin, actHandler)).isEqualTo("PROCESSED");
+    assertThat(inboxStatus("application_tracking", origin, appHandler)).isEqualTo("PROCESSED");
     await(Duration.ofSeconds(20))
-        .until(() -> "PROCESSED".equals(inboxStatus("activity_tracking", republished, actHandler)));
+        .until(
+            () -> "PROCESSED".equals(inboxStatus("application_tracking", republished, appHandler)));
     assertThat(ackContexts(seekerId))
         .containsExactlyInAnyOrder("CVA", "MR", "JD", "ACT", "APP", "IAM", "DLS");
     assertThat(completedEvents(seekerId)).isOne();
