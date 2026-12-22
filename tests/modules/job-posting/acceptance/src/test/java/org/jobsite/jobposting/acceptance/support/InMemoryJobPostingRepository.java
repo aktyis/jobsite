@@ -21,13 +21,13 @@ import org.jobsite.jobposting.domain.model.CodeType;
 import org.jobsite.jobposting.domain.model.EmployerSource;
 import org.jobsite.jobposting.domain.model.ExternalJobRef;
 import org.jobsite.jobposting.domain.model.JobPosting;
+import org.jobsite.jobposting.domain.model.JobPostingPage;
+import org.jobsite.jobposting.domain.model.JobPostingSearch;
 import org.jobsite.jobposting.domain.model.JobPostingStatus;
 import org.jobsite.jobposting.domain.model.PartnerSource;
 import org.jobsite.jobposting.domain.model.RequiredSkill;
 import org.jobsite.jobposting.domain.model.SourceType;
-import org.jobsite.jobposting.domain.repository.JobPostingPage;
 import org.jobsite.jobposting.domain.repository.JobPostingRepository;
-import org.jobsite.jobposting.domain.repository.JobPostingSearch;
 
 /**
  * Fake {@link JobPostingRepository} (Foundations §10.3): a map by id that mirrors the database guard
