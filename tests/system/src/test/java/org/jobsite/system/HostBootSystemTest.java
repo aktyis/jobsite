@@ -32,7 +32,9 @@ class HostBootSystemTest extends SystemTest {
           "document-language",
           "job-seeker-profile",
           "employer",
-          "content");
+          "content",
+          "job-posting",
+          "partner-integration");
 
   @Autowired ApplicationContext context;
   @Autowired ModuleFlywayMigrator migrator;
@@ -40,7 +42,7 @@ class HostBootSystemTest extends SystemTest {
 
   @Test
   @DisplayName(
-      "T-SYS-01 the JobSiteApplication context holds every built module configuration (BC-01 … BC-06), exactly one DataSource, and the migrator covers the six module schemas")
+      "T-SYS-01 the JobSiteApplication context holds every built module configuration (BC-01 … BC-08), exactly one DataSource, and the migrator covers the eight module schemas")
   void oneContextOneDataSource() {
     assertThat(context.getBeansOfType(JobSiteApplication.class)).hasSize(1);
     assertThat(context.getBeansOfType(DataSource.class)).hasSize(1);
@@ -71,6 +73,15 @@ class HostBootSystemTest extends SystemTest {
             context.getBean(
                 org.jobsite.content.infrastructure.config.ContentModuleConfiguration.class))
         .isNotNull();
+    assertThat(
+            context.getBean(
+                org.jobsite.jobposting.infrastructure.config.JobPostingModuleConfiguration.class))
+        .isNotNull();
+    assertThat(
+            context.getBean(
+                org.jobsite.partnerintegration.infrastructure.config
+                    .PartnerIntegrationModuleConfiguration.class))
+        .isNotNull();
     assertThat(migrator.modules().stream().map(ModuleDescriptor::id).map(ModuleId::folder))
         .containsAll(BUILT);
   }
@@ -83,7 +94,9 @@ class HostBootSystemTest extends SystemTest {
         "document_language",
         "job_seeker_profile",
         "employer",
-        "content"
+        "content",
+        "job_posting",
+        "partner_integration"
       })
   @DisplayName(
       "T-SYS-02 each built module's schema is migrated by its own Flyway run: history table with only successful migrations (kernel V0_1 included), outbox and inbox present")
