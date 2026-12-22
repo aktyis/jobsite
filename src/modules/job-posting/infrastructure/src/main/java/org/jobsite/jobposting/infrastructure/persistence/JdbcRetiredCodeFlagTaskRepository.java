@@ -40,13 +40,12 @@ public final class JdbcRetiredCodeFlagTaskRepository implements RetiredCodeFlagT
             "SELECT job_posting_id, taxonomy_version, skill_codes, occupation_codes"
                 + " FROM job_posting.retired_code_flag_task ORDER BY created_at, job_posting_id LIMIT :limit")
         .param("limit", limit)
-        .query(
-            (rs, n) ->
-                new RetiredCodeFlagTask(
-                    new JobPostingId(rs.getObject(1, UUID.class)),
-                    new TaxonomyVersion(rs.getLong(2)),
-                    strings(rs.getArray(3)),
-                    strings(rs.getArray(4))))
+        .query((rs, n) ->
+            new RetiredCodeFlagTask(
+                new JobPostingId(rs.getObject(1, UUID.class)),
+                new TaxonomyVersion(rs.getLong(2)),
+                strings(rs.getArray(3)),
+                strings(rs.getArray(4))))
         .list();
   }
 

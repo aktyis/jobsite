@@ -1,3 +1,6 @@
 package org.jobsite.jobposting.domain.model;
 
-public enum CodeType { SKILL, OCCUPATION }
+public enum CodeType {
+  SKILL,
+  OCCUPATION
+}

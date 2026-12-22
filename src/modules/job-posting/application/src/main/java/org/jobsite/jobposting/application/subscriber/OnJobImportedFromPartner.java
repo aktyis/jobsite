@@ -23,8 +23,7 @@ public final class OnJobImportedFromPartner
   private final PartnerImportService importer;
   private final ImportRejectionMetrics metrics;
 
-  public OnJobImportedFromPartner(
-      PartnerImportService importer, ImportRejectionMetrics metrics) {
+  public OnJobImportedFromPartner(PartnerImportService importer, ImportRejectionMetrics metrics) {
     this.importer = Objects.requireNonNull(importer, "importer");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }

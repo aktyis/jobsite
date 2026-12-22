@@ -47,7 +47,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JobPostingProperties.class)
-@Import({EmployerMembershipAdapter.class, EmployerNameAdapter.class, TaxonomyCodeCheckerAdapter.class})
+@Import({
+  EmployerMembershipAdapter.class,
+  EmployerNameAdapter.class,
+  TaxonomyCodeCheckerAdapter.class
+})
 public class JobPostingModuleConfiguration {
 
   @Bean

@@ -41,10 +41,10 @@ public final class SchemaOrgCompliance {
     if (job.validThrough() == null) {
       out.add(violation("validThrough", "REQUIRED", "validThrough is required"));
     } else if (job.datePosted() != null && !job.validThrough().isAfter(job.datePosted())) {
-      out.add(violation("validThrough", "AFTER_DATE_POSTED", "validThrough must be after datePosted"));
+      out.add(
+          violation("validThrough", "AFTER_DATE_POSTED", "validThrough must be after datePosted"));
     }
-    if (job.employmentType().isEmpty()
-        || !EMPLOYMENT_TYPES.containsAll(job.employmentType())) {
+    if (job.employmentType().isEmpty() || !EMPLOYMENT_TYPES.containsAll(job.employmentType())) {
       out.add(
           violation(
               "employmentType",
@@ -52,8 +52,7 @@ public final class SchemaOrgCompliance {
               "employmentType needs at least one Schema.org value"));
     }
     boolean telecommute = TELECOMMUTE.equals(job.jobLocationType());
-    boolean located =
-        job.jobLocation() != null && !blank(job.jobLocation().governorate());
+    boolean located = job.jobLocation() != null && !blank(job.jobLocation().governorate());
     if (!located && !telecommute) {
       out.add(
           violation(

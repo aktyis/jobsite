@@ -174,7 +174,8 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
         .param("salaryMin", c.salaryRange() == null ? null : c.salaryRange().min())
         .param("salaryMax", c.salaryRange() == null ? null : c.salaryRange().max())
         .param(
-            "currency", c.salaryRange() == null ? null : c.salaryRange().currency().getCurrencyCode())
+            "currency",
+            c.salaryRange() == null ? null : c.salaryRange().currency().getCurrencyCode())
         .param("deadline", c.deadline().date())
         .param("autoClose", c.deadline().autoClose())
         .param("visibility", c.visibility().type().name())
@@ -186,7 +187,9 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
 
   private void writeChildren(JobPosting p) {
     UUID id = p.id().value();
-    jdbc.sql("DELETE FROM job_posting.job_posting_skill WHERE job_posting_id = :id").param("id", id).update();
+    jdbc.sql("DELETE FROM job_posting.job_posting_skill WHERE job_posting_id = :id")
+        .param("id", id)
+        .update();
     for (RequiredSkill s : p.content().requiredSkills()) {
       jdbc.sql(
               "INSERT INTO job_posting.job_posting_skill (job_posting_id, skill_code, importance)"
@@ -196,7 +199,9 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
           .param("importance", s.importance().name())
           .update();
     }
-    jdbc.sql("DELETE FROM job_posting.job_posting_language WHERE job_posting_id = :id").param("id", id).update();
+    jdbc.sql("DELETE FROM job_posting.job_posting_language WHERE job_posting_id = :id")
+        .param("id", id)
+        .update();
     for (LanguageProficiency l : p.content().languageRequirements()) {
       jdbc.sql(
               "INSERT INTO job_posting.job_posting_language (job_posting_id, language, level_code)"
@@ -271,7 +276,8 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
 
   @Override
   public List<JobPostingId> findActiveIdsByEmployer(EmployerId employerId) {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             "SELECT id FROM job_posting.job_posting WHERE employer_id = :e AND status = 'ACTIVE' ORDER BY id")
         .param("e", employerId.value())
         .query(UUID.class)
@@ -283,7 +289,8 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
 
   @Override
   public List<JobPostingId> findExpiryDue(LocalDate today, int limit) {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             "SELECT id FROM job_posting.job_posting WHERE status = 'ACTIVE' AND auto_close = true"
                 + " AND deadline_date < :today ORDER BY deadline_date, id LIMIT :limit")
         .param("today", today)
@@ -328,7 +335,8 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
       where.append(" AND employer_id = :employer");
       params.put("employer", search.employerId().value());
     }
-    JdbcClient.StatementSpec count = jdbc.sql("SELECT count(*) FROM job_posting.job_posting" + where);
+    JdbcClient.StatementSpec count =
+        jdbc.sql("SELECT count(*) FROM job_posting.job_posting" + where);
     for (Map.Entry<String, Object> e : params.entrySet()) {
       count = count.param(e.getKey(), e.getValue());
     }
@@ -384,61 +392,57 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
             "SELECT job_posting_id, skill_code, importance FROM job_posting.job_posting_skill"
                 + " WHERE job_posting_id IN (:ids) ORDER BY skill_code")
         .param("ids", ids)
-        .query(
-            rs -> {
-              skills
-                  .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
-                  .add(
-                      new RequiredSkill(
-                          new SkillCode(rs.getString(2)), SkillImportance.valueOf(rs.getString(3))));
-            });
+        .query(rs -> {
+          skills
+              .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
+              .add(
+                  new RequiredSkill(
+                      new SkillCode(rs.getString(2)), SkillImportance.valueOf(rs.getString(3))));
+        });
     Map<UUID, Set<LanguageProficiency>> languages = new HashMap<>();
     jdbc.sql(
             "SELECT job_posting_id, language, level_code FROM job_posting.job_posting_language"
                 + " WHERE job_posting_id IN (:ids) ORDER BY language")
         .param("ids", ids)
-        .query(
-            rs -> {
-              languages
-                  .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
-                  .add(new LanguageProficiency(Language.valueOf(rs.getString(2)), rs.getString(3)));
-            });
+        .query(rs -> {
+          languages
+              .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
+              .add(new LanguageProficiency(Language.valueOf(rs.getString(2)), rs.getString(3)));
+        });
     Map<UUID, List<StatusHistoryEntry>> history = new HashMap<>();
     jdbc.sql(
             "SELECT job_posting_id, sequence, from_status, to_status, at, actor, actor_id, reason,"
                 + " moderator_note FROM job_posting.job_posting_status_history WHERE job_posting_id IN (:ids)"
                 + " ORDER BY job_posting_id, sequence")
         .param("ids", ids)
-        .query(
-            rs -> {
-              history
-                  .computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
-                  .add(
-                      new StatusHistoryEntry(
-                          rs.getInt(2),
-                          status(rs.getString(3)),
-                          JobPostingStatus.valueOf(rs.getString(4)),
-                          rs.getTimestamp(5).toInstant(),
-                          StatusActorType.valueOf(rs.getString(6)),
-                          rs.getObject(7, UUID.class),
-                          rs.getString(8),
-                          rs.getString(9)));
-            });
+        .query(rs -> {
+          history
+              .computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
+              .add(
+                  new StatusHistoryEntry(
+                      rs.getInt(2),
+                      status(rs.getString(3)),
+                      JobPostingStatus.valueOf(rs.getString(4)),
+                      rs.getTimestamp(5).toInstant(),
+                      StatusActorType.valueOf(rs.getString(6)),
+                      rs.getObject(7, UUID.class),
+                      rs.getString(8),
+                      rs.getString(9)));
+        });
     Map<UUID, Set<RetiredCodeFlag>> flags = new HashMap<>();
     jdbc.sql(
             "SELECT job_posting_id, code_type, code, retired_in_version FROM job_posting.job_posting_flagged_code"
                 + " WHERE job_posting_id IN (:ids)")
         .param("ids", ids)
-        .query(
-            rs -> {
-              flags
-                  .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
-                  .add(
-                      new RetiredCodeFlag(
-                          CodeType.valueOf(rs.getString(2)),
-                          rs.getString(3),
-                          new TaxonomyVersion(rs.getLong(4))));
-            });
+        .query(rs -> {
+          flags
+              .computeIfAbsent(rs.getObject(1, UUID.class), k -> new LinkedHashSet<>())
+              .add(
+                  new RetiredCodeFlag(
+                      CodeType.valueOf(rs.getString(2)),
+                      rs.getString(3),
+                      new TaxonomyVersion(rs.getLong(4))));
+        });
     List<JobPosting> out = new ArrayList<>();
     for (UUID id : ids) {
       Root r = roots.get(id);
@@ -528,12 +532,14 @@ public final class JdbcJobPostingRepository implements JobPostingRepository {
       salary =
           sMin == null && sMax == null
               ? null
-              : new SalaryRange(sMin, sMax, currency == null ? null : Currency.getInstance(currency.trim()));
+              : new SalaryRange(
+                  sMin, sMax, currency == null ? null : Currency.getInstance(currency.trim()));
       deadline =
           new ApplicationDeadline(
               rs.getObject("deadline_date", LocalDate.class), rs.getBoolean("auto_close"));
       String audience = rs.getString("visibility_audience");
-      visibility = new PostingVisibility(VisibilityType.valueOf(rs.getString("visibility")), audience);
+      visibility =
+          new PostingVisibility(VisibilityType.valueOf(rs.getString("visibility")), audience);
       String external = rs.getString("external_link");
       link = external == null ? null : URI.create(external);
       hiringOrg = rs.getString("hiring_organization_name");

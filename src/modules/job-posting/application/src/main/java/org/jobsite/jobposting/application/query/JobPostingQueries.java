@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.application.QueryHandler;
@@ -77,7 +76,8 @@ public final class JobPostingQueries {
   }
 
   /** The posting if the actor may read it: an ADMIN, or a member of the owning employer. */
-  private Result<JobPosting> access(Actor actor, org.jobsite.buildingblocks.sharedkernel.JobPostingId id) {
+  private Result<JobPosting> access(
+      Actor actor, org.jobsite.buildingblocks.sharedkernel.JobPostingId id) {
     boolean admin = actor.hasRole(Role.ADMIN);
     Result<EmployerId> employer =
         admin ? Result.success(null) : OwnershipCheck.resolveEmployer(d.memberships(), actor);
@@ -113,7 +113,8 @@ public final class JobPostingQueries {
     }
     SourceType source = q.source() == null ? null : SourceType.valueOf(q.source().name());
     JobPostingPage page =
-        d.postings().search(new JobPostingSearch(q.statuses(), source, employerId), q.page(), q.size());
+        d.postings()
+            .search(new JobPostingSearch(q.statuses(), source, employerId), q.page(), q.size());
     return Result.success(
         new Page<>(
             page.items().stream().map(Views::summary).toList(),
@@ -217,16 +218,15 @@ public final class JobPostingQueries {
   private static StandardJobSchemaView standardSchema() {
     return new StandardJobSchemaView(
         StandardJobSchema.fields().stream()
-            .map(
-                f ->
-                    new StandardFieldView(
-                        f.property(),
-                        f.schemaOrgProperty(),
-                        f.descriptionEn(),
-                        f.descriptionAr(),
-                        f.requiredForEmployer(),
-                        f.requiredForPartner(),
-                        f.validationRule()))
+            .map(f ->
+                new StandardFieldView(
+                    f.property(),
+                    f.schemaOrgProperty(),
+                    f.descriptionEn(),
+                    f.descriptionAr(),
+                    f.requiredForEmployer(),
+                    f.requiredForPartner(),
+                    f.validationRule()))
             .toList());
   }
 

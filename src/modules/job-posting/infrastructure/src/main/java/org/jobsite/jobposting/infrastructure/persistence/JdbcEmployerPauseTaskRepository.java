@@ -33,7 +33,8 @@ public final class JdbcEmployerPauseTaskRepository implements EmployerPauseTaskR
 
   @Override
   public List<JobPostingId> findPending(int limit) {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             "SELECT job_posting_id FROM job_posting.employer_pause_task WHERE status = 'PENDING'"
                 + " ORDER BY created_at, job_posting_id LIMIT :limit")
         .param("limit", limit)

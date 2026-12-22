@@ -14,8 +14,7 @@ import org.jobsite.jobposting.domain.repository.JobPostingRepository;
  * #21d (SAGA-DC-1 step 1, SchedulePostingPauses): one pause task per ACTIVE posting of the
  * employer; changes no posting. The consumed {@code reason} is never read, stored or logged.
  */
-public final class OnEmployerDeactivated
-    implements IntegrationEventHandler<EmployerDeactivated> {
+public final class OnEmployerDeactivated implements IntegrationEventHandler<EmployerDeactivated> {
 
   public static final String NAME = "job-posting.EmployerDeactivatedSubscriber";
 

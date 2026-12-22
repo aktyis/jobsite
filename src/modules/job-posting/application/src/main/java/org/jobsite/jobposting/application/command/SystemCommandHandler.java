@@ -6,7 +6,6 @@ import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.JobPostingErrors;
 
@@ -24,10 +23,7 @@ final class SystemCommandHandler<C extends Command<Void>> implements CommandHand
   private final CommandDependencies d;
 
   SystemCommandHandler(
-      Class<C> type,
-      Function<C, JobPostingId> id,
-      Action<C> action,
-      CommandDependencies deps) {
+      Class<C> type, Function<C, JobPostingId> id, Action<C> action, CommandDependencies deps) {
     this.type = Objects.requireNonNull(type, "type");
     this.id = Objects.requireNonNull(id, "id");
     this.action = Objects.requireNonNull(action, "action");

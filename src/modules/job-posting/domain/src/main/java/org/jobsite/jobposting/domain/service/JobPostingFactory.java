@@ -32,7 +32,8 @@ public final class JobPostingFactory {
       Instant now,
       TaxonomyCodeChecker checker) {
     return JobPostingContent.fromDetails(details, checker)
-        .map(content -> JobPosting.newDraft(id, new EmployerSource(employerId), content, actor, now));
+        .map(content ->
+            JobPosting.newDraft(id, new EmployerSource(employerId), content, actor, now));
   }
 
   /**

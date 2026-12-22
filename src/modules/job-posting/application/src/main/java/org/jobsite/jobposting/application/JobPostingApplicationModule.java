@@ -30,7 +30,8 @@ public final class JobPostingApplicationModule {
         Handlers.commands(commandDeps(d)),
         new JobPostingQueries(queryDeps(d)).handlers(),
         List.of(
-            new OnJobImportedFromPartner(new PartnerImportService(commandDeps(d)), d.importMetrics()),
+            new OnJobImportedFromPartner(
+                new PartnerImportService(commandDeps(d)), d.importMetrics()),
             new OnEmployerDeactivated(d.postings(), d.pauseTasks(), d.clock()),
             new OnTaxonomyUpdated(d.postings(), d.flagTasks())));
   }
@@ -42,17 +43,25 @@ public final class JobPostingApplicationModule {
 
   public static JobExpiryRunner expiryRunner(
       JobPostingDependencies d, CommandBus commands, QueryBus queries) {
-    return new JobExpiryRunner(commands, d.postings(), d.settings().zone(), d.settings().expiryBatch(), d.clock(), d.ids());
+    return new JobExpiryRunner(
+        commands,
+        d.postings(),
+        d.settings().zone(),
+        d.settings().expiryBatch(),
+        d.clock(),
+        d.ids());
   }
 
   public static EmployerPostingPauseWorker pauseWorker(
       JobPostingDependencies d, CommandBus commands, QueryBus queries) {
-    return new EmployerPostingPauseWorker(commands, d.pauseTasks(), d.settings().pauseBatch(), d.ids());
+    return new EmployerPostingPauseWorker(
+        commands, d.pauseTasks(), d.settings().pauseBatch(), d.ids());
   }
 
   public static RetiredCodeFlagWorker retiredCodeFlagWorker(
       JobPostingDependencies d, CommandBus commands, QueryBus queries) {
-    return new RetiredCodeFlagWorker(commands, d.flagTasks(), d.settings().retiredCodeFlagBatch(), d.ids());
+    return new RetiredCodeFlagWorker(
+        commands, d.flagTasks(), d.settings().retiredCodeFlagBatch(), d.ids());
   }
 
   private static CommandDependencies commandDeps(JobPostingDependencies d) {

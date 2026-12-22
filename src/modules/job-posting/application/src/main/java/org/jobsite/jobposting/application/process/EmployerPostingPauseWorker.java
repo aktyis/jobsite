@@ -12,8 +12,8 @@ import org.jobsite.jobposting.domain.repository.EmployerPauseTaskRepository;
 
 /**
  * SAGA-DC-1 worker: one top-level command, hence one transaction, per pending task. A failure is
- * counted outside that transaction; the task stays PENDING and is retried (R-SAGA-3). One WARN
- * with ids only when a task fails for the third time.
+ * counted outside that transaction; the task stays PENDING and is retried (R-SAGA-3). One WARN with
+ * ids only when a task fails for the third time.
  */
 public final class EmployerPostingPauseWorker {
 
@@ -27,10 +27,7 @@ public final class EmployerPostingPauseWorker {
   private final IdGenerator ids;
 
   public EmployerPostingPauseWorker(
-      CommandBus commands,
-      EmployerPauseTaskRepository tasks,
-      int batch,
-      IdGenerator ids) {
+      CommandBus commands, EmployerPauseTaskRepository tasks, int batch, IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.batch = batch;

@@ -6,7 +6,8 @@ import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.domain.Result;
 
 /** A query handler that touches no store and so runs without a transaction. */
-final class PureFunctionQueryHandler<Q extends Query<R>, R> implements NonTransactionalQueryHandler<Q, R> {
+final class PureFunctionQueryHandler<Q extends Query<R>, R>
+    implements NonTransactionalQueryHandler<Q, R> {
 
   private final Class<Q> type;
   private final Function<Q, Result<R>> function;

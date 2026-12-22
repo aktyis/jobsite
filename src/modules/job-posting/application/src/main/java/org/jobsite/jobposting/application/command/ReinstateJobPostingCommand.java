@@ -4,4 +4,5 @@ import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 
-public record ReinstateJobPostingCommand(AdminId adminId, JobPostingId id) implements Command<Void> {}
+public record ReinstateJobPostingCommand(AdminId adminId, JobPostingId id)
+    implements Command<Void> {}

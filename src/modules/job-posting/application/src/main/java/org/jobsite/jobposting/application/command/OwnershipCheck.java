@@ -11,7 +11,8 @@ public final class OwnershipCheck {
 
   private OwnershipCheck() {}
 
-  public static Result<EmployerId> resolveEmployer(EmployerMembershipPort memberships, Actor actor) {
+  public static Result<EmployerId> resolveEmployer(
+      EmployerMembershipPort memberships, Actor actor) {
     if (actor == null || actor.userAccountId() == null) {
       return Result.failure(JobPostingErrors.notEmployerMember());
     }

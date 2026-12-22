@@ -19,7 +19,9 @@ public interface JobPostingRepository {
 
   Result<Void> add(JobPosting posting);
 
-  /** Optimistic save; a lost race returns {@code JOB_POSTING_CONCURRENT_MODIFICATION} (Q-BC07-P07). */
+  /**
+   * Optimistic save; a lost race returns {@code JOB_POSTING_CONCURRENT_MODIFICATION} (Q-BC07-P07).
+   */
   Result<Void> save(JobPosting posting);
 
   Optional<JobPosting> findById(JobPostingId id);

@@ -53,9 +53,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * BC-07 REST API (package §12). Membership and ownership are checked by the handlers; the role
- * gate here only keeps other account types out. Every state-changing call answers with the
- * posting as it is after the call (and its ETag), read in a second step.
+ * BC-07 REST API (package §12). Membership and ownership are checked by the handlers; the role gate
+ * here only keeps other account types out. Every state-changing call answers with the posting as it
+ * is after the call (and its ETag), read in a second step.
  */
 @RestController
 @RequestMapping("/api/v1/job-postings")
@@ -85,8 +85,7 @@ public class JobPostingController {
         id -> URI.create("/api/v1/job-postings/" + id.value()),
         id -> {
           JobPostingDetailsView v = read(id);
-          return new JobPostingCreatedResponse(
-              id.value(), v.status(), v.version(), v.sourceType());
+          return new JobPostingCreatedResponse(id.value(), v.status(), v.version(), v.sourceType());
         });
   }
 
@@ -108,7 +107,9 @@ public class JobPostingController {
       statuses.add(parse(JobPostingStatus.class, s, "status"));
     }
     PostingSourceType sourceType =
-        source == null || source.isBlank() ? null : parse(PostingSourceType.class, source, "source");
+        source == null || source.isBlank()
+            ? null
+            : parse(PostingSourceType.class, source, "source");
     Result<Page<JobPostingSummaryView>> result =
         queries.ask(
             new ListJobPostingsQuery(currentUser.actor(), statuses, sourceType, page, size));
@@ -176,7 +177,8 @@ public class JobPostingController {
 
   @PutMapping("/{id}/visibility")
   @PreAuthorize(EMPLOYER)
-  public ResponseEntity<?> visibility(@PathVariable UUID id, @RequestBody VisibilityRequest request) {
+  public ResponseEntity<?> visibility(
+      @PathVariable UUID id, @RequestBody VisibilityRequest request) {
     if (request.type() == null) {
       throw new ResultFailureException(JobPostingErrors.validation("type", "must not be empty"));
     }
@@ -189,7 +191,8 @@ public class JobPostingController {
 
   @PutMapping("/{id}/deadline")
   @PreAuthorize(EMPLOYER)
-  public ResponseEntity<?> deadline(@PathVariable UUID id, @RequestBody ExtendDeadlineRequest request) {
+  public ResponseEntity<?> deadline(
+      @PathVariable UUID id, @RequestBody ExtendDeadlineRequest request) {
     if (request.newDeadline() == null) {
       throw new ResultFailureException(
           JobPostingErrors.validation("newDeadline", "must not be empty"));

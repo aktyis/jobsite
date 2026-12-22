@@ -36,8 +36,8 @@ import org.jobsite.jobposting.domain.model.JobPostingStatus;
 
 /**
  * The four {@code contracts.api} interfaces of BC-07 over the module's buses (K-47). An unexpected
- * failure of a reader query is an {@link IllegalStateException}; business failures of commands
- * stay {@link Result} failures.
+ * failure of a reader query is an {@link IllegalStateException}; business failures of commands stay
+ * {@link Result} failures.
  */
 public final class JobPostingFacade
     implements JobPostingReader,

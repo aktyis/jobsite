@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.Set;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-
 import org.jobsite.jobposting.domain.model.CodeType;
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.RetiredCodeFlag;
@@ -33,14 +32,14 @@ final class FlagRetiredCodesHandler implements CommandHandler<FlagRetiredCodesCo
       Set<RetiredCodeFlag> flags = new LinkedHashSet<>();
       posting
           .requiredSkills()
-          .forEach(
-              s -> {
-                if (task.skillCodes().contains(s.code().value())) {
-                  flags.add(
-                      new RetiredCodeFlag(CodeType.SKILL, s.code().value(), task.taxonomyVersion()));
-                }
-              });
-      if (posting.occupation() != null && task.occupationCodes().contains(posting.occupation().value())) {
+          .forEach(s -> {
+            if (task.skillCodes().contains(s.code().value())) {
+              flags.add(
+                  new RetiredCodeFlag(CodeType.SKILL, s.code().value(), task.taxonomyVersion()));
+            }
+          });
+      if (posting.occupation() != null
+          && task.occupationCodes().contains(posting.occupation().value())) {
         flags.add(
             new RetiredCodeFlag(
                 CodeType.OCCUPATION, posting.occupation().value(), task.taxonomyVersion()));

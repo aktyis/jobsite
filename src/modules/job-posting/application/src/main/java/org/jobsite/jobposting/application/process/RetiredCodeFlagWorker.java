@@ -20,10 +20,7 @@ public final class RetiredCodeFlagWorker {
   private final IdGenerator ids;
 
   public RetiredCodeFlagWorker(
-      CommandBus commands,
-      RetiredCodeFlagTaskRepository tasks,
-      int batch,
-      IdGenerator ids) {
+      CommandBus commands, RetiredCodeFlagTaskRepository tasks, int batch, IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.batch = batch;
@@ -36,7 +33,8 @@ public final class RetiredCodeFlagWorker {
     for (RetiredCodeFlagTask task : tasks.findBatch(batch)) {
       try {
         Result<Void> r =
-            commands.send(new FlagRetiredCodesCommand(task), MessageContext.system(ids.newUuid(), null));
+            commands.send(
+                new FlagRetiredCodesCommand(task), MessageContext.system(ids.newUuid(), null));
         if (r.isSuccess()) {
           done++;
         }

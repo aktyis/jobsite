@@ -3,7 +3,6 @@ package org.jobsite.jobposting.application.command;
 import java.util.List;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-
 import org.jobsite.jobposting.domain.model.JobPostingErrors;
 import org.jobsite.jobposting.domain.policy.SchemaOrgCompliance;
 
@@ -71,7 +70,8 @@ public final class CommandHandlers {
             RenewJobPostingCommand::actor,
             RenewJobPostingCommand::id,
             (p, c, who, t) ->
-                p.renew(c.newDeadline(), c.autoClose(), who, t.now(), t.today(), spec, d.taxonomy()),
+                p.renew(
+                    c.newDeadline(), c.autoClose(), who, t.now(), t.today(), spec, d.taxonomy()),
             d));
   }
 

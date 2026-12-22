@@ -63,7 +63,8 @@ public record JobPostingContent(
     Objects.requireNonNull(deadline, "deadline");
     Objects.requireNonNull(visibility, "visibility");
     requiredSkills = requiredSkills == null ? Set.of() : Set.copyOf(requiredSkills);
-    languageRequirements = languageRequirements == null ? Set.of() : Set.copyOf(languageRequirements);
+    languageRequirements =
+        languageRequirements == null ? Set.of() : Set.copyOf(languageRequirements);
   }
 
   // ------------------------------------------------------------------ employer form
@@ -230,7 +231,8 @@ public record JobPostingContent(
         new WorkFormat(arrangement, new Location(governorate, blank(locality) ? null : locality)));
   }
 
-  private static Result<GenderRequirement> gender(GenderRequirementType type, String justification) {
+  private static Result<GenderRequirement> gender(
+      GenderRequirementType type, String justification) {
     GenderRequirementType t = type == null ? GenderRequirementType.ANY : type;
     if (t == GenderRequirementType.ANY) {
       return Result.success(new GenderRequirement(t, null));
@@ -351,7 +353,8 @@ public record JobPostingContent(
     if (experience.isFailure()) {
       return Result.failure(experience.error());
     }
-    Result<SalaryRange> salary = salary(job.baseSalaryMin(), job.baseSalaryMax(), job.salaryCurrency());
+    Result<SalaryRange> salary =
+        salary(job.baseSalaryMin(), job.baseSalaryMax(), job.salaryCurrency());
     if (salary.isFailure()) {
       return Result.failure(salary.error());
     }
@@ -401,16 +404,46 @@ public record JobPostingContent(
 
   public JobPostingContent withDeadline(ApplicationDeadline next) {
     return new JobPostingContent(
-        title, titleLanguage, summary, summaryLanguage, occupation, requiredSkills, contractType,
-        educationLevel, experienceRange, workFormat, genderRequirement, headcount,
-        languageRequirements, salaryRange, next, visibility, externalLink, hiringOrganizationName);
+        title,
+        titleLanguage,
+        summary,
+        summaryLanguage,
+        occupation,
+        requiredSkills,
+        contractType,
+        educationLevel,
+        experienceRange,
+        workFormat,
+        genderRequirement,
+        headcount,
+        languageRequirements,
+        salaryRange,
+        next,
+        visibility,
+        externalLink,
+        hiringOrganizationName);
   }
 
   public JobPostingContent withVisibility(PostingVisibility next) {
     return new JobPostingContent(
-        title, titleLanguage, summary, summaryLanguage, occupation, requiredSkills, contractType,
-        educationLevel, experienceRange, workFormat, genderRequirement, headcount,
-        languageRequirements, salaryRange, deadline, next, externalLink, hiringOrganizationName);
+        title,
+        titleLanguage,
+        summary,
+        summaryLanguage,
+        occupation,
+        requiredSkills,
+        contractType,
+        educationLevel,
+        experienceRange,
+        workFormat,
+        genderRequirement,
+        headcount,
+        languageRequirements,
+        salaryRange,
+        deadline,
+        next,
+        externalLink,
+        hiringOrganizationName);
   }
 
   /** The §8.1 {@code changedFields} vocabulary: form fields that differ from {@code next}. */
@@ -475,8 +508,7 @@ public record JobPostingContent(
   }
 
   /** The Published Language view of this content (package §7 mapper), for one source. */
-  public CanonicalJobPosting toCanonical(
-      PostingSource source, java.time.LocalDate datePosted) {
+  public CanonicalJobPosting toCanonical(PostingSource source, java.time.LocalDate datePosted) {
     List<String> employment =
         contractType == null ? List.of() : List.of(EmploymentTypeMapping.toSchemaOrg(contractType));
     Location l = workFormat.location();

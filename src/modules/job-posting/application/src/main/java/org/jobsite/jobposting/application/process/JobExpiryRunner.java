@@ -51,9 +51,7 @@ public final class JobExpiryRunner {
     int expired = 0;
     while (true) {
       List<JobPostingId> due =
-          postings.findExpiryDue(today, batch).stream()
-              .filter(id -> !tried.contains(id))
-              .toList();
+          postings.findExpiryDue(today, batch).stream().filter(id -> !tried.contains(id)).toList();
       if (due.isEmpty()) {
         return expired;
       }
@@ -61,7 +59,8 @@ public final class JobExpiryRunner {
         tried.add(id);
         try {
           Result<Void> r =
-              commands.send(new ExpireJobPostingCommand(id), MessageContext.system(ids.newUuid(), null));
+              commands.send(
+                  new ExpireJobPostingCommand(id), MessageContext.system(ids.newUuid(), null));
           if (r.isSuccess()) {
             expired++;
           } else {

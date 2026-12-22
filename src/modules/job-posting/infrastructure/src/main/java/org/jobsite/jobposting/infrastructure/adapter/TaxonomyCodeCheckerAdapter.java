@@ -77,10 +77,7 @@ public final class TaxonomyCodeCheckerAdapter implements TaxonomyCodeChecker {
       return Optional.empty();
     }
     List<ReferenceItemView> items =
-        reader
-            .referenceList(key(kind), false)
-            .map(l -> l.items())
-            .orElse(List.of());
+        reader.referenceList(key(kind), false).map(l -> l.items()).orElse(List.of());
     return items.stream()
         .filter(i -> i.status() == TaxonomyItemStatus.ACTIVE && code.equals(i.code()))
         .findFirst();

@@ -3,7 +3,6 @@ package org.jobsite.jobposting.application.command;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-
 import org.jobsite.jobposting.domain.model.JobPosting;
 
 /**

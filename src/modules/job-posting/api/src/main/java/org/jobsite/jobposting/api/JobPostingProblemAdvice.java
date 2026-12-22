@@ -21,10 +21,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * BC-07 statuses beyond the kernel mapping (package §12): 422 for the business rules on the
- * content (compliance, deadlines, inactive codes), {@code violations[]} for the compliance
- * failure and {@code errors[]} for a validation failure. The field travels in the message: {@code
- * "<field>: reason"}, and the compliance fields after the last {@code ": "}.
+ * BC-07 statuses beyond the kernel mapping (package §12): 422 for the business rules on the content
+ * (compliance, deadlines, inactive codes), {@code violations[]} for the compliance failure and
+ * {@code errors[]} for a validation failure. The field travels in the message: {@code "<field>:
+ * reason"}, and the compliance fields after the last {@code ": "}.
  */
 @RestControllerAdvice(basePackageClasses = JobPostingApiConfiguration.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)

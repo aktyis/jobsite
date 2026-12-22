@@ -7,7 +7,9 @@ import org.jobsite.employer.contracts.api.EmployerMembershipReader;
 import org.jobsite.jobposting.domain.port.EmployerMembership;
 import org.jobsite.jobposting.domain.port.EmployerMembershipPort;
 
-/** BC-05 membership as the {@link EmployerMembershipPort}; ignores the employer status (Q-BC07-P19). */
+/**
+ * BC-05 membership as the {@link EmployerMembershipPort}; ignores the employer status (Q-BC07-P19).
+ */
 public final class EmployerMembershipAdapter implements EmployerMembershipPort {
 
   private final EmployerMembershipReader reader;

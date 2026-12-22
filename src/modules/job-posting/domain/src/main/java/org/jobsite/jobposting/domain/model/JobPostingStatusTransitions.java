@@ -14,7 +14,8 @@ public final class JobPostingStatusTransitions {
   }
 
   private static Set<StatusActorType> allowedActors(JobPostingStatus from, JobPostingStatus to) {
-    Set<StatusActorType> owner = EnumSet.of(StatusActorType.EMPLOYER, StatusActorType.PARTNER_IMPORT);
+    Set<StatusActorType> owner =
+        EnumSet.of(StatusActorType.EMPLOYER, StatusActorType.PARTNER_IMPORT);
     Set<StatusActorType> none = EnumSet.noneOf(StatusActorType.class);
     return switch (from) {
       case DRAFT ->

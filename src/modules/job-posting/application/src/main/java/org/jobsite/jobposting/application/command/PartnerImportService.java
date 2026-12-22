@@ -6,7 +6,6 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.buildingblocks.sharedkernel.schemaorg.CanonicalJobPosting;
-
 import org.jobsite.jobposting.domain.model.ExternalJobRef;
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.JobPostingContent;

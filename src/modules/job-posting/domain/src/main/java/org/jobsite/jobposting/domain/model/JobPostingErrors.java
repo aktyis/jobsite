@@ -29,7 +29,9 @@ public final class JobPostingErrors {
   public static final String PARTNER_POSTING_ARCHIVED = "JOB_POSTING_PARTNER_POSTING_ARCHIVED";
   public static final String UNSUPPORTED_GROUPING = "JOB_POSTING_UNSUPPORTED_GROUPING";
 
-  /** Separator between a field name and its rule in a message ({@code "title: must not be blank"}). */
+  /**
+   * Separator between a field name and its rule in a message ({@code "title: must not be blank"}).
+   */
   public static final String FIELD_SEPARATOR = ": ";
 
   private JobPostingErrors() {}
@@ -52,13 +54,16 @@ public final class JobPostingErrors {
 
   public static Error locationRequired() {
     return Error.validation(
-        LOCATION_REQUIRED, "location" + FIELD_SEPARATOR + "a physical or hybrid job needs a governorate.");
+        LOCATION_REQUIRED,
+        "location" + FIELD_SEPARATOR + "a physical or hybrid job needs a governorate.");
   }
 
   public static Error genderJustificationRequired() {
     return Error.validation(
         GENDER_JUSTIFICATION_REQUIRED,
-        "genderJustification" + FIELD_SEPARATOR + "a gender requirement needs a legal justification.");
+        "genderJustification"
+            + FIELD_SEPARATOR
+            + "a gender requirement needs a legal justification.");
   }
 
   public static Error invalidReferenceCode(String field) {
@@ -67,7 +72,8 @@ public final class JobPostingErrors {
   }
 
   public static Error suspendedLocked() {
-    return Error.invalidState(SUSPENDED_LOCKED, "The posting is suspended; only an admin can change it.");
+    return Error.invalidState(
+        SUSPENDED_LOCKED, "The posting is suspended; only an admin can change it.");
   }
 
   public static Error invalidTransition(JobPostingStatus from, String action) {
@@ -98,11 +104,13 @@ public final class JobPostingErrors {
 
   public static Error deadlineNotLater() {
     return Error.validation(
-        DEADLINE_NOT_LATER, "deadline" + FIELD_SEPARATOR + "must be later than the current deadline.");
+        DEADLINE_NOT_LATER,
+        "deadline" + FIELD_SEPARATOR + "must be later than the current deadline.");
   }
 
   public static Error deadlineNotPassed() {
-    return Error.invalidState(DEADLINE_NOT_PASSED, "The deadline has not passed or autoClose is off.");
+    return Error.invalidState(
+        DEADLINE_NOT_PASSED, "The deadline has not passed or autoClose is off.");
   }
 
   public static Error reasonRequired() {

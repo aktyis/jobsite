@@ -3,7 +3,6 @@ package org.jobsite.jobposting.application.query;
 import java.util.Comparator;
 import java.util.List;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
-import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.jobposting.contracts.api.JobPostingAdminSummary;
 import org.jobsite.jobposting.contracts.api.JobPostingStatusChangeView;
 import org.jobsite.jobposting.contracts.api.JobPostingView;
@@ -105,7 +104,8 @@ final class Views {
   static List<FlaggedCodeView> flags(JobPosting p) {
     return p.flaggedCodes().stream()
         .map(f -> new FlaggedCodeView(f.type().name(), f.code(), f.retiredIn().value()))
-        .sorted(Comparator.comparing(FlaggedCodeView::codeType).thenComparing(FlaggedCodeView::code))
+        .sorted(
+            Comparator.comparing(FlaggedCodeView::codeType).thenComparing(FlaggedCodeView::code))
         .toList();
   }
 

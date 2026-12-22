@@ -64,7 +64,11 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
 
   /** A new employer posting in DRAFT; history {@code null -> DRAFT}. No event. */
   public static JobPosting newDraft(
-      JobPostingId id, EmployerSource source, JobPostingContent content, StatusActor actor, Instant now) {
+      JobPostingId id,
+      EmployerSource source,
+      JobPostingContent content,
+      StatusActor actor,
+      Instant now) {
     JobPosting p =
         new JobPosting(id, 0L, source, content, JobPostingStatus.DRAFT, null, List.of(), Set.of());
     p.record(null, JobPostingStatus.DRAFT, now, actor, null, null);
@@ -73,7 +77,11 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
 
   /** A new partner posting, ACTIVE at once (history {@code null -> ACTIVE}); announces #22. */
   public static JobPosting newImported(
-      JobPostingId id, PartnerSource source, JobPostingContent content, StatusActor actor, Instant now) {
+      JobPostingId id,
+      PartnerSource source,
+      JobPostingContent content,
+      StatusActor actor,
+      Instant now) {
     JobPosting p =
         new JobPosting(id, 0L, source, content, JobPostingStatus.ACTIVE, now, List.of(), Set.of());
     p.record(null, JobPostingStatus.ACTIVE, now, actor, null, null);
@@ -152,7 +160,8 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
     if (!newDate.isAfter(content.deadline().date())) {
       return Result.failure(JobPostingErrors.deadlineNotLater());
     }
-    content = content.withDeadline(new ApplicationDeadline(newDate, content.deadline().autoClose()));
+    content =
+        content.withDeadline(new ApplicationDeadline(newDate, content.deadline().autoClose()));
     if (status == JobPostingStatus.ACTIVE || status == JobPostingStatus.PAUSED) {
       raise(new JobPostingEvent.DeadlineExtended(id(), newDate, now));
     }
@@ -315,8 +324,7 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
     if (!(source instanceof PartnerSource current)) {
       return Result.failure(JobPostingErrors.notOwner());
     }
-    ReimportDecision decision =
-        PartnerReimportPolicy.decide(status, next.deadline().date(), today);
+    ReimportDecision decision = PartnerReimportPolicy.decide(status, next.deadline().date(), today);
     if (decision == ReimportDecision.REJECT) {
       return Result.failure(JobPostingErrors.partnerPostingArchived());
     }
@@ -401,7 +409,8 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
 
   /** ACTIVE and PUBLIC (the BC-09/12 search precondition). */
   public boolean isSearchable() {
-    return status == JobPostingStatus.ACTIVE && content.visibility().type() == VisibilityType.PUBLIC;
+    return status == JobPostingStatus.ACTIVE
+        && content.visibility().type() == VisibilityType.PUBLIC;
   }
 
   /** The date of the first publication in the platform zone; null while never published. */
@@ -467,14 +476,17 @@ public final class JobPosting extends AggregateRoot<JobPostingId> {
       JobPostingContent candidate, LocalDate datePosted, SchemaOrgCompliance spec) {
     ComplianceResult r =
         spec.check(candidate.toCanonical(source, datePosted), ComplianceContext.EMPLOYER_SOURCE);
-    return r.compliant() ? Result.success() : Result.failure(JobPostingErrors.noncompliant(r.fields()));
+    return r.compliant()
+        ? Result.success()
+        : Result.failure(JobPostingErrors.noncompliant(r.fields()));
   }
 
   private static Result<Void> checkActiveCodes(JobPostingContent c, TaxonomyCodeChecker checker) {
     Set<SkillCode> codes = new LinkedHashSet<>();
     c.requiredSkills().forEach(s -> codes.add(s.code()));
     boolean inactiveSkill = !codes.isEmpty() && !checker.inactiveSkillCodes(codes).isEmpty();
-    boolean inactiveOccupation = c.occupation() != null && !checker.isActiveOccupation(c.occupation());
+    boolean inactiveOccupation =
+        c.occupation() != null && !checker.isActiveOccupation(c.occupation());
     if (inactiveSkill || inactiveOccupation) {
       return Result.failure(JobPostingErrors.inactiveTaxonomyCode());
     }
