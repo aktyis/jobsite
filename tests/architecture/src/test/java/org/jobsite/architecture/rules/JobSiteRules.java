@@ -44,6 +44,9 @@ import java.util.function.Predicate;
  * over the modules of a {@link Scope}, so modules enabled later are covered without changes, and
  * every rule allows an empty subject set so the skeleton (no classes yet) passes.
  *
+ * <p>R26 (staff-only contracts) was added by the human at G-W2 (questions.md §Q P3-BC05-ARCH-ROLE,
+ * option A).
+ *
  * <p>The migration rules R22/R23 scan files and live in {@link MigrationRules}. R24 needs a
  * migrated database and is not a static rule.
  */
@@ -113,6 +116,9 @@ public final class JobSiteRules {
   /** R25: simple names reserved for {@code jobseekerprofile.contracts.events}. */
   static final Set<String> SEEKER_PURGE_NAMES = Set.of("SeekerDataPurged", "PurgeContext");
 
+  /** R26: module whose classes may call staff-only contracts (it checks the staff role). */
+  static final String STAFF_CALLER_MODULE = "backoffice";
+
   /** §3.1: allowed sub-packages per layer. */
   static final Map<String, Set<String>> SUB_PACKAGES =
       Map.of(
@@ -157,6 +163,7 @@ public final class JobSiteRules {
     r.put("R20", r20NoFieldInjection());
     r.put("R21", r21HandlersLiveInApplication());
     r.put("R25", r25SharedTypesDefinedOnce());
+    r.put("R26", r26StaffOnlyContractsOnlyFromBackOffice());
     r.put("N01", n01PackageStructure());
     r.put("N02", n02DomainEventsInDomainEvent());
     r.put("N03", n03HandlerNames());
@@ -959,6 +966,48 @@ public final class JobSiteRules {
                   return Optional.empty();
                 }))
         .because("Foundations §4 R25")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * R26: a {@code @StaffOnly} type (kernel {@code buildingblocks.contracts.StaffOnly}) is used only
+   * by the back-office module, which checks the staff role before it calls, by the module that owns
+   * the type, and by the host composition root (package BC-05 App. C.3; questions.md §Q
+   * P3-BC05-ARCH-ROLE).
+   */
+  public ArchRule r26StaffOnlyContractsOnlyFromBackOffice() {
+    String staffOnly = s.kernelType("contracts", "StaffOnly");
+    return classes()
+        .that(describe("are outside the host", c -> !s.inHost(c)))
+        .should(
+            new ArchCondition<JavaClass>(
+                "not depend on a @StaffOnly type unless in module "
+                    + STAFF_CALLER_MODULE
+                    + " or the module that owns the type") {
+              @Override
+              public void check(JavaClass o, ConditionEvents events) {
+                for (Dependency d : o.getDirectDependenciesFromSelf()) {
+                  JavaClass t = d.getTargetClass().getBaseComponentType();
+                  if (t.isPrimitive()
+                      || !t.isAnnotatedWith(staffOnly)
+                      || s.sameModule(o, t)
+                      || s.moduleOf(o).filter(STAFF_CALLER_MODULE::equals).isPresent()) {
+                    continue;
+                  }
+                  violated(
+                      events,
+                      d,
+                      o.getName()
+                          + " depends on @StaffOnly type "
+                          + t.getName()
+                          + " outside module "
+                          + STAFF_CALLER_MODULE
+                          + ": "
+                          + d.getDescription());
+                }
+              }
+            })
+        .because("BC-05 package App. C.3: the back-office module checks the staff role")
         .allowEmptyShould(true);
   }
 

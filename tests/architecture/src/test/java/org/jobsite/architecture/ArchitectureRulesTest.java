@@ -173,6 +173,11 @@ class ArchitectureRulesTest {
     rules.r25SharedTypesDefinedOnce().check(production);
   }
 
+  @Test
+  void R26_staff_only_contracts_only_from_back_office() {
+    rules.r26StaffOnlyContractsOnlyFromBackOffice().check(production);
+  }
+
   // ---------------------------------------------------------------- §3 naming
 
   @Test
