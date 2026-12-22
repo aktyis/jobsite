@@ -216,3 +216,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 merged wave-2 deploy 2acd2fc (gate system, smoke BC-04/05/06); orchestrator clean-worktree verify: GATE system PASS (20/20), POSTGRES_PORT=55432 compose up + GATE smoke PASS (8 checks), stack down. Note: first smoke attempt void (compose failed on :5432, smoke hit a leftover stack) - export POSTGRES_PORT for compose too.
 - 2026-12-22 BC-04 mutation gap loop 1 merged 391f703 (18 unit test files, no prod change); orchestrator clean-worktree verify: gate all BC-04 PASS, mutation BC-04 PASS 969/1011 (95.8%; 24 survived, 18 no coverage); → mutation audit loop 2
 - 2026-12-22 BC-04 mutation audit loop 2: APPROVE (0 GAP, 17 EQUIV, 25 ACCEPTABLE). BC-04 DONE (969/1011, 95.8%). Wave 2 modules all DONE.
+- 2026-12-22 Phase 4 wave 2 complete; whole-build gate all PASS @99af0b5; wave-2.report.md written; awaiting human gate G-W2
