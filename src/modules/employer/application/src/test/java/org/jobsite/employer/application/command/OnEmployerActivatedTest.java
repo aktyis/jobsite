@@ -75,4 +75,27 @@ class OnEmployerActivatedTest {
     assertThat(handler.handle(event()).isSuccess()).isTrue();
     assertThat(requests.byId).containsOnlyKeys(closed.id());
   }
+
+  @Test
+  void aConcurrentDeliveryThatLosesTheInsertRaceSucceeds() {
+    requests.hideFromReads = true;
+    requests.failAdd = org.jobsite.employer.domain.model.EmployerErrors.verificationOpenExists();
+
+    org.jobsite.buildingblocks.domain.Result<Void> r = handler.handle(event());
+
+    assertThat(r).isNotNull();
+    assertThat(r.isSuccess()).isTrue();
+  }
+
+  @Test
+  void anyOtherInsertFailureIsReturnedForARetry() {
+    org.jobsite.buildingblocks.domain.Error down =
+        org.jobsite.buildingblocks.domain.Error.unavailable("EMPLOYER_STORE_DOWN", "down");
+    requests.failAdd = down;
+
+    org.jobsite.buildingblocks.domain.Result<Void> r = handler.handle(event());
+
+    assertThat(r.isFailure()).isTrue();
+    assertThat(r.error()).isEqualTo(down);
+  }
 }

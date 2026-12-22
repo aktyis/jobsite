@@ -33,7 +33,7 @@ class FieldLimitsTest {
   }
 
   @Test
-  void theLimitsMatchThePackageColumns() {
+  void theVarcharLimitsMatchTheMigrationColumns() {
     assertThat(
             new int[] {
               FieldLimits.NAME,
@@ -48,7 +48,7 @@ class FieldLimitsTest {
               FieldLimits.STATUS_REASON,
               FieldLimits.DECISION_REASON
             })
-        .containsExactly(200, 200, 5000, 64, 32, 64, 128, 256, 2048, 500, 1000);
+        .containsExactly(200, 200, 5000, 100, 100, 100, 100, 300, 2048, 500, 1000);
   }
 
   @Test
@@ -57,9 +57,9 @@ class FieldLimitsTest {
             FieldLimits.checkProfile(
                     chars(200),
                     new UserText(chars(5000), Language.EN),
-                    chars(64),
-                    chars(32),
-                    new Address(chars(64), chars(128), chars(256)),
+                    chars(100),
+                    chars(100),
+                    new Address(chars(100), chars(100), chars(300)),
                     URI.create("https://a.test/" + chars(2048 - 15)))
                 .isSuccess())
         .isTrue();
@@ -81,18 +81,35 @@ class FieldLimitsTest {
     String name = field.equals("name") ? chars(201) : "Acme";
     UserText description =
         new UserText(field.equals("description") ? chars(5001) : "ok", Language.EN);
-    String industry = field.equals("industry") ? chars(65) : "IT";
-    String size = field.equals("companySize") ? chars(33) : "S";
+    String industry = field.equals("industry") ? chars(101) : "IT";
+    String size = field.equals("companySize") ? chars(101) : "S";
     Address address =
         new Address(
-            field.equals("governorate") ? chars(65) : "Gaza",
-            field.equals("locality") ? chars(129) : "Rimal",
-            field.equals("addressLine") ? chars(257) : "Street 1");
+            field.equals("governorate") ? chars(101) : "Gaza",
+            field.equals("locality") ? chars(101) : "Rimal",
+            field.equals("addressLine") ? chars(301) : "Street 1");
     URI website =
         URI.create("https://a.test/" + (field.equals("website") ? chars(2048 - 14) : "x"));
 
     assertInvalid(
         FieldLimits.checkProfile(name, description, industry, size, address, website), field);
+  }
+
+  @Test
+  void addressPartsAreTrimmedSoTheCheckedLengthIsTheStoredLength() {
+    Address padded =
+        new Address("  " + chars(100) + "  ", " " + chars(100) + " ", "\t" + chars(300));
+
+    assertThat(padded.governorate()).hasSize(100);
+    assertThat(padded.locality()).hasSize(100);
+    assertThat(padded.line()).hasSize(300);
+    assertThat(FieldLimits.checkProfile(null, null, null, null, padded, null).isSuccess()).isTrue();
+    assertThat(new Address(null, null, null)).isEqualTo(new Address(null, null, null));
+    assertThat(new Address(null, null, null).locality()).isNull();
+    assertInvalid(
+        FieldLimits.checkProfile(
+            null, null, null, null, new Address(null, " " + chars(101), null), null),
+        "locality");
   }
 
   @Test
