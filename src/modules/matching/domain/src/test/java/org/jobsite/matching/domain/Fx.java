@@ -136,4 +136,20 @@ public final class Fx {
         "test",
         null);
   }
+
+  public static org.jobsite.matching.domain.model.Match match(
+      int seeker, int job, int overall, org.jobsite.matching.domain.model.MatchThreshold t) {
+    return org.jobsite.matching.domain.model.Match.compute(
+        new org.jobsite.matching.domain.model.MatchId(seeker(seeker), job(job)),
+        employer(1),
+        result(overall, stamp(1, 1, 0, 1)),
+        t,
+        T0);
+  }
+
+  public static org.jobsite.matching.domain.model.JobMatchingView recommendableJob(int job) {
+    return org.jobsite.matching.domain.model.JobMatchingView.unpublished(job(job), T0)
+        .published(employer(1), T0)
+        .withProfile(emptyJob(), 1, employer(1), T0);
+  }
 }
