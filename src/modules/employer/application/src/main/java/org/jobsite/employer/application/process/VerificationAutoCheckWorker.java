@@ -1,5 +1,6 @@
 package org.jobsite.employer.application.process;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandBus;
@@ -26,12 +27,14 @@ public final class VerificationAutoCheckWorker {
   private final CommandBus commands;
   private final AutomaticVerificationService service;
   private final IdGenerator ids;
+  private final Clock clock;
 
   public VerificationAutoCheckWorker(
-      CommandBus commands, AutomaticVerificationService service, IdGenerator ids) {
+      CommandBus commands, AutomaticVerificationService service, IdGenerator ids, Clock clock) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.service = Objects.requireNonNull(service, "service");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   /** One batch; returns the number of requests whose result was recorded. */
@@ -44,6 +47,14 @@ public final class VerificationAutoCheckWorker {
     }
     int recorded = 0;
     for (ClaimedAutoCheck c : claimed.value()) {
+      if (!clock.instant().isBefore(c.leaseUntil())) {
+        // A slow batch outlived the lease: another run may hold it now (review S2).
+        LOG.log(
+            System.Logger.Level.INFO,
+            "auto-check of request {0} skipped: lease expired",
+            c.requestId().value());
+        continue;
+      }
       try {
         RegistryCheckResult result = service.check(c.companyIdentity(), c.mobile());
         Result<?> r =

@@ -1,5 +1,6 @@
 package org.jobsite.employer.application.command;
 
+import java.time.Instant;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.employer.domain.model.CompanyIdentity;
 import org.jobsite.employer.domain.model.MobileNumber;
@@ -10,4 +11,5 @@ public record ClaimedAutoCheck(
     VerificationRequestId requestId,
     EmployerId employerId,
     CompanyIdentity companyIdentity,
-    MobileNumber mobile) {}
+    MobileNumber mobile,
+    Instant leaseUntil) {}

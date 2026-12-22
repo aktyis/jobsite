@@ -8,7 +8,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Bounded daemon pool for the government registry calls (Q-BC05-P10); deliberately not a {@code
- * java.util.concurrent.Executor} bean, so Spring's default task executor is unaffected.
+ * java.util.concurrent.Executor} bean, so Spring's default task executor is unaffected. A full
+ * queue rejects (AbortPolicy): the call is then {@code UNAVAILABLE} and never runs on the scheduler
+ * thread. Phase 4: a real registry adapter must set connect/read timeouts no longer than {@code
+ * jobsite.employer.verification.registry-timeout}.
  */
 public final class RegistryExecutor implements AutoCloseable {
 
@@ -28,7 +31,7 @@ public final class RegistryExecutor implements AutoCloseable {
               t.setDaemon(true);
               return t;
             },
-            new ThreadPoolExecutor.CallerRunsPolicy());
+            new ThreadPoolExecutor.AbortPolicy());
     this.pool.allowCoreThreadTimeOut(true);
   }
 

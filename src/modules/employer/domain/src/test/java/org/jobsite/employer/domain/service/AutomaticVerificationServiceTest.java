@@ -143,4 +143,46 @@ class AutomaticVerificationServiceTest {
     assertThat(r.vatNumber()).isEqualTo(CheckOutcome.UNAVAILABLE);
     assertThat(r.mobile()).isEqualTo(CheckOutcome.MATCH);
   }
+
+  @Test
+  void aSaturatedExecutorGivesUnavailableWithoutRunningOnTheCaller() {
+    Registry registry = new Registry(CheckOutcome.MATCH, false);
+    java.util.concurrent.Executor rejecting =
+        task -> {
+          throw new java.util.concurrent.RejectedExecutionException("full");
+        };
+    AutomaticVerificationService service =
+        new AutomaticVerificationService(registry, rejecting, Duration.ofSeconds(3), clock);
+
+    RegistryCheckResult r = service.check(Employers.identity("C-500"), mobile);
+
+    assertThat(registry.calls).isEmpty();
+    assertThat(r.registrationNumber()).isEqualTo(CheckOutcome.UNAVAILABLE);
+    assertThat(r.vatNumber()).isEqualTo(CheckOutcome.UNAVAILABLE);
+    assertThat(r.mobile()).isEqualTo(CheckOutcome.UNAVAILABLE);
+  }
+
+  @Test
+  void aTimedOutCallIsInterruptedSoItsThreadIsFreed() throws Exception {
+    CountDownLatch interrupted = new CountDownLatch(1);
+    Registry registry =
+        new Registry(CheckOutcome.MATCH, false) {
+          @Override
+          public CheckOutcome checkMobile(CompanyId companyId, MobileNumber m) {
+            try {
+              Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+              interrupted.countDown();
+            }
+            return CheckOutcome.MATCH;
+          }
+        };
+    AutomaticVerificationService service =
+        new AutomaticVerificationService(registry, pool, Duration.ofMillis(100), clock);
+
+    RegistryCheckResult r = service.check(Employers.identity("C-600"), mobile);
+
+    assertThat(r.mobile()).isEqualTo(CheckOutcome.UNAVAILABLE);
+    assertThat(interrupted.await(2, TimeUnit.SECONDS)).isTrue();
+  }
 }
