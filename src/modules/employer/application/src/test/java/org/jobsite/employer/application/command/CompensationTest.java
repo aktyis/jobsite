@@ -40,6 +40,7 @@ class CompensationTest {
   static final class Store implements DocumentStore {
     final List<DocumentId> stored = new ArrayList<>();
     final List<DocumentId> deleted = new ArrayList<>();
+    RuntimeException throwOnRules;
 
     @Override
     public Result<DocumentId> store(
@@ -72,6 +73,9 @@ class CompensationTest {
 
     @Override
     public UploadRules uploadRules(CompanyFilePurpose purpose) {
+      if (throwOnRules != null) {
+        throw throwOnRules;
+      }
       return new UploadRules(List.of("image/png", "application/pdf"), 1024);
     }
   }
