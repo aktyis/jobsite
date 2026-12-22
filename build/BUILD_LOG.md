@@ -284,3 +284,11 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-11 designer fixes committed 220c079 (5B/6S/5N); re-audit dispatched
 - 2026-12-23 BC-11 re-audit round 2 REQUEST_CHANGES (B6 frozen-clock vs now() in RecalculationIT, ee03258); designer fixing; then orchestrator verifies gates and locks (auditor: B1-B5 verified)
 - 2026-12-23 BC-11 tests locked (55 files; 651f044) after B6 fix; merged to main; BC-11 builder started
+- 2026-12-23 02:17 status: BC-11 builder active (domain core 71e3584 committed, application in progress)
+- 2026-12-23 02:33 status: BC-11 builder active (application layer c67c023, R14 refactor 7e05960; infra in progress)
+- 2026-12-23 02:35 BC-11 builder was stopped by user (79/81 acceptance, 16 files uncommitted); human chose resume; builder resumed via SendMessage
+- 2026-12-23 02:36 old builder could not be resumed (stopped); human explicitly asked to resume, so a NEW builder agent was started in the same worktree bc11-matching
+- 2026-12-23 02:49 status: new BC-11 builder a13892fdd19b73f9e active (infra eb10472, REST 4564764 committed; tree clean; unit tests + gates next)
+- 2026-12-23 03:05 status: BC-11 builder active (domain unit tests 99279eb, host-composition IT + adapter tests 17242c1, arch fixes); tree clean
+- 2026-12-23 03:21 status: BC-11 builder active (more domain unit tests 291fe7a); tree clean; log 03:18
+- 2026-12-23 BC-11 builder done (tree clean): build/arch/unit/locked/mutation PASS (84%, 1162/1379); integration 47/48 (locked-test defect AggregateRoundTripIT verified vs package §10.1); human approved unlock (P3-BC11-UNLOCK); test-designer + code-reviewer + architect dispatched in parallel
