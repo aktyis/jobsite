@@ -227,3 +227,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 orchestrator clean-worktree verify of kernel-w3 merged with main (5b94ffe): unit/integration KERNEL PASS, arch PASS, all BC-01..06 PASS, system 20/20. Merge to main after the review fix loop.
 - 2026-12-22 kernel W3 merged 514c7f3; orchestrator clean-worktree verify: gate all PASS, system 20/20
 - 2026-12-22 BC-06 non-TX adoption merged (676324e); orchestrator verify: all BC-06 PASS, mutation 459/480 (95.6%)
+- 2026-12-22 BC-08 red tests 6e8bfd7 (67 acc + 43 IT, trace complete); test audit APPROVE (0 B / 3 S / 8 N); S-2, S-3 → test-designer before lock; S-1 → builder S6 brief
