@@ -292,3 +292,8 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 03:05 status: BC-11 builder active (domain unit tests 99279eb, host-composition IT + adapter tests 17242c1, arch fixes); tree clean
 - 2026-12-23 03:21 status: BC-11 builder active (more domain unit tests 291fe7a); tree clean; log 03:18
 - 2026-12-23 BC-11 builder done (tree clean): build/arch/unit/locked/mutation PASS (84%, 1162/1379); integration 47/48 (locked-test defect AggregateRoundTripIT verified vs package §10.1); human approved unlock (P3-BC11-UNLOCK); test-designer + code-reviewer + architect dispatched in parallel
+- 2026-12-23 05:13 status: BC-11 test-designer (unlock fix), code-reviewer and architect all active (logs 05:13); builder done earlier
+- 2026-12-23 BC-11 unlock fix done (c0d44c5; integration/arch/lock/locked PASS per designer; adds weeklyRecommendationRoundTrip => 49 IT expected); auditor re-check dispatched
+- 2026-12-23 BC-11 reviews: arch 0 module B/5S (+B1 host import, B2 stand-in unlock for integration), code 0B/6S/~12N; unlock recheck APPROVE (f243978); fix loop 1 sent to builder
+- 2026-12-23 05:35 status: BC-11 builder on fix loop 1 (091c8b5 review fixes, then mutation-gap tests through 4356c4f); active, log 05:34
+- 2026-12-23 BC-11 fix loop 1 done, verified in worktree: locked, arch, gate all PASS; mutation 1227/1390 (88%). Merging build/bc11-matching to main. Deferrals P3-BC11-DEFER.
