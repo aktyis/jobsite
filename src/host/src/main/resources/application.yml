@@ -60,6 +60,15 @@ jobsite:
       inbox-payload-days: 14
       interval: 1h
       batch-size: 1000
+  # BC-10 activity-tracking (package §11, P3-BC10-DEFAULTS). UTC cron expressions, "-" disables.
+  # Default retention for non-business records is jobsite.retention.activity-days (365 in code);
+  # per-type overrides (ISO-8601) go under retention.<ACTIVITY_TYPE>, signal weights under
+  # signal-weights.<SIGNAL_TYPE>. Business records are never purged by retention.
+  activity:
+    purge-cron: "0 0 2 * * *"
+    partition-cron: "0 0 1 * * *" # monthly partitions; also runs once at start-up
+    purge-batch-size: 5000
+    partitions-ahead: 2
   opensearch:
     url: http://localhost:9200
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
