@@ -262,3 +262,7 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-22 BC-09 designer fixes committed febf144 (2B/5S done); re-audit dispatched
 - 2026-12-22 BC-09 re-audit round 2 REQUEST_CHANGES (R2-B1 IT state leakage, 8e1339d); designer fixing; auditor says gate rerun suffices after fix
 - 2026-12-22 BC-09 tests locked (47 files; fcacd62) after R2-B1 fix; merged to main; BC-09 builder started
+- 2026-12-22 23:07 status: BC-10 builder active (domain+application committed f5f4443, acceptance green; infra uncommitted); BC-09 builder active, reading. Tests for both locked; no stalls
+- 2026-12-22 BC-10 builder done (1308d06, 23ee437, f5f4443): orchestrator verified locked/arch/all PASS; mutation 243/309 (78%); conflict: SeekerPurgeIT.lateEventsAreDropped vs #37 outbox rows (builder deletes kernel outbox rows via SQL) -> ruling asked of architect; code-reviewer + architect dispatched
+- 2026-12-22 BC-10 reviews: arch 2 integration blockers (B1 host import, B2 UpstreamStandIns ACT duplicate descriptor, needs test unlock) + outbox delete accepted w/ refactor; code 0B/4S/5N + @StaffOnly on PurgeRunReader owed by architect (Q-BC10-P12); fix loop dispatched
+- 2026-12-22 BC-10 fix loop 1 done (ac76e2a): orchestrator verified locked/arch/all PASS, mutation 249/314 (79%); merged to main; deferrals P3-BC10-OUTBOX/INTEG/MUT
