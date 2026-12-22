@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.CodeType;
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.RetiredCodeFlag;
@@ -14,9 +14,9 @@ import org.jobsite.jobposting.domain.model.RetiredCodeFlagTask;
 /** Flags the retired codes one posting still uses, then deletes the task (Q-BC07-P05). No event. */
 final class FlagRetiredCodesHandler implements CommandHandler<FlagRetiredCodesCommand, Void> {
 
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
 
-  FlagRetiredCodesHandler(JobPostingDependencies deps) {
+  FlagRetiredCodesHandler(CommandDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
   }
 

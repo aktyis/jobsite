@@ -11,7 +11,6 @@ import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-import org.jobsite.jobposting.application.JobPostingSettings;
 import org.jobsite.jobposting.application.command.ExpireJobPostingCommand;
 import org.jobsite.jobposting.domain.repository.JobPostingRepository;
 
@@ -25,31 +24,34 @@ public final class JobExpiryRunner {
 
   private final CommandBus commands;
   private final JobPostingRepository postings;
-  private final JobPostingSettings settings;
+  private final int batch;
+  private final java.time.ZoneId zone;
   private final Clock clock;
   private final IdGenerator ids;
 
   public JobExpiryRunner(
       CommandBus commands,
       JobPostingRepository postings,
-      JobPostingSettings settings,
+      java.time.ZoneId zone,
+      int batch,
       Clock clock,
       IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.postings = Objects.requireNonNull(postings, "postings");
-    this.settings = Objects.requireNonNull(settings, "settings");
+    this.batch = batch;
+    this.zone = Objects.requireNonNull(zone, "zone");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.ids = Objects.requireNonNull(ids, "ids");
   }
 
   /** Expires every due posting; returns how many were expired. */
   public int runOnce() {
-    LocalDate today = LocalDate.ofInstant(clock.instant(), settings.zone());
+    LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
     Set<JobPostingId> tried = new HashSet<>();
     int expired = 0;
     while (true) {
       List<JobPostingId> due =
-          postings.findExpiryDue(today, settings.expiryBatch()).stream()
+          postings.findExpiryDue(today, batch).stream()
               .filter(id -> !tried.contains(id))
               .toList();
       if (due.isEmpty()) {

@@ -13,17 +13,17 @@ import org.jobsite.partnerintegration.contracts.events.JobImportedFromPartner;
  * records the event REJECTED (KF-2) with {@code "CODE: message"}; this class also counts it
  * (G-XQ-41) and logs one WARN with ids and the code only, never advert text or the source name.
  */
-public final class JobImportedFromPartnerSubscriber
+public final class OnJobImportedFromPartner
     implements IntegrationEventHandler<JobImportedFromPartner> {
 
   public static final String NAME = "job-posting.JobImportedFromPartnerSubscriber";
   private static final System.Logger LOG =
-      System.getLogger(JobImportedFromPartnerSubscriber.class.getName());
+      System.getLogger(OnJobImportedFromPartner.class.getName());
 
   private final PartnerImportService importer;
   private final ImportRejectionMetrics metrics;
 
-  public JobImportedFromPartnerSubscriber(
+  public OnJobImportedFromPartner(
       PartnerImportService importer, ImportRejectionMetrics metrics) {
     this.importer = Objects.requireNonNull(importer, "importer");
     this.metrics = Objects.requireNonNull(metrics, "metrics");

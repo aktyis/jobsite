@@ -6,7 +6,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.buildingblocks.sharedkernel.schemaorg.CanonicalJobPosting;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.ExternalJobRef;
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.JobPostingContent;
@@ -23,11 +23,11 @@ import org.jobsite.jobposting.domain.service.JobPostingFactory;
  */
 public final class PartnerImportService {
 
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
   private final JobPostingFactory factory = new JobPostingFactory();
   private final SchemaOrgCompliance spec = new SchemaOrgCompliance();
 
-  public PartnerImportService(JobPostingDependencies deps) {
+  public PartnerImportService(CommandDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
   }
 
@@ -51,7 +51,7 @@ public final class PartnerImportService {
     }
     ExternalJobRef ref = new ExternalJobRef(externalJobRef);
     SourceAttribution attribution = new SourceAttribution(sourceName, backlink);
-    CommandTime time = CommandTime.of(d.clock(), d.settings());
+    CommandTime time = CommandTime.of(d.clock(), d.zone());
     JobPosting existing = d.postings().findByPartnerRef(partnerId, ref).orElse(null);
     if (existing == null) {
       Result<JobPosting> created =

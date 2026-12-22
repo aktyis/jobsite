@@ -3,7 +3,7 @@ package org.jobsite.jobposting.application.command;
 import java.util.List;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.JobPostingErrors;
 import org.jobsite.jobposting.domain.policy.SchemaOrgCompliance;
 
@@ -12,11 +12,11 @@ public final class CommandHandlers {
 
   private CommandHandlers() {}
 
-  public static CommandHandler<?, ?> create(JobPostingDependencies d) {
+  public static CommandHandler<?, ?> create(CommandDependencies d) {
     return new CreateJobPostingHandler(d);
   }
 
-  public static List<CommandHandler<?, ?>> owner(JobPostingDependencies d) {
+  public static List<CommandHandler<?, ?>> owner(CommandDependencies d) {
     SchemaOrgCompliance spec = new SchemaOrgCompliance();
     return List.of(
         new OwnerCommandHandler<>(
@@ -75,7 +75,7 @@ public final class CommandHandlers {
             d));
   }
 
-  public static List<CommandHandler<?, ?>> system(JobPostingDependencies d) {
+  public static List<CommandHandler<?, ?>> system(CommandDependencies d) {
     return List.of(
         new SystemCommandHandler<>(
             ExpireJobPostingCommand.class,

@@ -7,7 +7,6 @@ import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-import org.jobsite.jobposting.application.JobPostingSettings;
 import org.jobsite.jobposting.application.command.PauseForEmployerDeactivationCommand;
 import org.jobsite.jobposting.domain.repository.EmployerPauseTaskRepository;
 
@@ -24,24 +23,24 @@ public final class EmployerPostingPauseWorker {
 
   private final CommandBus commands;
   private final EmployerPauseTaskRepository tasks;
-  private final JobPostingSettings settings;
+  private final int batch;
   private final IdGenerator ids;
 
   public EmployerPostingPauseWorker(
       CommandBus commands,
       EmployerPauseTaskRepository tasks,
-      JobPostingSettings settings,
+      int batch,
       IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.tasks = Objects.requireNonNull(tasks, "tasks");
-    this.settings = Objects.requireNonNull(settings, "settings");
+    this.batch = batch;
     this.ids = Objects.requireNonNull(ids, "ids");
   }
 
   /** One batch; returns the number of tasks processed successfully. */
   public int runOnce() {
     int done = 0;
-    List<JobPostingId> pending = tasks.findPending(settings.pauseBatch());
+    List<JobPostingId> pending = tasks.findPending(batch);
     for (JobPostingId id : pending) {
       boolean ok;
       try {

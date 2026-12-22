@@ -5,7 +5,7 @@ import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.StatusActor;
 import org.jobsite.jobposting.domain.service.JobPostingFactory;
@@ -13,10 +13,10 @@ import org.jobsite.jobposting.domain.service.JobPostingFactory;
 /** Creates a DRAFT for the actor's employer; no event (package §10). */
 final class CreateJobPostingHandler implements CommandHandler<CreateJobPostingCommand, JobPostingId> {
 
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
   private final JobPostingFactory factory = new JobPostingFactory();
 
-  CreateJobPostingHandler(JobPostingDependencies deps) {
+  CreateJobPostingHandler(CommandDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
   }
 

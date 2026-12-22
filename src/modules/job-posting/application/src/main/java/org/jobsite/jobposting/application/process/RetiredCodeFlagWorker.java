@@ -5,7 +5,6 @@ import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.jobposting.application.JobPostingSettings;
 import org.jobsite.jobposting.application.command.FlagRetiredCodesCommand;
 import org.jobsite.jobposting.domain.model.RetiredCodeFlagTask;
 import org.jobsite.jobposting.domain.repository.RetiredCodeFlagTaskRepository;
@@ -17,24 +16,24 @@ public final class RetiredCodeFlagWorker {
 
   private final CommandBus commands;
   private final RetiredCodeFlagTaskRepository tasks;
-  private final JobPostingSettings settings;
+  private final int batch;
   private final IdGenerator ids;
 
   public RetiredCodeFlagWorker(
       CommandBus commands,
       RetiredCodeFlagTaskRepository tasks,
-      JobPostingSettings settings,
+      int batch,
       IdGenerator ids) {
     this.commands = Objects.requireNonNull(commands, "commands");
     this.tasks = Objects.requireNonNull(tasks, "tasks");
-    this.settings = Objects.requireNonNull(settings, "settings");
+    this.batch = batch;
     this.ids = Objects.requireNonNull(ids, "ids");
   }
 
   /** One batch; returns the number of tasks processed successfully. */
   public int runOnce() {
     int done = 0;
-    for (RetiredCodeFlagTask task : tasks.findBatch(settings.retiredCodeFlagBatch())) {
+    for (RetiredCodeFlagTask task : tasks.findBatch(batch)) {
       try {
         Result<Void> r =
             commands.send(new FlagRetiredCodesCommand(task), MessageContext.system(ids.newUuid(), null));

@@ -20,14 +20,14 @@ import org.jobsite.taxonomy.contracts.events.TaxonomyUpdated;
  * #36 TaxonomyUpdated: records one flag task per posting that uses a SKILL or OCCUPATION code
  * retired in the release (Q-BC07-P05); the flagging itself is the worker's job.
  */
-public final class TaxonomyUpdatedSubscriber implements IntegrationEventHandler<TaxonomyUpdated> {
+public final class OnTaxonomyUpdated implements IntegrationEventHandler<TaxonomyUpdated> {
 
   public static final String NAME = "job-posting.TaxonomyUpdatedSubscriber";
 
   private final JobPostingRepository postings;
   private final RetiredCodeFlagTaskRepository tasks;
 
-  public TaxonomyUpdatedSubscriber(JobPostingRepository postings, RetiredCodeFlagTaskRepository tasks) {
+  public OnTaxonomyUpdated(JobPostingRepository postings, RetiredCodeFlagTaskRepository tasks) {
     this.postings = Objects.requireNonNull(postings, "postings");
     this.tasks = Objects.requireNonNull(tasks, "tasks");
   }

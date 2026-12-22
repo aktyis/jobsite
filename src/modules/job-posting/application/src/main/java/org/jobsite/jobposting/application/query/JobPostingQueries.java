@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import org.jobsite.buildingblocks.application.NonTransactionalQueryHandler;
 import org.jobsite.buildingblocks.application.Query;
 import org.jobsite.buildingblocks.application.QueryHandler;
 import org.jobsite.buildingblocks.contracts.Page;
@@ -17,7 +16,6 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.Role;
-import org.jobsite.jobposting.application.JobPostingDependencies;
 import org.jobsite.jobposting.application.command.OwnershipCheck;
 import org.jobsite.jobposting.contracts.api.ComplianceResultView;
 import org.jobsite.jobposting.contracts.api.ComplianceViolationView;
@@ -44,10 +42,10 @@ public final class JobPostingQueries {
   static final int MAX_PAGE_SIZE = 100;
   private static final String UNSPECIFIED = "UNSPECIFIED";
 
-  private final JobPostingDependencies d;
+  private final QueryDependencies d;
   private final SchemaOrgCompliance spec = new SchemaOrgCompliance();
 
-  public JobPostingQueries(JobPostingDependencies deps) {
+  public JobPostingQueries(QueryDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
   }
 
@@ -236,31 +234,11 @@ public final class JobPostingQueries {
 
   private static <Q extends Query<R>, R> QueryHandler<Q, R> of(
       Class<Q> type, Function<Q, Result<R>> f) {
-    return new QueryHandler<>() {
-      @Override
-      public Class<Q> queryType() {
-        return type;
-      }
-
-      @Override
-      public Result<R> handle(Q query) {
-        return f.apply(query);
-      }
-    };
+    return new FunctionQueryHandler<>(type, f);
   }
 
   private static <Q extends Query<R>, R> QueryHandler<Q, R> pure(
       Class<Q> type, Function<Q, Result<R>> f) {
-    return new NonTransactionalQueryHandler<>() {
-      @Override
-      public Class<Q> queryType() {
-        return type;
-      }
-
-      @Override
-      public Result<R> handle(Q query) {
-        return f.apply(query);
-      }
-    };
+    return new PureFunctionQueryHandler<>(type, f);
   }
 }

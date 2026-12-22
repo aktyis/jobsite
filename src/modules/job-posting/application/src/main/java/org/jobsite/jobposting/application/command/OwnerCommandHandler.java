@@ -8,7 +8,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Actor;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.JobPostingErrors;
 import org.jobsite.jobposting.domain.model.StatusActor;
@@ -29,14 +29,14 @@ final class OwnerCommandHandler<C extends Command<Void>> implements CommandHandl
   private final Function<C, Actor> actor;
   private final Function<C, JobPostingId> id;
   private final Action<C> action;
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
 
   OwnerCommandHandler(
       Class<C> type,
       Function<C, Actor> actor,
       Function<C, JobPostingId> id,
       Action<C> action,
-      JobPostingDependencies deps) {
+      CommandDependencies deps) {
     this.type = Objects.requireNonNull(type, "type");
     this.actor = Objects.requireNonNull(actor, "actor");
     this.id = Objects.requireNonNull(id, "id");
@@ -68,7 +68,7 @@ final class OwnerCommandHandler<C extends Command<Void>> implements CommandHandl
             posting,
             command,
             StatusActor.employer(who.userAccountId()),
-            CommandTime.of(d.clock(), d.settings()));
+            CommandTime.of(d.clock(), d.zone()));
     if (done.isFailure()) {
       return done;
     }

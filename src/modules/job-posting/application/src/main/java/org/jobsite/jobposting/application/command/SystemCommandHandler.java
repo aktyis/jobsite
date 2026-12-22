@@ -6,7 +6,7 @@ import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.JobPosting;
 import org.jobsite.jobposting.domain.model.JobPostingErrors;
 
@@ -21,13 +21,13 @@ final class SystemCommandHandler<C extends Command<Void>> implements CommandHand
   private final Class<C> type;
   private final Function<C, JobPostingId> id;
   private final Action<C> action;
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
 
   SystemCommandHandler(
       Class<C> type,
       Function<C, JobPostingId> id,
       Action<C> action,
-      JobPostingDependencies deps) {
+      CommandDependencies deps) {
     this.type = Objects.requireNonNull(type, "type");
     this.id = Objects.requireNonNull(id, "id");
     this.action = Objects.requireNonNull(action, "action");
@@ -45,7 +45,7 @@ final class SystemCommandHandler<C extends Command<Void>> implements CommandHand
     if (posting == null) {
       return Result.failure(JobPostingErrors.notFound());
     }
-    Result<Void> done = action.apply(posting, command, CommandTime.of(d.clock(), d.settings()));
+    Result<Void> done = action.apply(posting, command, CommandTime.of(d.clock(), d.zone()));
     if (done.isFailure()) {
       return done;
     }

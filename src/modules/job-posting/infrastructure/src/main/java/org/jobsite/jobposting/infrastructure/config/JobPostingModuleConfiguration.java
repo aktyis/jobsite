@@ -9,8 +9,6 @@ import org.jobsite.buildingblocks.application.QueryBus;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.infrastructure.EventPublisherFactory;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
-import org.jobsite.employer.contracts.api.EmployerMembershipReader;
-import org.jobsite.employer.contracts.api.EmployerPublicProfileReader;
 import org.jobsite.jobposting.application.JobPostingApplicationModule;
 import org.jobsite.jobposting.application.JobPostingDependencies;
 import org.jobsite.jobposting.application.JobPostingFacade;
@@ -35,11 +33,11 @@ import org.jobsite.jobposting.infrastructure.messaging.JobPostingSchedulers;
 import org.jobsite.jobposting.infrastructure.persistence.JdbcEmployerPauseTaskRepository;
 import org.jobsite.jobposting.infrastructure.persistence.JdbcJobPostingRepository;
 import org.jobsite.jobposting.infrastructure.persistence.JdbcRetiredCodeFlagTaskRepository;
-import org.jobsite.taxonomy.contracts.api.TaxonomyReader;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -49,6 +47,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JobPostingProperties.class)
+@Import({EmployerMembershipAdapter.class, EmployerNameAdapter.class, TaxonomyCodeCheckerAdapter.class})
 public class JobPostingModuleConfiguration {
 
   @Bean
@@ -69,21 +68,6 @@ public class JobPostingModuleConfiguration {
   @Bean
   RetiredCodeFlagTaskRepository jobPostingRetiredCodeFlagTaskRepository(JdbcClient jdbc) {
     return new JdbcRetiredCodeFlagTaskRepository(jdbc);
-  }
-
-  @Bean
-  EmployerMembershipPort jobPostingEmployerMembershipPort(EmployerMembershipReader reader) {
-    return new EmployerMembershipAdapter(reader);
-  }
-
-  @Bean
-  EmployerNamePort jobPostingEmployerNamePort(EmployerPublicProfileReader reader) {
-    return new EmployerNameAdapter(reader);
-  }
-
-  @Bean
-  TaxonomyCodeChecker jobPostingTaxonomyCodeChecker(TaxonomyReader reader) {
-    return new TaxonomyCodeCheckerAdapter(reader);
   }
 
   @Bean

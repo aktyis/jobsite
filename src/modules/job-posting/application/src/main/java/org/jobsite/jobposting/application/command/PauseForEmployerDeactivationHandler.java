@@ -3,7 +3,7 @@ package org.jobsite.jobposting.application.command;
 import java.util.Objects;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.jobposting.application.JobPostingDependencies;
+
 import org.jobsite.jobposting.domain.model.JobPosting;
 
 /**
@@ -15,9 +15,9 @@ final class PauseForEmployerDeactivationHandler
 
   static final String REASON_CODE = "EMPLOYER_DEACTIVATED";
 
-  private final JobPostingDependencies d;
+  private final CommandDependencies d;
 
-  PauseForEmployerDeactivationHandler(JobPostingDependencies deps) {
+  PauseForEmployerDeactivationHandler(CommandDependencies deps) {
     this.d = Objects.requireNonNull(deps, "deps");
   }
 
@@ -31,7 +31,7 @@ final class PauseForEmployerDeactivationHandler
     if (!d.pauseTasks().lockPending(c.jobPostingId())) {
       return Result.success();
     }
-    CommandTime time = CommandTime.of(d.clock(), d.settings());
+    CommandTime time = CommandTime.of(d.clock(), d.zone());
     JobPosting posting = d.postings().findById(c.jobPostingId()).orElse(null);
     if (posting != null) {
       Result<Void> paused = posting.pauseBySystem(REASON_CODE, time.now());
