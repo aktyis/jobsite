@@ -11,10 +11,15 @@ import org.jobsite.system.support.SampleFiles;
 import org.jobsite.system.support.SystemTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
 
 /**
- * S4 — one happy path per wave-1 module over real HTTP through the host's full security filter
+ * S4 — one happy path per built module over real HTTP through the host's full security filter
  * chain (stub authentication, profile {@code it}).
  */
 class RestHappyPathSystemTest extends SystemTest {
@@ -71,6 +76,50 @@ class RestHappyPathSystemTest extends SystemTest {
     JsonNode body = body(session);
     assertThat(body.path("accessToken").asText()).isNotBlank();
     assertThat(body.path("mfaRequired").asBoolean()).isFalse();
+  }
+
+  @Test
+  @DisplayName(
+      "T-SYS-33 BC-04 → BC-03 an active seeker uploads a PDF CV over REST (POST /api/v1/job-seekers/me/resume): 201, the CV is stored by DLS (S3 on MinIO) as a JOB_SEEKER CV document and BC-04 holds it as the current resume")
+  void seekerUploadsResume() throws Exception {
+    Login seeker = givenActiveSeeker();
+
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+    headers.set(STUB_HEADER, seekerHeader(seeker));
+    HttpHeaders fileHeaders = new HttpHeaders();
+    fileHeaders.setContentType(MediaType.APPLICATION_PDF);
+    fileHeaders.setContentDispositionFormData("file", "cv.pdf");
+    LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+    form.add("file", new HttpEntity<>(SampleFiles.pdf("cv"), fileHeaders));
+    ResponseEntity<String> uploaded =
+        http.exchange(
+            "/api/v1/job-seekers/me/resume",
+            HttpMethod.POST,
+            new HttpEntity<>(form, headers),
+            String.class);
+
+    assertThat(uploaded.getStatusCode().value()).as(uploaded.getBody()).isEqualTo(201);
+    assertThat(
+            count(
+                "SELECT count(*) FROM document_language.document WHERE owner_id = ?"
+                    + " AND owner_type = 'JOB_SEEKER' AND purpose = 'CV' AND deleted_at IS NULL",
+                seeker.id().value()))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM job_seeker_profile.resume WHERE job_seeker_id = ?"
+                    + " AND is_current",
+                seeker.id().value()))
+        .isOne();
+  }
+
+  @Test
+  @DisplayName(
+      "T-SYS-34 BC-06 guest GET /api/v1/help-articles → 200 from the bundled stub content reader")
+  void helpArticles() {
+    ResponseEntity<String> articles = get("/api/v1/help-articles", null);
+    assertThat(articles.getStatusCode().value()).as(articles.getBody()).isEqualTo(200);
   }
 
   private String bootstrapAdmin() {
