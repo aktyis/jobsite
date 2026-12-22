@@ -1,6 +1,8 @@
 package org.jobsite.jobseekerprofile.application.process;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Set;
 import org.jobsite.jobseekerprofile.domain.model.deletion.DeletionContext;
 
@@ -13,7 +15,7 @@ import org.jobsite.jobseekerprofile.domain.model.deletion.DeletionContext;
  * @param retryCount re-publishes so far
  * @param deadlineAt the ack deadline
  * @param legalDeadlineAt the legal deadline
- * @param missing contexts that have not acknowledged
+ * @param missing contexts that have not acknowledged, in enum order (log format)
  */
 public record ReconcileOutcome(
     boolean stalled,
@@ -25,7 +27,10 @@ public record ReconcileOutcome(
     Set<DeletionContext> missing) {
 
   public ReconcileOutcome {
-    missing = missing == null ? Set.of() : Set.copyOf(missing);
+    missing =
+        missing == null || missing.isEmpty()
+            ? Collections.unmodifiableSet(EnumSet.noneOf(DeletionContext.class))
+            : Collections.unmodifiableSet(EnumSet.copyOf(missing));
   }
 
   /** Nothing was due (or the process is unknown). */
