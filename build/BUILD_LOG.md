@@ -369,3 +369,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 15:26 status: builder a98120333aa186a09 (B1 race fix, bc15-notification merged main) and integration engineer a8f9e379cd09c0109 (test fixes, bc15-integration merged main) both active
 - 2026-12-23 B1 fix (builder, 710/796 = 89%, DeletionSnapshots.eraseWhenNoMailNeedsIt with per-seeker lock) and engineer test fixes (6c12e2d, 62 system tests) merged to main; I verified in clean worktree w7-verify: locked, arch, system --rerun-tasks, gate all; NotificationDeletionSystemTest rerun 5x
 - 2026-12-23 wave 7 report written (build/reviews/wave-7.report.md), waiting for delta audit verdict then G-W7
+- 2026-12-23 wave-7 delta audit APPROVE (be4880e); report updated; asking G-W7
