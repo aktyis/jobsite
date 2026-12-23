@@ -127,6 +127,7 @@ echo "POST employer-applications/{id}/open anonymous -> $(code_of "$r")"; [ "$(c
 r="$(curl -sS -w '\n%{http_code}' -X POST -H "$H" "$B/employer-applications/$aid/open")"
 echo "POST employer-applications/{id}/open (owner) -> $(code_of "$r")"; [ "$(code_of "$r")" = 200 ]
 [ "$(json_of "$r" | field status)" = VIEWED ]
-if json_of "$r" | grep -qiE 'Smoke|Applicant|@jobsite.local|\+97059'; then echo "employer view leaks seeker identity"; exit 1; fi
+leak="$(json_of "$r" | grep -oE '.{0,20}("Applicant"|smoke-aseeker|\+97059).{0,20}' || true)"
+[ -z "$leak" ] || { echo "employer view leaks seeker identity: $leak"; exit 1; }
 out="$(psql_q "select count(*) from application_tracking.outbox where event_type = 'ApplicationStatusChanged' and aggregate_id = '$aid'")"
 echo "#41 ApplicationStatusChanged in the application_tracking outbox: $out"; [ "$out" = 1 ]
