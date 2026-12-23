@@ -312,3 +312,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-13 test audit REQUEST_CHANGES (B1 NPE field initialisers, B2 lockCount, B3 rollback assertion; S1-S3); designer a922561a9c35162ac asked to fix; delta audit then lock. BC-12 auditor still running
 - 2026-12-23 BC-13 designer fixed B1-B3,S1,S3,N1,N2 (9577313); delta audit dispatched to auditor a51c5957babfdaeae
 - 2026-12-23 BC-13 tests audit APPROVE (delta 17e9e5b), locked (45 files), merged to main; builder dispatched
+- 2026-12-23 BC-12 test audit REQUEST_CHANGES (B1 harness publishedEvent throws, B2 filterValues S1 vs P18; 8 SHOULD); designer ad0da8000cbca3dde asked to fix; delta audit then lock. BC-13 builder a039db689656112a8 running
+- 2026-12-23 BC-12 designer fixed B1,B2,S1-S8 (07d4f20); delta audit dispatched to abc93ca5bb8b28e4d; P3-BC12-AUDIT logged
