@@ -339,3 +339,9 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-15 test audit REQUEST_CHANGES (B1 callsFor count includes setup call; 7 SHOULD, 6 NIT; a842c3c); designer a828ba4c6a876e580 asked to fix; delta audit then lock
 - 2026-12-23 BC-15 designer fixed B1 + SHOULDs (e8477ac); delta audit dispatched to a844a9eb01bed0d24
 - 2026-12-23 BC-15 delta audit APPROVE (2254116), locked, merging to main; builder next
+- 2026-12-23 BC-14 red tests committed (13888c7: 145 acceptance invocations in 11 classes, 56 IT invocations; arch/red/build PASS + scratch stub per designer; designer also added a row to build/questions.md on its branch: merge conflict possible); test-auditor dispatched. BC-15 builder a98120333aa186a09 running
+- 2026-12-23 13:26 status: BC-14 test-auditor (ac161fd9615481ffa) and BC-15 builder (a98120333aa186a09, no commit yet) active, logs 13:25-13:26
+- 2026-12-23 BC-14 test audit REQUEST_CHANGES (B1 I09 EXPLAIN planner-dependent + 500ms gate; S1-S4; e1cb176); designer ab8816d3632d88d2b asked to fix; delta audit then lock
+- 2026-12-23 BC-14 designer fixed B1 + SHOULDs (b8c5a16); delta audit dispatched to ac161fd9615481ffa
+- 2026-12-23 BC-14 delta audit REQUEST_CHANGES D1 (I09 inclusive date bounds not in package; 5d3e90c); designer asked to move bounds +-30s
+- 2026-12-23 BC-14 D1 fixed (fbe5fb2, bounds +-30s, diff verified by me: 2 lines); locked; merging to main; builder next
