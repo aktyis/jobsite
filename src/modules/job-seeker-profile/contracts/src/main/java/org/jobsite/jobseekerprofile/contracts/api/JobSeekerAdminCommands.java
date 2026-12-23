@@ -1,5 +1,6 @@
 package org.jobsite.jobseekerprofile.contracts.api;
 
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
@@ -9,6 +10,7 @@ import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
  * admin's {@code UserAccountId.value} (G-XQ-12). Login disable/enable is BC-14's separate call to
  * BC-01 (G-XQ-11).
  */
+@StaffOnly
 public interface JobSeekerAdminCommands {
 
   /**

@@ -1,10 +1,12 @@
 package org.jobsite.taxonomy.contracts.api;
 
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.TaxonomyVersion;
 
 /** Administration of the taxonomy, called by BC-14 (BC-02 §9.3, TD §13.1). */
+@StaffOnly
 public interface TaxonomyAdministration {
 
   /**
