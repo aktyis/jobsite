@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import org.jobsite.activitytracking.application.ActivityTrackingApplicationModule;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.application.EventPublisher;
@@ -55,6 +56,7 @@ public class UpstreamStandIns {
 
   public static final ModuleId BACK_OFFICE = new ModuleId("back-office");
   public static final ModuleId MATCHING = MatchingModule.ID;
+  public static final ModuleId ACTIVITY_TRACKING = ActivityTrackingApplicationModule.ID;
   public static final ModuleId JOB_DISCOVERY = new ModuleId("job-discovery");
   public static final ModuleId APPLICATION_TRACKING = new ModuleId("application-tracking");
 
@@ -74,6 +76,11 @@ public class UpstreamStandIns {
 
   /** Publishes {@code event} from the BC-11 outbox (used to send an ack out of order). */
   public record PublishAsMatching(IntegrationEvent event) implements Command<Void> {}
+
+  /**
+   * Publishes {@code event} from the real BC-10 outbox (a job-bound #37 no BC-10 source yields).
+   */
+  public record PublishAsActivityTracking(IntegrationEvent event) implements Command<Void> {}
 
   @Bean
   PurgeFaults systemTestPurgeFaults() {
@@ -111,6 +118,23 @@ public class UpstreamStandIns {
     return new HandlerSet(
         MATCHING,
         List.of(new Publish<>(PublishAsMatching.class, outbox, PublishAsMatching::event)),
+        List.of(),
+        List.of());
+  }
+
+  /**
+   * BC-10 runs for real. Its real signals today carry no job (BC-12/BC-13 sources are not built),
+   * so this second handler set of the real module id lets a wave 5 system test publish a job-bound
+   * #37 through the real relay to the real BC-11 inbox.
+   */
+  @Bean
+  HandlerSet activityTrackingTestPublisherHandlers(EventPublisherFactory publishers) {
+    EventPublisher outbox = publishers.forModule(ACTIVITY_TRACKING);
+    return new HandlerSet(
+        ACTIVITY_TRACKING,
+        List.of(
+            new Publish<>(
+                PublishAsActivityTracking.class, outbox, PublishAsActivityTracking::event)),
         List.of(),
         List.of());
   }
