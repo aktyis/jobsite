@@ -161,12 +161,12 @@
     {
       "id": "P3",
       "name": "Modules, wave by wave",
-      "status": "IN_PROGRESS"
+      "status": "DONE"
     },
     {
       "id": "P4",
       "name": "Wave integration (after every wave)",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "wave1": "DONE (G-W1 passed 2026-12-08)"
     },
     {
