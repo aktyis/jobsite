@@ -10,19 +10,26 @@ import org.jobsite.buildingblocks.sharedkernel.ContractType;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Location;
+import org.jobsite.jobdiscovery.application.command.ResumeAlertsForSeeker;
 import org.jobsite.jobdiscovery.application.command.SaveSearch;
 import org.jobsite.jobdiscovery.application.command.SuspendAlertsForSeeker;
 import org.jobsite.jobdiscovery.domain.model.AlertDelivery;
 import org.jobsite.jobdiscovery.domain.model.SavedSearchId;
 import org.jobsite.jobdiscovery.domain.model.SearchCriteria;
+import org.jobsite.jobdiscovery.domain.port.JobListingIndex;
+import org.jobsite.jobdiscovery.domain.port.SavedSearchQueryIndex;
 import org.jobsite.jobdiscovery.integration.support.JobDiscoveryIntegrationTest;
 import org.jobsite.jobposting.contracts.events.JobPublished;
 import org.jobsite.jobposting.contracts.events.PostingSourceType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** T-BC12-I04, T-BC12-I06 and the alert path on the real percolator (slice S7). */
 class AlertsIT extends JobDiscoveryIntegrationTest {
+
+  @Autowired SavedSearchQueryIndex savedSearchIndex;
+  @Autowired JobListingIndex listingIndex;
 
   private final JobSeekerId seeker = newSeeker();
 
@@ -98,9 +105,18 @@ class AlertsIT extends JobDiscoveryIntegrationTest {
                         .asBoolean())
                 .isTrue());
 
-    publish(posting(newJob()).governorate("PS-RBH").contractType("FULL_TIME"));
+    JobPostingId whileSuspended =
+        publish(posting(newJob()).governorate("PS-RBH").contractType("FULL_TIME"));
 
     assertThat(outboxCount("SavedSearchMatched", seeker.toString())).isEqualTo(1);
+    refreshIndices();
+    var listing = listingIndex.findById(whileSuspended).orElseThrow();
+    assertThat(savedSearchIndex.percolate(listing)).isEmpty();
+
+    assertSuccess(
+        commands.send(new ResumeAlertsForSeeker(seeker, clock.instant().plusSeconds(60))));
+    await(Duration.ofSeconds(20))
+        .untilAsserted(() -> assertThat(savedSearchIndex.percolate(listing)).containsExactly(id));
   }
 
   @Test

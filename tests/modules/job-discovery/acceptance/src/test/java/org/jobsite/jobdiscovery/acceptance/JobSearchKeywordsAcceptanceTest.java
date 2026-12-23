@@ -189,7 +189,7 @@ class JobSearchKeywordsAcceptanceTest {
   }
 
   @Test
-  @DisplayName("T-BC12-A29 / package 9.1: filter values are cached and #36 evicts the cache")
+  @DisplayName("package 9.1: filter values are cached and #36 evicts the cache")
   void filterValueCacheIsEvictedByTaxonomyUpdates() {
     assertSuccess(h.bus.ask(new GetFilterValues(Language.EN)));
     int readsAfterFirst = h.taxonomy.filterValueReads();

@@ -15,9 +15,10 @@ import org.springframework.mock.web.MockHttpServletResponse;
 /**
  * T-BC12-A03 and T-BC12-A06 / AC-BC12-37: the synchronous-call budgets live in the adapters
  * (properties {@code jobsite.job-discovery.matching.timeout} and {@code
- * jobsite.job-discovery.query-understanding.timeout}, set to {@code PT0.2S} in the shared base
- * context). The upstream fakes block on a latch, so the adapter's timeout (not the test) ends the
- * wait; the tests never measure wall-clock time and always release the latch.
+ * jobsite.job-discovery.query-understanding.timeout}, set to {@code PT1S} in the shared base
+ * context, generous for the prompt calls: only a latch makes a fake exceed it). The upstream fakes
+ * block on a latch, so the adapter's timeout (not the test) ends the wait; the tests never measure
+ * wall-clock time and always release the latch.
  */
 class SyncBudgetIT extends JobDiscoveryIntegrationTest {
 

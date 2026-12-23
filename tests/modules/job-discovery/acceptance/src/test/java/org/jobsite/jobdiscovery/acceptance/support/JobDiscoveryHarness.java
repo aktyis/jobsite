@@ -42,6 +42,7 @@ import org.jobsite.jobdiscovery.domain.model.AlertDelivery;
 import org.jobsite.jobdiscovery.domain.model.EmployerListingInfo;
 import org.jobsite.jobdiscovery.domain.model.GuestViewer;
 import org.jobsite.jobdiscovery.domain.model.JobListingCard;
+import org.jobsite.jobdiscovery.domain.model.JobPostingSnapshot;
 import org.jobsite.jobdiscovery.domain.model.JobSearchResult;
 import org.jobsite.jobdiscovery.domain.model.PageRequest;
 import org.jobsite.jobdiscovery.domain.model.SavedSearchId;
@@ -273,7 +274,12 @@ public final class JobDiscoveryHarness {
   }
 
   public EventEnvelope<JobPublished> publishedEvent(JobPostingId job) {
-    var snapshot = postings.findById(job).orElseThrow();
+    return publishedEvent(postings.findById(job).orElseThrow());
+  }
+
+  /** The #22 envelope for a snapshot the reader may not (or no longer) answer for. */
+  public EventEnvelope<JobPublished> publishedEvent(JobPostingSnapshot snapshot) {
+    JobPostingId job = snapshot.jobPostingId();
     return envelopes.envelope(
         new JobPublished(
             job,
@@ -283,6 +289,10 @@ public final class JobDiscoveryHarness {
                 : PostingSourceType.EMPLOYER,
             snapshot.publishedAt(),
             snapshot.deadline()));
+  }
+
+  public Result<Void> published(JobPostingSnapshot snapshot) {
+    return deliver(ON_JOB_PUBLISHED, publishedEvent(snapshot));
   }
 
   public Result<Void> published(JobPostingId job) {

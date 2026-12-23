@@ -205,4 +205,74 @@ class ListingIndexIT extends JobDiscoveryIntegrationTest {
           .isEqualTo(FakeUpstreamDocumentStore.urlOf(logo).toString());
     }
   }
+
+  private List<String> titlesOf(String... params) throws Exception {
+    refreshIndices();
+    var request = get(API + "/job-listings").param("governorates", "PS-RBH");
+    for (int i = 0; i < params.length; i += 2) {
+      request = request.param(params[i], params[i + 1]);
+    }
+    MockHttpServletResponse r = call(request, null);
+    assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+    List<String> titles = new ArrayList<>();
+    body(r).path("items").forEach(i -> titles.add(i.path("title").asText()));
+    return titles;
+  }
+
+  private long totalOf(String... params) throws Exception {
+    var request = get(API + "/job-listings").param("governorates", "PS-RBH");
+    for (int i = 0; i < params.length; i += 2) {
+      request = request.param(params[i], params[i + 1]);
+    }
+    return body(call(request, null)).path("total").asLong();
+  }
+
+  @Test
+  @DisplayName(
+      "AC-BC12-02 / AC-BC12-14 / AC-BC12-20: the real index translates deadlineBefore, postedWithin and a multi-valued"
+          + " skill filter, both sorts (DEADLINE ascending, DATE_POSTED newest first) and paging with the total")
+  void rangesSortsAndPagingOnTheRealIndex() throws Exception {
+    Instant now = Instant.now();
+    publish(
+        posting(newJob())
+            .title("A")
+            .deadline(in(10))
+            .publishedAt(now.minus(Duration.ofDays(1)))
+            .skills("S1"));
+    publish(
+        posting(newJob())
+            .title("B")
+            .deadline(in(20))
+            .publishedAt(now.minus(Duration.ofDays(3)))
+            .skills("S1", "S2"));
+    publish(
+        posting(newJob())
+            .title("C")
+            .deadline(in(30))
+            .publishedAt(now.minus(Duration.ofDays(10)))
+            .skills("S2"));
+    publish(
+        posting(newJob())
+            .title("D")
+            .deadline(in(40))
+            .publishedAt(now.minus(Duration.ofDays(40)))
+            .skills("S3"));
+    publish(
+        posting(newJob())
+            .title("E")
+            .deadline(in(50))
+            .publishedAt(now.minus(Duration.ofHours(2)))
+            .skills("S1"));
+
+    assertThat(titlesOf("deadlineBefore", in(25).toString(), "sort", "DEADLINE"))
+        .containsExactly("A", "B");
+    assertThat(titlesOf("postedWithin", "LAST_7_DAYS", "sort", "DATE_POSTED"))
+        .containsExactly("E", "A", "B");
+    assertThat(titlesOf("skills", "S2", "sort", "DEADLINE")).containsExactly("B", "C");
+    assertThat(titlesOf("sort", "DATE_POSTED")).containsExactly("E", "A", "B", "C", "D");
+    assertThat(titlesOf("sort", "DEADLINE", "size", "2", "page", "0")).containsExactly("A", "B");
+    assertThat(titlesOf("sort", "DEADLINE", "size", "2", "page", "1")).containsExactly("C", "D");
+    assertThat(titlesOf("sort", "DEADLINE", "size", "2", "page", "2")).containsExactly("E");
+    assertThat(totalOf("sort", "DEADLINE", "size", "2", "page", "1")).isEqualTo(5);
+  }
 }

@@ -251,7 +251,7 @@ class ListingProjectionAcceptanceTest {
   void unknownPostingIsANoOp() {
     JobPostingId ghost = h.newJob();
 
-    assertSuccess(h.published(ghost));
+    assertSuccess(h.published(posting(ghost).employer(acme).build()));
     assertThat(h.index.size()).isZero();
     assertThat(h.events.events()).isEmpty();
   }
@@ -260,10 +260,10 @@ class ListingProjectionAcceptanceTest {
   @DisplayName(
       "T-BC12-A16: a BC-07 reader outage fails UNAVAILABLE (inbox retry) and indexes nothing")
   void readerOutageIsUnavailable() {
-    JobPostingId job = h.reader(posting(h.newJob()).employer(acme));
+    var snapshot = posting(h.newJob()).employer(acme).build();
     h.postings.down(true);
 
-    assertUnavailable(h.published(job));
+    assertUnavailable(h.published(snapshot));
 
     assertThat(h.index.size()).isZero();
   }

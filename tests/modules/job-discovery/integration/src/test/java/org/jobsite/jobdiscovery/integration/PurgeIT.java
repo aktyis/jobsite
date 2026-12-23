@@ -16,6 +16,7 @@ import org.jobsite.jobdiscovery.domain.model.SavedSearchId;
 import org.jobsite.jobdiscovery.domain.model.SearchCriteria;
 import org.jobsite.jobdiscovery.integration.support.JobDiscoveryIntegrationTest;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
+import org.jobsite.jobseekerprofile.contracts.events.JobSeekerDeactivated;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -60,43 +61,40 @@ class PurgeIT extends JobDiscoveryIntegrationTest {
     return outboxCount("SeekerDataPurged", who.toString());
   }
 
+  private long rows(String table, String column, JobSeekerId who) {
+    return count(
+        "SELECT count(*) FROM job_discovery." + table + " WHERE " + column + " = ?", who.value());
+  }
+
   @Test
   @DisplayName(
-      "T-BC12-I12 / AC-BC12-32: #8 deletes the interested list, saved searches, matches and percolator documents"
-          + " of the seeker, writes the tombstone and one #46(JD) acknowledgement, in one transaction; the"
-          + " bystander is untouched")
+      "T-BC12-I12 / AC-BC12-32: #8 deletes the interested list, saved searches, matches, alert state and percolator"
+          + " documents of the seeker, writes the tombstone and one #46(JD) acknowledgement, in one transaction;"
+          + " the bystander is untouched")
   void accountDeletionPurgesEverything() throws Exception {
     JobPostingId job = publish(posting(newJob()));
     SavedSearchId mine = seed(seeker, job);
     SavedSearchId theirs = seed(bystander, job);
+    publish(posting(newJob()).governorate("PS-RBH"));
+    for (JobSeekerId who : java.util.List.of(seeker, bystander)) {
+      deliverAndWait(
+          JOB_SEEKER_PROFILE,
+          envelope(new JobSeekerDeactivated(who, "test", false)),
+          ON_DEACTIVATED);
+      assertThat(rows("saved_job", "job_seeker_id", who)).isEqualTo(1);
+      assertThat(rows("saved_search", "owner_id", who)).isEqualTo(1);
+      assertThat(rows("saved_search_match", "job_seeker_id", who)).isEqualTo(1);
+      assertThat(rows("seeker_alert_state", "job_seeker_id", who)).isEqualTo(1);
+    }
 
     deliverAndWait(JOB_SEEKER_PROFILE, deletion(seeker), ON_DELETION);
 
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.saved_job WHERE job_seeker_id = ?",
-                seeker.value()))
-        .isZero();
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.interested_list WHERE job_seeker_id = ?",
-                seeker.value()))
-        .isZero();
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.saved_search WHERE owner_id = ?",
-                seeker.value()))
-        .isZero();
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.saved_search_match WHERE job_seeker_id = ?",
-                seeker.value()))
-        .isZero();
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.purged_seeker WHERE job_seeker_id = ?",
-                seeker.value()))
-        .isEqualTo(1);
+    assertThat(rows("saved_job", "job_seeker_id", seeker)).isZero();
+    assertThat(rows("interested_list", "job_seeker_id", seeker)).isZero();
+    assertThat(rows("saved_search", "owner_id", seeker)).isZero();
+    assertThat(rows("saved_search_match", "job_seeker_id", seeker)).isZero();
+    assertThat(rows("seeker_alert_state", "job_seeker_id", seeker)).isZero();
+    assertThat(rows("purged_seeker", "job_seeker_id", seeker)).isEqualTo(1);
     assertThat(osDocument("saved_search_queries", mine.value().toString()).isMissingNode())
         .isTrue();
     assertThat(purgedAcks(seeker)).isEqualTo(1);
@@ -104,16 +102,10 @@ class PurgeIT extends JobDiscoveryIntegrationTest {
     assertThat(ack.path("context").asText()).isEqualTo("JD");
     assertThat(ack.path("jobSeekerId").asText()).isEqualTo(seeker.value().toString());
 
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.saved_job WHERE job_seeker_id = ?",
-                bystander.value()))
-        .isEqualTo(1);
-    assertThat(
-            count(
-                "SELECT count(*) FROM job_discovery.saved_search WHERE owner_id = ?",
-                bystander.value()))
-        .isEqualTo(1);
+    assertThat(rows("saved_job", "job_seeker_id", bystander)).isEqualTo(1);
+    assertThat(rows("saved_search", "owner_id", bystander)).isEqualTo(1);
+    assertThat(rows("saved_search_match", "job_seeker_id", bystander)).isEqualTo(1);
+    assertThat(rows("seeker_alert_state", "job_seeker_id", bystander)).isEqualTo(1);
     assertThat(osDocument("saved_search_queries", theirs.value().toString()).has("query")).isTrue();
     assertThat(purgedAcks(bystander)).isZero();
   }

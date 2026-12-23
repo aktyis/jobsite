@@ -49,7 +49,7 @@ public final class FakeUpstreamJobPostingReader implements JobPostingReader {
     private String status = "ACTIVE";
     private String visibility = "PUBLIC";
     private String sourceType = "EMPLOYER";
-    private EmployerId employer;
+    private EmployerId employer = new EmployerId(java.util.UUID.randomUUID());
     private String sourceName;
     private URI backlink;
     private String title = "Job";

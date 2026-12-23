@@ -144,7 +144,7 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
       "AC-BC12-08 / package 12: homepage jobs are cached for 60 s publicly, hold the latest and the BC-06 featured"
           + " jobs; filter values come from BC-02")
   void homepageAndFilterValues() throws Exception {
-    JobPostingId a = publish(posting(newJob()).title("A"));
+    publish(posting(newJob()).title("A").skills("S1"));
     JobPostingId b = publish(posting(newJob()).title("B"));
     content.featured(b);
 
@@ -156,11 +156,33 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
     assertThat(body(home).path("featured")).hasSize(1);
     assertThat(body(home).path("featured").get(0).path("jobPostingId").asText())
         .isEqualTo(b.value().toString());
-    assertThat(a).isNotNull();
 
     MockHttpServletResponse values = call(get(API + "/job-filter-values"), null);
     assertThat(values.getStatus()).isEqualTo(200);
     assertThat(values.getContentAsString()).contains("PS-RBH").contains("S1").contains("BACHELOR");
+    assertThat(values.getContentAsString()).doesNotContain("S3");
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC12-A09 / K-42: when the JobViewed outbox insert fails the detail still answers 200 and the failure is"
+          + " not propagated")
+  void viewedEventFailureDoesNotFailTheDetail() throws Exception {
+    JobPostingId job = publish(posting(newJob()).title("Accountant"));
+    UUID guest = UUID.randomUUID();
+    Runnable undo = failOutboxInsert("JobViewed", guest.toString());
+    try {
+      MockHttpServletResponse r =
+          call(
+              get(LISTINGS + "/" + job.value()).header("X-Guest-Session-Id", guest.toString()),
+              null);
+
+      assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+      assertThat(body(r).path("title").asText()).isEqualTo("Accountant");
+    } finally {
+      undo.run();
+    }
+    assertThat(outboxCount("JobViewed", guest.toString())).isZero();
   }
 
   @Test
