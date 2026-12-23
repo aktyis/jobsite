@@ -391,3 +391,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 FINAL GATE: release candidate accepted by the human (Accept RC). Phase 5 DONE. No tag created, nothing pushed. Docker Desktop (started by an integration engineer in wave 5) still running; stale worktrees under .claude/worktrees and branches build/* remain
 - 2026-12-23 state.json: P3 and P4 marked DONE (all 8 waves integrated, G-W1..G-W7 passed). Orchestration complete; periodic 15-min recheck no longer needed
 - 2026-12-23 local tag v1.0.0-rc1 (annotated) created on d80d390 at human request; not pushed
+- 2026-12-23 pushed local main to https://github.com/aktyis/jobsite.git as branch rc1 plus tag v1.0.0-rc1 at human request (remote main has an unrelated Initial commit, untouched)
