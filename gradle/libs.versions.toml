@@ -17,7 +17,6 @@ junit = "5.12.2"
 archunit = "1.5.1"
 awaitility = "4.4.0"
 springdoc = "2.8.17"
-opensearch-java = "3.11.0"
 opensearch-testcontainers = "2.1.4"
 tika = "3.4.0"
 # AWS SDK v2 BOM (Q-BC03-PL-03): 2.59.4 released 2026-11-18 (>= 2 weeks old at 2026-12-03).
@@ -66,8 +65,6 @@ spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-te
 
 # Other libraries
 springdoc-openapi = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
-opensearch-java = { module = "org.opensearch.client:opensearch-java", version.ref = "opensearch-java" }
-httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5" }
 tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika" }
 tika-parsers = { module = "org.apache.tika:tika-parsers-standard-package", version.ref = "tika" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
