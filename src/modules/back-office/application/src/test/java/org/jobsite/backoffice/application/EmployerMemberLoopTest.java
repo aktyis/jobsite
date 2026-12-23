@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jobsite.backoffice.application.command.BanEmployer;
+import org.jobsite.backoffice.application.command.DeactivateEmployer;
+import org.jobsite.backoffice.application.command.DeactivateJobSeeker;
 import org.jobsite.backoffice.application.command.ReinstateEmployer;
 import org.jobsite.backoffice.domain.model.ActionOutcome;
 import org.jobsite.backoffice.domain.model.AdminAction;
@@ -49,9 +51,20 @@ class EmployerMemberLoopTest {
   private final List<AdminFollowUp> stored = new ArrayList<>();
   private final List<Object> audits = new ArrayList<>();
   private final RecordingEventPublisher events = new RecordingEventPublisher();
+  private final List<String> reasonCodes = new ArrayList<>();
+  private boolean followUpAlreadyThere;
+  private int auditFailsAt = -1;
 
   private CompositeAdminActionResult run(
       boolean ban, Result<Void> ownerAnswer, List<Result<Void>> perMember) {
+    Result<CompositeAdminActionResult> result =
+        runVariant(ban ? "ban" : "reinstate", ownerAnswer, perMember);
+    assertThat(result.isFailure()).as("the command stays a success").isFalse();
+    return result.value();
+  }
+
+  private Result<CompositeAdminActionResult> runVariant(
+      String variant, Result<Void> ownerAnswer, List<Result<Void>> perMember) {
     List<UserAccountId> members = new ArrayList<>();
     Map<UserAccountId, Result<Void>> answers = new java.util.HashMap<>();
     for (Result<Void> r : perMember) {
@@ -64,6 +77,11 @@ class EmployerMemberLoopTest {
             EmployerAdminPort.class,
             Map.<String, Function<Object[], Object>>of(
                 "ban",
+                a -> {
+                  calls.add("owner");
+                  return ownerAnswer;
+                },
+                "deactivate",
                 a -> {
                   calls.add("owner");
                   return ownerAnswer;
@@ -85,6 +103,7 @@ class EmployerMemberLoopTest {
                 "disableUserAccount",
                 a -> {
                   calls.add("disable " + members.indexOf(a[0]));
+                  reasonCodes.add((String) a[2]);
                   return answers.get(a[0]);
                 },
                 "enableUserAccount",
@@ -98,6 +117,9 @@ class EmployerMemberLoopTest {
             Map.<String, Function<Object[], Object>>of(
                 "save",
                 a -> {
+                  if (audits.size() + 1 == auditFailsAt) {
+                    throw new IllegalStateException("db down");
+                  }
                   audits.add(a[0]);
                   return null;
                 }));
@@ -107,20 +129,26 @@ class EmployerMemberLoopTest {
             Map.<String, Function<Object[], Object>>of(
                 "insertIfAbsent",
                 a -> {
+                  if (followUpAlreadyThere) {
+                    return false;
+                  }
                   stored.add((AdminFollowUp) a[0]);
                   return true;
                 }));
     var handlers =
         BackOfficeApplicationModule.handlers(
             Stubs.depsForMembers(audit, followUps, employers, identity, events));
-    Result<CompositeAdminActionResult> result =
-        ban
-            ? Stubs.command(handlers, BanEmployer.class)
-                .handle(new BanEmployer(employer, "fraud", TestActors.admin(true)))
-            : Stubs.command(handlers, ReinstateEmployer.class)
-                .handle(new ReinstateEmployer(employer, TestActors.admin(true)));
-    assertThat(result.isFailure()).as("the command stays a success").isFalse();
-    return result.value();
+    return switch (variant) {
+      case "ban" ->
+          Stubs.command(handlers, BanEmployer.class)
+              .handle(new BanEmployer(employer, "fraud", TestActors.admin(true)));
+      case "deactivate" ->
+          Stubs.command(handlers, DeactivateEmployer.class)
+              .handle(new DeactivateEmployer(employer, "closed", TestActors.admin(true)));
+      default ->
+          Stubs.command(handlers, ReinstateEmployer.class)
+              .handle(new ReinstateEmployer(employer, TestActors.admin(true)));
+    };
   }
 
   private static List<ActionOutcome> outcomes(CompositeAdminActionResult r) {
@@ -139,6 +167,7 @@ class EmployerMemberLoopTest {
     assertThat(calls).containsExactly("owner", "lookup", "disable 0", "disable 1", "disable 2");
     assertThat(stored).hasSize(1);
     assertThat(audits).hasSize(4);
+    assertThat(reasonCodes).containsExactly("BANNED", "BANNED", "BANNED");
   }
 
   @Test
@@ -232,5 +261,83 @@ class EmployerMemberLoopTest {
 
     assertThat(r.correlationId()).isNotNull();
     assertThat(stored).allMatch(f -> f.correlationId().equals(r.correlationId()));
+  }
+
+  @Test
+  @DisplayName("deactivate employer: members are disabled with DEACTIVATED_BY_ADMIN, independently")
+  void deactivate() {
+    Result<CompositeAdminActionResult> r =
+        runVariant("deactivate", OK, List.of(notFound(), unavailable(), OK));
+
+    assertThat(outcomes(r.value())).containsExactly(A, R, R, A);
+    assertThat(reasonCodes)
+        .containsExactly("DEACTIVATED_BY_ADMIN", "DEACTIVATED_BY_ADMIN", "DEACTIVATED_BY_ADMIN");
+    assertThat(stored).hasSize(1);
+    assertThat(stored.get(0).reasonCode()).isEqualTo("DEACTIVATED_BY_ADMIN");
+    assertThat(r.value().steps().get(0).action()).isEqualTo(AdminAction.DEACTIVATE_EMPLOYER);
+  }
+
+  @Test
+  @DisplayName("a follow-up that is already stored is not stored twice; the step is still reported")
+  void followUpAlreadyPresent() {
+    followUpAlreadyThere = true;
+
+    var r = run(true, OK, List.of(unavailable(), OK));
+
+    assertThat(outcomes(r)).containsExactly(A, R, A);
+    assertThat(stored).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "an audit write that fails in the middle of the loop fails the command (503 audit failed): "
+          + "later members are not called; IAM calls already made are not undone here, and the "
+          + "transaction of the host rolls the earlier audit rows back")
+  void auditFailureInTheMiddle() {
+    auditFailsAt = 3; // owner = 1, member 0 = 2, member 1 = 3
+
+    Result<CompositeAdminActionResult> r = runVariant("ban", OK, List.of(OK, OK, OK));
+
+    assertThat(r.isFailure()).isTrue();
+    assertThat(r.error().code()).isEqualTo("BACK_OFFICE_AUDIT_FAILED");
+    assertThat(calls).containsExactly("owner", "lookup", "disable 0", "disable 1");
+  }
+
+  @Test
+  @DisplayName("seeker deactivation keeps the stop rule: a rejected owner step calls no IAM step")
+  void seekerChainStops() {
+    List<String> seen = new ArrayList<>();
+    var handlers =
+        BackOfficeApplicationModule.handlers(
+            Stubs.depsForSeeker(
+                Stubs.stub(
+                    org.jobsite.backoffice.domain.port.JobSeekerAdminPort.class,
+                    Map.<String, Function<Object[], Object>>of(
+                        "deactivate",
+                        a -> Result.failure(Error.invalidState("SEEKER_INVALID", "no")))),
+                Stubs.stub(
+                    IdentityAdminPort.class,
+                    Map.<String, Function<Object[], Object>>of(
+                        "disableUserAccount",
+                        a -> {
+                          seen.add("disable");
+                          return OK;
+                        })),
+                Stubs.stub(
+                    AdminAuditEntryRepository.class,
+                    Map.<String, Function<Object[], Object>>of("save", a -> null)),
+                events));
+
+    var r =
+        Stubs.command(handlers, DeactivateJobSeeker.class)
+            .handle(
+                new DeactivateJobSeeker(
+                    new org.jobsite.buildingblocks.sharedkernel.JobSeekerId(UUID.randomUUID()),
+                    "abuse",
+                    TestActors.admin(true)));
+
+    assertThat(r.isFailure()).isFalse();
+    assertThat(outcomes(r.value())).containsExactly(R);
+    assertThat(seen).isEmpty();
   }
 }

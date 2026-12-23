@@ -69,7 +69,7 @@ final class AccountCommands {
                       run.reason(),
                       () -> d.jobSeekers().deactivate(id, run.reason(), run.admin())));
               if (run.accepted()) {
-                disable(d, run, new UserAccountId(id.value()), DEACTIVATED_BY_ADMIN);
+                disable(d, run, new UserAccountId(id.value()), DEACTIVATED_BY_ADMIN, false);
               }
             }),
         new AdminCommandHandler<>(
@@ -88,7 +88,7 @@ final class AccountCommands {
                       null,
                       () -> d.jobSeekers().reactivate(id, run.admin())));
               if (run.accepted()) {
-                enable(d, run, new UserAccountId(id.value()));
+                enable(d, run, new UserAccountId(id.value()), false);
               }
             }),
         employerWithMembers(
@@ -180,30 +180,42 @@ final class AccountCommands {
           // skip the others; an UNAVAILABLE one is stored as a follow-up by the executor.
           for (UserAccountId member : members.value()) {
             if (disableCode == null) {
-              enable(d, run, member);
+              enable(d, run, member, true);
             } else {
-              disable(d, run, member, disableCode);
+              disable(d, run, member, disableCode, true);
             }
           }
         });
   }
 
+  /** {@code independent}: a member of an employer; false keeps the stop-after-rejection guard. */
   private static void disable(
-      CommandDependencies d, Run run, UserAccountId user, String reasonCode) {
-    run.stepIndependent(
+      CommandDependencies d, Run run, UserAccountId user, String reasonCode, boolean independent) {
+    Step<Void> step =
         Step.followUp(
             AdminAction.DISABLE_USER_ACCOUNT,
             user,
             reasonCode,
-            () -> d.identity().disableUserAccount(user, run.admin(), reasonCode)));
+            () -> d.identity().disableUserAccount(user, run.admin(), reasonCode));
+    if (independent) {
+      run.stepIndependent(step);
+    } else {
+      run.step(step);
+    }
   }
 
-  private static void enable(CommandDependencies d, Run run, UserAccountId user) {
-    run.stepIndependent(
+  private static void enable(
+      CommandDependencies d, Run run, UserAccountId user, boolean independent) {
+    Step<Void> step =
         Step.followUp(
             AdminAction.ENABLE_USER_ACCOUNT,
             user,
             null,
-            () -> d.identity().enableUserAccount(user, run.admin())));
+            () -> d.identity().enableUserAccount(user, run.admin()));
+    if (independent) {
+      run.stepIndependent(step);
+    } else {
+      run.step(step);
+    }
   }
 }

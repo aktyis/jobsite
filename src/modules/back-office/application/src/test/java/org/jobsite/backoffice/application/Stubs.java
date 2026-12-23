@@ -110,6 +110,17 @@ final class Stubs {
       EmployerAdminPort employers,
       IdentityAdminPort identity,
       RecordingEventPublisher events) {
+    return depsForMembers(
+        audit, followUps, employers, identity, events, stub(JobSeekerAdminPort.class, Map.of()));
+  }
+
+  static BackOfficeDependencies depsForMembers(
+      AdminAuditEntryRepository audit,
+      AdminFollowUpRepository followUps,
+      EmployerAdminPort employers,
+      IdentityAdminPort identity,
+      RecordingEventPublisher events,
+      JobSeekerAdminPort seekers) {
     Map<String, Function<Object[], Object>> none = Map.of();
     return new BackOfficeDependencies(
         audit,
@@ -117,7 +128,7 @@ final class Stubs {
         stub(ModerationCaseRepository.class, none),
         stub(VerificationQueueRepository.class, none),
         stub(OnboardedPartnerRepository.class, none),
-        stub(JobSeekerAdminPort.class, none),
+        seekers,
         employers,
         stub(VerificationOfficerPort.class, none),
         stub(JobPostingModerationPort.class, none),
@@ -132,5 +143,19 @@ final class Stubs {
         events,
         followUps,
         stub(AdminActionLock.class, none));
+  }
+
+  static BackOfficeDependencies depsForSeeker(
+      JobSeekerAdminPort seekers,
+      IdentityAdminPort identity,
+      AdminAuditEntryRepository audit,
+      RecordingEventPublisher events) {
+    return depsForMembers(
+        audit,
+        stub(AdminFollowUpRepository.class, Map.of()),
+        stub(EmployerAdminPort.class, Map.of()),
+        identity,
+        events,
+        seekers);
   }
 }
