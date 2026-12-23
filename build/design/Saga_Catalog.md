@@ -432,7 +432,7 @@ BC-03 (JSP rejects uploads in `DELETION_REQUESTED`), BC-01 (state `PURGED`) and 
 |---|---|---|
 | Owner rejects the first step | Audited REJECTED; no follow-up; the controller returns the owner's code. | — |
 | Suspend ACCEPTED, remove rejected | The posting stays `SUSPENDED` (a safe state); the admin retries remove. | — |
-| IAM follow-up fails (e.g. provider unavailable) | Owner change stays (R-SAGA-6). With Q-SAGA-03 default: PENDING follow-up retried every 5 min (idempotent). Without it: the admin retries manually (current BC-14). | After 24 h: `GAVE_UP`, ERROR log, listed in `GET /api/v1/admin/follow-ups?status=GAVE_UP` (SAGA, conditional). |
+| IAM follow-up fails (e.g. provider unavailable) | Owner change stays (R-SAGA-6). Per-member steps of one employer action are independent (Phase 5, P3-PH5-B1): one failing member does not stop the others and each UNAVAILABLE member gets its own PENDING follow-up. With Q-SAGA-03 default: PENDING follow-up retried every 5 min (idempotent). Without it: the admin retries manually (current BC-14). | After 24 h: `GAVE_UP`, ERROR log, listed in `GET /api/v1/admin/follow-ups?status=GAVE_UP` (SAGA, conditional). |
 | Crash after the owner commit and before the audit insert | One audit entry lost (accepted, G-XQ-20); ERROR log with the `correlationId`. | ERROR log |
 | Downstream handler DEAD (e.g. JD did not hide) | Baseline R-SAGA-5. | DEAD metric |
 
