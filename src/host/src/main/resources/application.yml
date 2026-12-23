@@ -96,8 +96,41 @@ jobsite:
       delay: PT1S
       batch: 100
     resume-link-ttl: PT5M
+  # BC-12 job-discovery (arch review 4.2): the keys JobDiscoveryProperties binds. OpenSearch is a
+  # hard runtime dependency for search, listing and the purge of seekers with saved searches (P06);
+  # the index initializer is non-fatal (init-fatal=false) and retries lazily, so the host starts
+  # without it. The Hikari budget above covers the #22 handler (one connection while it calls
+  # OpenSearch and the BC-02/03/05/07 readers) and the #8 purge (one connection while it calls
+  # OpenSearch); alerts.max-per-job bounds the fan-out of one published job.
+  job-discovery:
+    search:
+      top-n: 200
+      max-page-size: 50
+    filter-cache:
+      ttl: PT15M
+    alerts:
+      max-per-job: 1000
+    matching:
+      timeout: PT0.8S
+    query-understanding:
+      timeout: PT0.5S
+    opensearch:
+      init-fatal: false
+      request-timeout: PT10S
+      search-timeout: PT3S
+    index-reconciler:
+      enabled: true
+      interval: PT10M
+  # Connection of the BC-12 REST client. username/password (basic) or api-key (ApiKey) and a
+  # truststore for https are optional; leave them empty for the plain-HTTP dev cluster.
   opensearch:
     url: http://localhost:9200
+    username: ${JOBSITE_OPENSEARCH_USERNAME:}
+    password: ${JOBSITE_OPENSEARCH_PASSWORD:}
+    api-key: ${JOBSITE_OPENSEARCH_API_KEY:}
+    truststore:
+      path: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PATH:}
+      password: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PASSWORD:}
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
   # (Foundations §7.3). The HMAC secret has no default here: startup fails until it is set
   # (JOBSITE_DOCUMENT_HMAC_SECRET); the developer profiles set a dev-only value.
