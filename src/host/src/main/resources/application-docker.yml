@@ -22,6 +22,9 @@ jobsite:
     bootstrap-admin:
       email: ${JOBSITE_BOOTSTRAP_ADMIN_EMAIL:admin@jobsite.local}
       mobile: ${JOBSITE_BOOTSTRAP_ADMIN_MOBILE:+970599000001}
+  application-tracking:
+    closure:
+      enabled: true # no cron, no outbound mail: the worker only closes applications of closed jobs
   matching:
     weekly-cron: "-" # developer profile: no unattended weekly e-mails/recommendations
   opensearch:
