@@ -22,7 +22,9 @@ import org.springframework.http.ResponseEntity;
 /**
  * Wave 5: BC-11 matching running for real in the host, fed by the real BC-04 (#6, #7, #47), BC-09
  * (#12, #13), BC-07 (#22) and BC-10 (#37) through the real relay and inbox, and read over REST with
- * the real security filter chain. BC-12 and BC-13 are not built, so their events are not driven.
+ * the real security filter chain. BC-13 runs for real (applications are made over REST); BC-12 is
+ * not built, so its events are not driven. The one remaining {@link PublishAsActivityTracking} use
+ * is a LATE #37 for an already purged seeker, which the real producers can no longer yield.
  */
 class WaveFiveSystemTest extends JobPostingFixtures {
 
@@ -293,7 +295,7 @@ class WaveFiveSystemTest extends JobPostingFixtures {
 
   @Test
   @DisplayName(
-      "T-SYS-83 T-SAGA-AccountDeletion-14/21 #8 with the real BC-11: after consent (#47), preferences (#6) and a job-bound #37, BC-11 holds the seeker's view, match, behaviour signal and #6/#37 inbox rows; the deletion request and the IAM grace make BC-11 purge all of them (only the tombstone remains) and ack #46(MR) from its own outbox once; the saga completes with 7 acks; a control seeker keeps view, match, signal and inbox rows; a late #37 for the purged seeker creates nothing")
+      "T-SYS-83 T-SAGA-AccountDeletion-14/21 #8 with the real BC-11: after consent (#47), preferences (#6) and a real application (BC-13 #40 -> BC-10 job-bound #37 APPLIED), BC-11 holds the seeker's view, match, behaviour signal and #6/#37 inbox rows; the deletion request and the IAM grace make BC-11 purge all of them (only the tombstone remains) and ack #46(MR) from its own outbox once; the saga completes with 7 acks; a control seeker keeps view, match, signal and inbox rows; a late #37 for the purged seeker creates nothing and a real apply by the purged seeker is refused")
   void seekerPurgeInBcEleven() throws Exception {
     Codes codes = givenPublishedTaxonomy();
     Employer acme = givenActiveEmployer();
@@ -331,15 +333,11 @@ class WaveFiveSystemTest extends JobPostingFixtures {
                   == 1);
       UUID changed = single(outboxEvents("job_seeker_profile", "JobPreferencesChanged", id));
       await(Duration.ofSeconds(30)).untilAsserted(() -> allProcessed("matching", changed));
-      publish(
-          new PublishAsActivityTracking(
-              new BehaviorSignalRecorded(
-                  JobSeekerId.forUserAccount(l.id()),
-                  "VIEW",
-                  new JobPostingId(job),
-                  1.0,
-                  clock.instant())),
-          UUID.randomUUID());
+      // A real application: BC-13 #40 JobApplied -> BC-10 job-bound #37 APPLIED -> BC-11 (P15)
+      ResponseEntity<String> applied =
+          postJson(
+              "/api/v1/job-seekers/me/applications", Map.of("jobPostingId", job), seekerHeader(l));
+      assertThat(applied.getStatusCode().value()).as(applied.getBody()).isEqualTo(201);
       await(Duration.ofSeconds(30))
           .until(() ->
               count("SELECT count(*) FROM matching.behavior_signal WHERE job_seeker_id = ?", id)
@@ -440,7 +438,7 @@ class WaveFiveSystemTest extends JobPostingFixtures {
         new PublishAsActivityTracking(
             new BehaviorSignalRecorded(
                 JobSeekerId.forUserAccount(seeker.id()),
-                "VIEW",
+                "VIEWED",
                 new JobPostingId(job),
                 1.0,
                 clock.instant())),
@@ -459,6 +457,14 @@ class WaveFiveSystemTest extends JobPostingFixtures {
                 seekerId.toString()))
         .as("no REJECTED/FAILED/DEAD matching inbox row of the purged seeker")
         .isZero();
+
+    // BC-13 (T-SAGA-AccountDeletion-23 end to end): the purged seeker cannot apply any more
+    ResponseEntity<String> refused =
+        postJson(
+            "/api/v1/job-seekers/me/applications",
+            Map.of("jobPostingId", job),
+            seekerHeader(seeker));
+    assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(404);
   }
 
   // ---------------------------------------------------------------- helpers
