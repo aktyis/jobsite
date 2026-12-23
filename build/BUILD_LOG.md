@@ -310,3 +310,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-12 red tests committed (ba4ba0f: 97 acceptance in 10 classes, 42 IT in 10 classes; arch/red/build PASS per designer); test-auditor dispatched (BC-13 auditor already running)
 - 2026-12-23 10:07 status: BC-12 (abc93ca5bb8b28e4d) and BC-13 (a51c5957babfdaeae) test-auditors active (logs 10:06-10:07), no verdict yet
 - 2026-12-23 BC-13 test audit REQUEST_CHANGES (B1 NPE field initialisers, B2 lockCount, B3 rollback assertion; S1-S3); designer a922561a9c35162ac asked to fix; delta audit then lock. BC-12 auditor still running
+- 2026-12-23 BC-13 designer fixed B1-B3,S1,S3,N1,N2 (9577313); delta audit dispatched to auditor a51c5957babfdaeae
+- 2026-12-23 BC-13 tests audit APPROVE (delta 17e9e5b), locked (45 files), merged to main; builder dispatched
