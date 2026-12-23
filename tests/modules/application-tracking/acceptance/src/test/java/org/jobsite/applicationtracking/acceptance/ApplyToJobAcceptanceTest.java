@@ -132,7 +132,9 @@ class ApplyToJobAcceptanceTest {
     assertThat(h.app(first).status()).isEqualTo(ApplicationStatus.SUBMITTED);
     JobPostingId other = h.employerJob(employer);
     assertSuccess(apply(seeker, other));
-    assertSuccess(apply(h.newSeeker(), job));
+    JobSeekerId another = h.newSeeker();
+    h.profile(another, h.newDocument());
+    assertSuccess(apply(another, job));
     assertThat(h.applications.size()).isEqualTo(3);
   }
 
