@@ -303,3 +303,10 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 G-W5 PASSED (human, defaults). BC-11 DONE, wave 5 DONE. Wave 6 (BC-12, BC-13) started: planner step 3.1
 - 2026-12-23 BC-12 plan done (9 slices, 41 ACs, 35A/12I/17U, 0 BLOCKING/20 DEFAULTABLE, accepted P3-BC12-DEFAULTS). Step 3.2 test-designer next; BC-13 planner still running
 - 2026-12-23 BC-13 plan done (7 slices, 17 ACs, 0 BLOCKING/16 DEFAULTABLE, accepted P3-BC13-DEFAULTS). Test-designer for BC-13 dispatched. Integrate BC-12 and BC-13 sequentially (both edit UpstreamStandIns)
+- 2026-12-23 09:00 status: BC-12 and BC-13 test-designers both active (logs 09:00), no commits yet
+- 2026-12-23 09:39 status: BC-12/BC-13 test-designers active (logs 09:38-09:39), no files written yet
+- 2026-12-23 09:51 status: BC-12 (6 files) and BC-13 (5 files) test-designers writing; active, logs 09:50
+- 2026-12-23 BC-13 red tests committed (233af3e: 103 acceptance invocations, 44 IT methods; arch/red/build PASS); test-auditor dispatched
+- 2026-12-23 BC-12 red tests committed (ba4ba0f: 97 acceptance in 10 classes, 42 IT in 10 classes; arch/red/build PASS per designer); test-auditor dispatched (BC-13 auditor already running)
+- 2026-12-23 10:07 status: BC-12 (abc93ca5bb8b28e4d) and BC-13 (a51c5957babfdaeae) test-auditors active (logs 10:06-10:07), no verdict yet
+- 2026-12-23 BC-13 test audit REQUEST_CHANGES (B1 NPE field initialisers, B2 lockCount, B3 rollback assertion; S1-S3); designer a922561a9c35162ac asked to fix; delta audit then lock. BC-12 auditor still running
