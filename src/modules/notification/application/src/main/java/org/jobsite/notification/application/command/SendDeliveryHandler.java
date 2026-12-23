@@ -22,7 +22,6 @@ import org.jobsite.notification.domain.model.DeliveryStatus;
 import org.jobsite.notification.domain.model.DigestItem;
 import org.jobsite.notification.domain.model.NotificationErrors;
 import org.jobsite.notification.domain.model.NotificationTemplate;
-import org.jobsite.notification.domain.model.NotificationType;
 import org.jobsite.notification.domain.model.OutboundMessage;
 import org.jobsite.notification.domain.model.ReceiptStatus;
 import org.jobsite.notification.domain.model.RecipientContact;
@@ -73,6 +72,17 @@ public final class SendDeliveryHandler implements CommandHandler<SendDelivery, D
       return Result.failure(NotificationErrors.notFound());
     }
     Delivery delivery = found.get();
+    if (delivery.contactSource() == ContactSource.DELETION_SNAPSHOT) {
+      // The request and the final mail share one snapshot: serialise them per seeker (same
+      // advisory lock as the saga steps) and re-read, so the last one to finish sees the other's
+      // outcome and the snapshot is erased exactly once, never under a pending mail.
+      d.lock().lock(delivery.recipientId());
+      found = d.deliveries().findById(command.deliveryId());
+      if (found.isEmpty()) {
+        return Result.failure(NotificationErrors.notFound());
+      }
+      delivery = found.get();
+    }
     if (delivery.status() != DeliveryStatus.PENDING) {
       return Result.success(delivery.status());
     }
@@ -88,9 +98,9 @@ public final class SendDeliveryHandler implements CommandHandler<SendDelivery, D
             + delivery.status()
             + " attempts="
             + delivery.attempts());
-    if (delivery.type() == NotificationType.ACCOUNT_DELETION_COMPLETED
+    if (delivery.contactSource() == ContactSource.DELETION_SNAPSHOT
         && delivery.status() != DeliveryStatus.PENDING) {
-      snapshots.erase(new JobSeekerId(delivery.recipientId().value()));
+      snapshots.eraseWhenNoMailNeedsIt(new JobSeekerId(delivery.recipientId().value()));
     }
     return Result.success(delivery.status());
   }

@@ -105,6 +105,28 @@ public final class DeletionSnapshots {
     return Result.success();
   }
 
+  /**
+   * Erases the snapshot once the final mail exists and no mail that reads the snapshot (request or
+   * final) is still PENDING. A pending mail would otherwise be skipped with NO_CONTACT and a
+   * mandatory mail would be lost. The caller holds the per-seeker lock.
+   */
+  public void eraseWhenNoMailNeedsIt(JobSeekerId seeker) {
+    UserAccountId user = new UserAccountId(seeker.value());
+    d.lock().lock(user);
+    Optional<DeletionConfirmation> found = d.deletions().findById(seeker);
+    if (found.isEmpty() || !found.get().isCompleted()) {
+      return;
+    }
+    boolean needed =
+        d.deliveries().findByRecipient(user).stream()
+            .anyMatch(x ->
+                x.contactSource() == ContactSource.DELETION_SNAPSHOT
+                    && x.status() == DeliveryStatus.PENDING);
+    if (!needed) {
+      erase(seeker);
+    }
+  }
+
   /** Erases the snapshot (idempotent) and anonymises the seeker's delivery log. */
   public void erase(JobSeekerId seeker) {
     UserAccountId user = new UserAccountId(seeker.value());

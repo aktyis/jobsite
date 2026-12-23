@@ -308,8 +308,7 @@ class SendAndDispatchTest {
             Channel.EMAIL);
     TestDeps t = ready(d, Channel.EMAIL);
     JobSeekerId seeker = new JobSeekerId(USER.value());
-    DeletionConfirmation snap =
-        DeletionConfirmation.capture(seeker, "gone@b.com", Language.EN, TestDeps.NOW, TestDeps.NOW);
+    DeletionConfirmation snap = completedSnapshot(seeker);
     when(t.deletions.findById(seeker)).thenReturn(Optional.of(snap));
     assertThat(send(t, d).value()).isEqualTo(DeliveryStatus.DELIVERED);
     verify(t.gateway).send(argThat(m -> m.address().equals("gone@b.com")));
@@ -324,7 +323,11 @@ class SendAndDispatchTest {
             NotificationType.ACCOUNT_DELETION_CONFIRMATION,
             Channel.EMAIL);
     TestDeps t2 = ready(request, Channel.EMAIL);
-    when(t2.deletions.findById(seeker)).thenReturn(Optional.of(snap));
+    when(t2.deletions.findById(seeker))
+        .thenReturn(
+            Optional.of(
+                DeletionConfirmation.capture(
+                    seeker, "gone@b.com", Language.EN, TestDeps.NOW, TestDeps.NOW)));
     send(t2, request);
     verify(t2.deliveries, never()).anonymiseForRecipient(any());
 
@@ -337,6 +340,106 @@ class SendAndDispatchTest {
     TestDeps t3 = ready(noSnap, Channel.EMAIL);
     send(t3, noSnap);
     assertThat(noSnap.lastErrorCode()).isEqualTo(NotificationErrors.NO_CONTACT);
+  }
+
+  private static DeletionConfirmation completedSnapshot(JobSeekerId seeker) {
+    DeletionConfirmation snap =
+        DeletionConfirmation.capture(seeker, "gone@b.com", Language.EN, TestDeps.NOW, TestDeps.NOW);
+    snap.complete(new DeliveryId(UUID.randomUUID()), TestDeps.NOW);
+    return snap;
+  }
+
+  @Test
+  void finalMailDeliveredWhileTheRequestMailIsPendingDoesNotEraseTheSnapshot() {
+    JobSeekerId seeker = new JobSeekerId(USER.value());
+    Delivery last =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_COMPLETED,
+            Channel.EMAIL);
+    Delivery request =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_CONFIRMATION,
+            Channel.EMAIL);
+    TestDeps t = ready(last, Channel.EMAIL);
+    DeletionConfirmation snap = completedSnapshot(seeker);
+    when(t.deletions.findById(seeker)).thenReturn(Optional.of(snap));
+    when(t.deliveries.findByRecipient(USER)).thenReturn(List.of(last, request));
+
+    assertThat(send(t, last).value()).isEqualTo(DeliveryStatus.DELIVERED);
+
+    assertThat(snap.erasedAt()).isNull();
+    verify(t.deliveries, never()).anonymiseForRecipient(any());
+    assertThat(request.status()).isEqualTo(DeliveryStatus.PENDING);
+  }
+
+  @Test
+  void requestMailDeliveredAfterTheFinalMailErasesTheSnapshot() {
+    JobSeekerId seeker = new JobSeekerId(USER.value());
+    Delivery last =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_COMPLETED,
+            Channel.EMAIL);
+    last.markDelivered(TestDeps.NOW, "m", "p");
+    Delivery request =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_CONFIRMATION,
+            Channel.EMAIL);
+    TestDeps t = ready(request, Channel.EMAIL);
+    DeletionConfirmation snap = completedSnapshot(seeker);
+    when(t.deletions.findById(seeker)).thenReturn(Optional.of(snap));
+    when(t.deliveries.findByRecipient(USER)).thenReturn(List.of(last, request));
+
+    assertThat(send(t, request).value()).isEqualTo(DeliveryStatus.DELIVERED);
+
+    assertThat(snap.erasedAt()).isNotNull();
+    verify(t.deliveries).anonymiseForRecipient(USER);
+    verify(t.lock, org.mockito.Mockito.atLeastOnce()).lock(USER);
+  }
+
+  @Test
+  void requestMailFinishingBeforeTheFinalMailExistsKeepsTheSnapshot() {
+    JobSeekerId seeker = new JobSeekerId(USER.value());
+    Delivery request =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_CONFIRMATION,
+            Channel.EMAIL);
+    TestDeps t = ready(request, Channel.EMAIL);
+    DeletionConfirmation snap =
+        DeletionConfirmation.capture(seeker, "gone@b.com", Language.EN, TestDeps.NOW, TestDeps.NOW);
+    when(t.deletions.findById(seeker)).thenReturn(Optional.of(snap));
+    when(t.deliveries.findByRecipient(USER)).thenReturn(List.of(request));
+    send(t, request);
+    assertThat(snap.erasedAt()).isNull();
+    verify(t.deliveries, never()).anonymiseForRecipient(any());
+  }
+
+  @Test
+  void aRetriedFinalMailKeepsTheSnapshot() {
+    JobSeekerId seeker = new JobSeekerId(USER.value());
+    Delivery last =
+        delivery(
+            0,
+            ContactSource.DELETION_SNAPSHOT,
+            NotificationType.ACCOUNT_DELETION_COMPLETED,
+            Channel.EMAIL);
+    TestDeps t = ready(last, Channel.EMAIL);
+    DeletionConfirmation snap = completedSnapshot(seeker);
+    when(t.deletions.findById(seeker)).thenReturn(Optional.of(snap));
+    when(t.deliveries.findByRecipient(USER)).thenReturn(List.of(last));
+    when(t.gateway.send(any())).thenReturn(Result.failure(Error.unavailable("UP_DOWN", "down")));
+    send(t, last);
+    assertThat(last.status()).isEqualTo(DeliveryStatus.PENDING);
+    assertThat(snap.erasedAt()).isNull();
   }
 
   @Test
