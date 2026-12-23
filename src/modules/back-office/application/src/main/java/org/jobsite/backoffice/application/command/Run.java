@@ -12,7 +12,10 @@ import org.jobsite.buildingblocks.sharedkernel.AdminId;
 
 /**
  * One routed command in progress (AdminActionChain, INV-BC14-12): steps run in order through the
- * executor with one correlation id; no step runs after a rejected one.
+ * executor with one correlation id. {@link #step} runs a step only if the last step was not
+ * rejected (dependent chains: seeker, job moderation, the owner step of an employer command);
+ * {@link #stepIndependent} always runs (the member steps of an employer command, Phase 5 B1).
+ * {@link #rejected} and {@link #accepted} look at the last step added, whichever method added it.
  */
 public final class Run {
 
@@ -52,6 +55,16 @@ public final class Run {
     return result;
   }
 
+  /**
+   * Runs the step whatever happened before: the per-member IAM steps of an employer command are
+   * independent of each other (Phase 5 B1), so one rejected member must not skip the rest.
+   */
+  public <T> AdminActionResult<T> stepIndependent(Step<T> step) {
+    AdminActionResult<T> result = executor.run(correlationId, admin, step);
+    steps.add(result);
+    return result;
+  }
+
   /** Audits an owner result the handler obtained itself (the target is known only afterwards). */
   public <T> AdminActionResult<T> record(Step<T> step, Result<T> owner) {
     AdminActionResult<T> result = executor.record(correlationId, admin, step, owner);
@@ -64,12 +77,14 @@ public final class Run {
     executor.pending(correlationId, action, targetId);
   }
 
-  /** The last step was run and rejected. */
+  /**
+   * The last step added (by {@code step}, {@code stepIndependent} or {@code record}) was rejected.
+   */
   public boolean rejected() {
     return !steps.isEmpty() && steps.get(steps.size() - 1).outcome() == ActionOutcome.REJECTED;
   }
 
-  /** The last step was run and accepted. */
+  /** The last step added was accepted. */
   public boolean accepted() {
     return !steps.isEmpty() && steps.get(steps.size() - 1).outcome() == ActionOutcome.ACCEPTED;
   }

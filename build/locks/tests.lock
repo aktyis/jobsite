@@ -859,11 +859,12 @@ c4a05e7a89425d446fd3a11dc44c5638eb343ed52d0561fd0a47f6fbdee169a9  tests/modules/
 58bc9dfc627cac6a5bb39f06d640a944e2df1fcfb5a8e8c89397d7166d19ca37  tests/modules/employer/integration/src/test/java/org/jobsite/employer/integration/support/UpstreamFakesConfiguration.java
 396b9a3a471f75c00e06f8c5e265aa9ea3a2d46ee61216d410e54d45bd19d526  tests/modules/employer/integration/src/test/java/org/jobsite/employer/integration/TaxonomyReaderAdapterTest.java
 3b98ac06175a0c2d3010227c6538ef4db6985cc4d1baa92f9f60b91b0d34301f  tests/modules/employer/integration/src/test/java/org/jobsite/employer/integration/VerificationWorkerIT.java
-# lock-root tests/modules/back-office 2026-12-23T11:11:09Z BC-14
+# lock-root tests/modules/back-office 2026-12-23T11:24:59Z BC-14
 cdda70a133648d41b98c080c56c573ce1a7a48f478f8100fd781b01c41c3b1e4  tests/modules/back-office/acceptance/build.gradle.kts
 68d471cf250da438ff9fb4dba383747a0fe39432884034a3566c88697b7c380a  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/AccountAdministrationAcceptanceTest.java
 e2cb0f817a1483af228fae86ba6a1b93836541c87d80bb128b9569cb74dda09d  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/AccountRecoveryAcceptanceTest.java
 c2c3931f10e4801b395eaabcaa8bb354a149daaa8a5f49990f11b7305919436d  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/AdminAccessAcceptanceTest.java
+c9f0b4089ca3c3bf02dca04ade91b036c88ac93cda0848a7cc095db13a95ef67  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/EmployerMemberLoopAcceptanceTest.java
 768498446c7a3ab1c40957357b455dacfb3c987f2ec0bfe8a4c48894da82d5c0  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/EmployerVerificationAcceptanceTest.java
 232d9cc825b8edafafb10d3194057f03ded0a0188366fe03b86cb1eeed89b3ac  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/FollowUpRetryAcceptanceTest.java
 2a8ac1c4caa0e1bb287892121c264b6b22cbd3bf839a3bb122dd3af5c064e807  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/JobModerationAcceptanceTest.java
@@ -904,6 +905,7 @@ f7473a95996adaf8dd4c53cea295067ea85792132a8c4deb98c2defd88028a15  tests/modules/
 2489f5ecfe0f58cb304ea2c66baffb830e556d5e1954c3fc8380bd7071f2e1f2  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/AdminRestSecurityIT.java
 fc39c94246d9f9ab43ab20ebc40ae00a36f4fcfe1096daa56e631753acd9985c  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/AuditRestIT.java
 4df40d9f5a8f7af0f3122e3b12685a78e710f1bbe8ed4ca9e4b77e8318b1cd3f  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/BackOfficeArchitectureTest.java
+cad648b205679651580d1cd9ae54a1ef626b9d7b73838f17bfe775e82d8be785  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/EmployerMemberLoopIT.java
 46bb165db9c0313ea5fd10c50c6457f9aceb4364b9dcfff7ae74a90bc192143d  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/FollowUpIT.java
 a02fcaabbfff9a29db1b607f1189f83b30a204c5174875c9802673c915da209b  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/MatchingPolicyRaceIT.java
 8b6188c3ee9ddcf73d37c76a4c651cd8e25fcf18ef6baf2f45fb58c7885718e6  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/OwnerTransactionIT.java

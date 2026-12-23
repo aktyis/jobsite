@@ -103,4 +103,59 @@ final class Stubs {
   static Duration retry() {
     return Duration.ofMinutes(5);
   }
+
+  static BackOfficeDependencies depsForMembers(
+      AdminAuditEntryRepository audit,
+      AdminFollowUpRepository followUps,
+      EmployerAdminPort employers,
+      IdentityAdminPort identity,
+      RecordingEventPublisher events) {
+    return depsForMembers(
+        audit, followUps, employers, identity, events, stub(JobSeekerAdminPort.class, Map.of()));
+  }
+
+  static BackOfficeDependencies depsForMembers(
+      AdminAuditEntryRepository audit,
+      AdminFollowUpRepository followUps,
+      EmployerAdminPort employers,
+      IdentityAdminPort identity,
+      RecordingEventPublisher events,
+      JobSeekerAdminPort seekers) {
+    Map<String, Function<Object[], Object>> none = Map.of();
+    return new BackOfficeDependencies(
+        audit,
+        stub(SystemSettingRepository.class, none),
+        stub(ModerationCaseRepository.class, none),
+        stub(VerificationQueueRepository.class, none),
+        stub(OnboardedPartnerRepository.class, none),
+        seekers,
+        employers,
+        stub(VerificationOfficerPort.class, none),
+        stub(JobPostingModerationPort.class, none),
+        stub(JobPostingStatisticsPort.class, none),
+        stub(MatchingPolicyPort.class, none),
+        stub(TaxonomyAdministrationPort.class, none),
+        identity,
+        stub(PartnerAdministrationPort.class, none),
+        stub(ActivityReportPort.class, none),
+        new MutableClock(NOW),
+        new SequentialIdGenerator(),
+        events,
+        followUps,
+        stub(AdminActionLock.class, none));
+  }
+
+  static BackOfficeDependencies depsForSeeker(
+      JobSeekerAdminPort seekers,
+      IdentityAdminPort identity,
+      AdminAuditEntryRepository audit,
+      RecordingEventPublisher events) {
+    return depsForMembers(
+        audit,
+        stub(AdminFollowUpRepository.class, Map.of()),
+        stub(EmployerAdminPort.class, Map.of()),
+        identity,
+        events,
+        seekers);
+  }
 }

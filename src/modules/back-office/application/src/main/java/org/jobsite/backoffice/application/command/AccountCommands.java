@@ -69,7 +69,7 @@ final class AccountCommands {
                       run.reason(),
                       () -> d.jobSeekers().deactivate(id, run.reason(), run.admin())));
               if (run.accepted()) {
-                disable(d, run, new UserAccountId(id.value()), DEACTIVATED_BY_ADMIN);
+                disable(d, run, new UserAccountId(id.value()), DEACTIVATED_BY_ADMIN, false);
               }
             }),
         new AdminCommandHandler<>(
@@ -88,7 +88,7 @@ final class AccountCommands {
                       null,
                       () -> d.jobSeekers().reactivate(id, run.admin())));
               if (run.accepted()) {
-                enable(d, run, new UserAccountId(id.value()));
+                enable(d, run, new UserAccountId(id.value()), false);
               }
             }),
         employerWithMembers(
@@ -163,9 +163,9 @@ final class AccountCommands {
           }
           Result<List<UserAccountId>> members = d.employers().memberAccounts(id);
           if (members.isFailure()) {
-            // P3-BC14-DEFER-MEMBERS (S2): the status change is done; the members cannot be listed
-            // now. No step exists to retry, so an operator is told by the log (no personal data).
-            // Whether to audit this and to store a follow-up is left to the human.
+            // Known, documented gap (P3-BC14-DEFER-MEMBERS S2, not fixed by B1): the status
+            // change is done; the members cannot be listed now. No step exists to retry, so an
+            // operator is told by the log only (no personal data).
             LOG.log(
                 Level.WARNING,
                 "MEMBER_LOOKUP_FAILED employer="
@@ -176,35 +176,46 @@ final class AccountCommands {
                     + members.error().code());
             return;
           }
-          // P3-BC14-DEFER-MEMBERS (S1): the chain stops after the first REJECTED member step
-          // (package section 7, INV-BC14-12); members after it are neither tried nor stored.
-          // Whether the loop should go on is left to the human.
+          // Each member is independent (P3-PH5-B, B1): a rejected or unavailable member does not
+          // skip the others; an UNAVAILABLE one is stored as a follow-up by the executor.
           for (UserAccountId member : members.value()) {
             if (disableCode == null) {
-              enable(d, run, member);
+              enable(d, run, member, true);
             } else {
-              disable(d, run, member, disableCode);
+              disable(d, run, member, disableCode, true);
             }
           }
         });
   }
 
+  /** {@code independent}: a member of an employer; false keeps the stop-after-rejection guard. */
   private static void disable(
-      CommandDependencies d, Run run, UserAccountId user, String reasonCode) {
-    run.step(
+      CommandDependencies d, Run run, UserAccountId user, String reasonCode, boolean independent) {
+    Step<Void> step =
         Step.followUp(
             AdminAction.DISABLE_USER_ACCOUNT,
             user,
             reasonCode,
-            () -> d.identity().disableUserAccount(user, run.admin(), reasonCode)));
+            () -> d.identity().disableUserAccount(user, run.admin(), reasonCode));
+    if (independent) {
+      run.stepIndependent(step);
+    } else {
+      run.step(step);
+    }
   }
 
-  private static void enable(CommandDependencies d, Run run, UserAccountId user) {
-    run.step(
+  private static void enable(
+      CommandDependencies d, Run run, UserAccountId user, boolean independent) {
+    Step<Void> step =
         Step.followUp(
             AdminAction.ENABLE_USER_ACCOUNT,
             user,
             null,
-            () -> d.identity().enableUserAccount(user, run.admin())));
+            () -> d.identity().enableUserAccount(user, run.admin()));
+    if (independent) {
+      run.stepIndependent(step);
+    } else {
+      run.step(step);
+    }
   }
 }
