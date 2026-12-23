@@ -359,8 +359,9 @@
       "folder": "notification",
       "type": "Generic",
       "wave": 7,
-      "status": "TODO",
-      "slices": []
+      "status": "BUILT_NOT_INTEGRATED",
+      "slices": [],
+      "note": "code merged to main 2026-12-23; mutation 702/784 = 89%; host wiring and system tests pending (integration step)"
     }
   ],
   "waves": [
