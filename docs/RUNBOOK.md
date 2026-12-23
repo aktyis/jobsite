@@ -144,7 +144,7 @@ Mutation thresholds: Core modules 80 percent, Supporting and Generic modules 70 
 
 Decisions needed (see `build/reviews/wave-7.report.md`, `wave-6.report.md`, `build/questions.md`):
 - P21: audit log retention and account deletion (legal).
-- P3-BC14-DEFER-MEMBERS: employer ban or deactivation stops the member loop at the first rejected member; the remaining members keep their login and a second ban is rejected by BC-05. A failing member lookup is only logged. Product decision needed.
+- Employer ban, deactivate and reinstate (Phase 5, P3-PH5-B1): the owner step (BC-05) still stops the chain when it is rejected. Each member account step then runs independently of the others. A member step that is UNAVAILABLE is audited as REJECTED and stored as its own follow-up (retried every 5 minutes for 24 hours, then GAVE_UP); other rejections are audited and reported without a follow-up. Known gaps: a failed member lookup is only logged (no row to retry, so the remaining members keep their login until an admin acts); a member in PENDING_ACTIVATION is rejected by BC-01, is not retried and can still activate later; a member added after the ban is not covered. Operational exposure: with IAM down, N members mean N sequential timeouts inside one HTTP request and one DB transaction; an audit-write failure in the middle of the loop stops the remaining members and rolls back the earlier audit rows, but not the IAM calls already made.
 - P3-BC15-DEFER-RETENTION and P3-BC15-DEFER-SEND-TX (sections 6 and 7).
 - P3-W6-OPS: health 503 while OpenSearch is down (section 5).
 - Outbox and inbox 14-day retention pending legal confirmation; BC10-Q09 purge vs anonymise.
