@@ -1,7 +1,7 @@
 {
   "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-23T08:44:19",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -322,7 +322,7 @@
       "folder": "matching",
       "type": "Core",
       "wave": 5,
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "slices": []
     },
     {
@@ -417,7 +417,7 @@
         "BC-11"
       ],
       "why": "core; builds projections from CVA/JSP/JP/ACT events",
-      "status": "IN_PROGRESS"
+      "status": "DONE"
     },
     {
       "wave": 6,
@@ -469,6 +469,12 @@
       "status": "PASSED",
       "date": "2026-12-23",
       "record": "build/reviews/wave-4.report.md; human approved with defaults"
+    },
+    "G-W5": {
+      "status": "PASSED",
+      "by": "human",
+      "date": "2026-12-23",
+      "note": "defaults; PublishAsActivityTracking seam accepted (DEF-W5-01)"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
