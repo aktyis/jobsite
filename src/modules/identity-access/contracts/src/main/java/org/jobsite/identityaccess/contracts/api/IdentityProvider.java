@@ -5,8 +5,8 @@ import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 
 /**
- * Public identity API of BC-01 (§9.3), used by BC-04 and BC-05. The staff-only admin
- * operations live in {@link IdentityAdministration}.
+ * Public identity API of BC-01 (§9.3), used by BC-04 and BC-05. The staff-only admin operations
+ * live in {@link IdentityAdministration}.
  */
 public interface IdentityProvider {
 

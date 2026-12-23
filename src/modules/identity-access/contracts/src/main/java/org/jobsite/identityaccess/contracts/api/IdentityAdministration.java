@@ -7,8 +7,8 @@ import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 
 /**
- * Staff-only identity administration API of BC-01 (§9.3), used by BC-14. {@code actingAdmin} is
- * the admin's {@link UserAccountId} ({@code AdminId.value = UserAccountId.value}, G-XQ-12).
+ * Staff-only identity administration API of BC-01 (§9.3), used by BC-14. {@code actingAdmin} is the
+ * admin's {@link UserAccountId} ({@code AdminId.value = UserAccountId.value}, G-XQ-12).
  */
 @StaffOnly
 public interface IdentityAdministration {
