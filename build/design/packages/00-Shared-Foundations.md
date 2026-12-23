@@ -20,6 +20,7 @@ Status: REVISED. Scope: §6.2 item 2 (architect review BC-15 B1; plan rule 6 / Q
 Status: REVISED. Scope: §6.2 (BC-14 plan rule 7, Q-BC14-P03). Text only; section numbers unchanged.
 
 - **§6.2 item 2:** new named multi-aggregate exception "BC-14 back-office: all `AdminAuditEntry` steps of one admin action (one `correlationId`) plus at most one `ModerationCase` or `SystemSetting`", bound: one admin action.
+- **§6.2 item 2 (clause, architect review BC-14 S-1):** non-aggregate work items and read models written by the same action (verification queue entry, admin follow-up) are not counted against the row.
 
 ### Revision log (2026-12-23, BC-12 erratum)
 
@@ -780,7 +781,7 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | BC-12 job-discovery | Alert state change on #9 / #48 (`SeekerAlertState` and all `SavedSearch` rows of the seeker; the flag on the saved search is a copy, G-XQ-19) | one seeker |
    | BC-12 job-discovery | Seeker purge on #8 (interested list, saved searches, saved-search matches, alert state, the `purged_seeker` tombstone) | one seeker |
    | BC-12 job-discovery | Alert fan-out of one published job on #22 (`saved_search_match` rows and #33 outbox rows) | one job, at most `jobsite.job-discovery.alerts.max-per-job` (default 1000) |
-   | BC-14 back-office | All `AdminAuditEntry` steps of one admin action (one `correlationId`) plus at most one `ModerationCase` or `SystemSetting` | one admin action (N audit entries for N members of one employer) |
+   | BC-14 back-office | All `AdminAuditEntry` steps of one admin action (one `correlationId`) plus at most one `ModerationCase` or `SystemSetting` | one admin action (N audit entries for N members of one employer); the module's non-aggregate work items and read models (verification queue entry, admin follow-up) written by the same action are not counted |
    | BC-15 notification | Dispatch of one source event: per recipient the `InAppNotification`, `Delivery` and `DigestItem` rows of that recipient (`OnJobApplied` dispatches two audiences: one seeker and all members of one employer) | one source event; one seeker, or all members of one employer (member count of that employer) |
    | BC-15 notification | Seeker deletion on #8: `DeletionConfirmation`, the "request received" `Delivery`, delete of the seeker's `NotificationPreferences`, `InAppNotification` and `DigestItem` rows, other PENDING `Delivery` rows of the seeker set to SKIPPED | one seeker |
    | BC-15 notification | Deletion completion on #53: `DeletionConfirmation.complete` and the final `Delivery` | one seeker |
