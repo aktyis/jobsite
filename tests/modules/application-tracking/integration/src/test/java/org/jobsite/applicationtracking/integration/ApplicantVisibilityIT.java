@@ -7,12 +7,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jobsite.applicationtracking.application.command.ChangeApplicationStatus;
 import org.jobsite.applicationtracking.application.command.OpenApplication;
 import org.jobsite.applicationtracking.application.query.EmployerApplicationView;
 import org.jobsite.applicationtracking.application.query.ListEmployerApplications;
+import org.jobsite.applicationtracking.application.query.ListMyApplications;
+import org.jobsite.applicationtracking.application.query.SeekerApplicationView;
 import org.jobsite.applicationtracking.domain.model.Application;
 import org.jobsite.applicationtracking.domain.model.ApplicationId;
 import org.jobsite.applicationtracking.domain.model.ApplicationStatus;
@@ -173,6 +176,49 @@ class ApplicantVisibilityIT extends ApplicationTrackingIntegrationTest {
                 .map(EmployerApplicationView::applicationId)
                 .collect(Collectors.toSet()))
         .containsExactlyInAnyOrder(onJ1.get(0).value(), onJ1.get(1).value(), onJ1.get(2).value());
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC13-A16 T-BC13-A17 slice plan S2 (newest first) on the real SQL: three applications with distinct submission times come back newest first in the seeker list and in the employer list")
+  void listsAreNewestFirst() {
+    EmployerId employer = newEmployer();
+    JobPostingId job = givenJob(employer);
+    Actor recruiter = recruiterActor(member(employer, "RECRUITER"));
+    JobSeekerId seeker = newSeeker();
+    Instant base = clock.instant().minusSeconds(3600);
+    UUID oldest = UUID.randomUUID();
+    UUID middle = UUID.randomUUID();
+    UUID newest = UUID.randomUUID();
+    // inserted out of order so that insertion order cannot explain the result
+    insertApplication(
+        middle,
+        seeker.value(),
+        UUID.randomUUID(),
+        employer.value(),
+        "SUBMITTED",
+        false,
+        base.plusSeconds(10));
+    insertApplication(
+        newest,
+        seeker.value(),
+        UUID.randomUUID(),
+        employer.value(),
+        "SUBMITTED",
+        false,
+        base.plusSeconds(20));
+    insertApplication(
+        oldest, seeker.value(), UUID.randomUUID(), employer.value(), "SUBMITTED", false, base);
+
+    Page<SeekerApplicationView> mine =
+        assertSuccess(queries.ask(new ListMyApplications(seekerActor(seeker), 0, 10)));
+    Page<EmployerApplicationView> theirs = list(recruiter, null, null);
+
+    assertThat(mine.items().stream().map(SeekerApplicationView::applicationId))
+        .containsExactly(newest, middle, oldest);
+    assertThat(ids(theirs).stream().filter(Set.of(oldest, middle, newest)::contains))
+        .containsExactly(newest, middle, oldest);
+    assertThat(job).isNotNull();
   }
 
   private static List<UUID> ids(Page<EmployerApplicationView> page) {

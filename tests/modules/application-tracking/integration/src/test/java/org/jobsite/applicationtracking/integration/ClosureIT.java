@@ -19,6 +19,7 @@ import org.jobsite.jobposting.contracts.events.JobArchived;
 import org.jobsite.jobposting.contracts.events.JobExpired;
 import org.jobsite.jobposting.contracts.events.JobSuspended;
 import org.jobsite.jobposting.contracts.events.JobSuspensionReason;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,15 +31,23 @@ import org.junit.jupiter.api.Test;
 class ClosureIT extends ApplicationTrackingIntegrationTest {
 
   private final EmployerId employer = newEmployer();
-  private final JobPostingId job = givenJob(employer);
-  private final UserAccountId recruiterUser = member(employer, "RECRUITER");
-  private final Actor recruiter = recruiterActor(recruiterUser);
+  private JobPostingId job;
+  private UserAccountId recruiterUser;
+  private Actor recruiter;
   private ApplicationId submitted;
   private ApplicationId viewed;
   private ApplicationId shortlisted;
   private JobSeekerId s1;
   private JobSeekerId s2;
   private JobSeekerId s3;
+
+  /** Runs after the base class' cleanSlate, which resets the static upstream fakes. */
+  @BeforeEach
+  void givenEmployerAndJob() {
+    job = givenJob(employer);
+    recruiterUser = member(employer, "RECRUITER");
+    recruiter = recruiterActor(recruiterUser);
+  }
 
   private void givenThreeApplications() {
     s1 = newSeeker();

@@ -19,6 +19,7 @@ import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.jobsite.jobseekerprofile.contracts.events.JobSeekerDeactivated;
 import org.jobsite.jobseekerprofile.contracts.events.JobSeekerReactivated;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -33,13 +34,20 @@ class SeekerPurgeIT extends ApplicationTrackingIntegrationTest {
   private final EmployerId employer = newEmployer();
   private final JobSeekerId seeker = newSeeker();
   private final JobSeekerId bystander = newSeeker();
-  private final UserAccountId memberUser = member(employer, "RECRUITER");
-  private final Actor member = recruiterActor(memberUser);
+  private UserAccountId memberUser;
+  private Actor member;
   private JobPostingId j1;
   private JobPostingId j2;
   private ApplicationId viewed;
   private ApplicationId submitted;
   private ApplicationId others;
+
+  /** Runs after the base class' cleanSlate, which resets the static upstream fakes. */
+  @BeforeEach
+  void givenMember() {
+    memberUser = member(employer, "RECRUITER");
+    member = recruiterActor(memberUser);
+  }
 
   private static final String COLUMNS =
       "id, status, submitted_at, last_status_change_at, job_posting_id, employer_id, job_title";
@@ -311,12 +319,20 @@ class SeekerPurgeIT extends ApplicationTrackingIntegrationTest {
       "T-BC13-A15 AC-BC13-15 INV-BC13-13 on the real SQL a purged application is invisible to its employer: the list has only the bystander's application, and open answers 404 APPLICATION_TRACKING_NOT_FOUND")
   void purgedApplicationsAreInvisibleToTheEmployer() throws Exception {
     givenSeekerData();
+    clock.advance(Duration.ofMinutes(1));
     deliverAndWait(
         JOB_SEEKER_PROFILE,
         envelope(new JobSeekerReactivated(seeker, false, clock.instant())),
         ON_REACTIVATED);
-    deliverAndWait(JOB_SEEKER_PROFILE, deletion(), ON_DELETION);
     String stub = stubUser(memberUser, "EMPLOYER_RECRUITER");
+    MockHttpServletResponse before =
+        mvc.perform(get("/api/v1/employer-applications?page=0&size=50").header(STUB_HEADER, stub))
+            .andReturn()
+            .getResponse();
+    assertThat(body(before).path("items").findValuesAsText("applicationId"))
+        .containsExactlyInAnyOrder(
+            viewed.value().toString(), submitted.value().toString(), others.value().toString());
+    deliverAndWait(JOB_SEEKER_PROFILE, deletion(), ON_DELETION);
 
     MockHttpServletResponse list =
         mvc.perform(get("/api/v1/employer-applications?page=0&size=50").header(STUB_HEADER, stub))

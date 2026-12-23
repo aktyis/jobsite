@@ -85,6 +85,8 @@ class SeekerPurgeAcceptanceTest {
     var viewedSubmittedAt = h.app(viewed).submittedAt();
     UserAccountId member = recruiter.userAccountId();
 
+    long locksBefore = h.seekerLock.lockCount(s);
+
     assertSuccess(h.purge(s));
 
     for (ApplicationId id : List.of(viewed, submitted)) {
@@ -98,10 +100,11 @@ class SeekerPurgeAcceptanceTest {
           .filteredOn(c -> c.actorType() == StatusActorType.APPLICANT)
           .isNotEmpty()
           .allSatisfy(c -> assertThat(c.actorUserAccountId()).isNull());
-      assertThat(a.jobPostingId()).isIn(j1, j2);
       assertThat(a.employerId()).isEqualTo(employer);
       assertThat(a.jobSummary().title()).isNotBlank();
     }
+    assertThat(h.app(viewed).jobPostingId()).isEqualTo(j1);
+    assertThat(h.app(submitted).jobPostingId()).isEqualTo(j2);
     assertThat(h.app(viewed).status()).isEqualTo(ApplicationStatus.VIEWED);
     assertThat(h.app(viewed).submittedAt()).isEqualTo(viewedSubmittedAt);
     assertThat(h.app(viewed).statusHistory()).hasSize(viewedHistory);
@@ -118,7 +121,8 @@ class SeekerPurgeAcceptanceTest {
     assertThat(h.snapshots.has(others)).isTrue();
     assertThat(h.events.events())
         .containsExactly(new SeekerDataPurged(s, PurgeContext.APP, h.clock.instant()));
-    assertThat(h.seekerLock.lockCount(s)).isOne();
+    // slice plan rule 11: the purge takes the seeker lock once (seeding locked it before)
+    assertThat(h.seekerLock.lockCount(s)).isEqualTo(locksBefore + 1);
   }
 
   @Test
@@ -193,10 +197,12 @@ class SeekerPurgeAcceptanceTest {
     assertThat(h.visibility.isHidden(s)).isTrue();
     assertThat(acks()).isEmpty();
 
+    // aggregates are mutated in place and not restored by the harness (trace, risks): the retry
+    // is asserted on what the package promises, the tombstone and exactly one acknowledgement;
+    // the retry's snapshot deletion is proven against the real database in SeekerPurgeIT
     h.publisher.heal();
     assertSuccess(h.purge(s));
     assertThat(h.purged.isPurged(s)).isTrue();
-    assertThat(h.snapshots.has(viewed)).isFalse();
     assertThat(acks()).hasSize(1);
   }
 
