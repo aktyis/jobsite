@@ -86,9 +86,7 @@ class AuditRestIT extends BackOfficeIntegrationTest {
     JsonNode event = latestOutboxPayload("ModerationActionRecorded", auditEntryId);
     assertThat(event.path("outcome").asText()).isEqualTo("REJECTED");
     assertThat(event.path("adminId").asText()).isEqualTo(admin.toString());
-    assertThat(event.path("reason").isNull() || event.path("reason").isMissingNode())
-        .as("P3-BC14-PII")
-        .isTrue();
+    assertThat(event.hasNonNull("reason")).as("P3-BC14-PII: #38 carries no reason").isFalse();
   }
 
   @Test

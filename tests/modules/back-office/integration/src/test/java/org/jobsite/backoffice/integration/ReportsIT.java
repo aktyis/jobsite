@@ -154,7 +154,7 @@ class ReportsIT extends BackOfficeIntegrationTest {
     MockHttpServletResponse unknown = report(admin, "NO_SUCH_REPORT", RANGE, "application/json");
     MockHttpServletResponse outage = report(admin, "REGISTRATIONS", RANGE, "application/json");
 
-    assertThat(unknown.getStatus()).isBetween(400, 499);
+    assertThat(unknown.getStatus()).isEqualTo(400);
     assertProblem(outage, 503, "BACK_OFFICE_UPSTREAM_UNAVAILABLE");
     assertThat(auditRowsOf(admin)).isZero();
   }

@@ -288,7 +288,7 @@ class FollowUpRetryAcceptanceTest {
     assertThat(view.targetUserAccountId()).isEqualTo(recruiter.value());
     assertThat(view.adminId()).isEqualTo(admin.value());
     assertThat(view.status()).isEqualTo("GAVE_UP");
-    assertThat(view.attempts()).isGreaterThanOrEqualTo(1);
+    assertThat(view.attempts()).as("one failed retry before the give-up").isEqualTo(1);
     assertThat(view.lastErrorCode()).isEqualTo(Codes.IAM_UNAVAILABLE);
     assertThat(view.createdAt()).isEqualTo(followUp.createdAt());
   }

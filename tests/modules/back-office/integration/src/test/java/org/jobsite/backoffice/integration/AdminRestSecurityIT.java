@@ -214,12 +214,22 @@ class AdminRestSecurityIT extends BackOfficeIntegrationTest {
     return mvc.perform(builder).andReturn().getResponse();
   }
 
-  private List<Endpoint> prepared(UUID employer, UUID job, UUID document) {
+  /**
+   * (Re)seeds the PENDING queue row: an accepted rejection removes it, a contact marks it
+   * CONTACTED.
+   */
+  private void seedQueue(UUID employer) {
     jdbc.sql(
-            "INSERT INTO back_office.verification_queue_entry (employer_id, reason, state, enqueued_at) VALUES (?, 'seeded', 'PENDING', ?)")
+            "INSERT INTO back_office.verification_queue_entry (employer_id, reason, state, enqueued_at)"
+                + " VALUES (?, 'seeded', 'PENDING', ?) ON CONFLICT (employer_id) DO UPDATE SET state ="
+                + " 'PENDING', last_officer_id = NULL, last_action_at = NULL")
         .param(1, employer)
         .param(2, Timestamp.from(Instant.now().minusSeconds(3600)))
         .update();
+  }
+
+  private List<Endpoint> prepared(UUID employer, UUID job, UUID document) {
+    seedQueue(employer);
     owners.on(
         JobPostingReader.class,
         "findById",
@@ -295,6 +305,7 @@ class AdminRestSecurityIT extends BackOfficeIntegrationTest {
 
     for (Endpoint e : all) {
       for (String role : e.roles()) {
+        seedQueue(employer);
         MockHttpServletResponse response = send(e, stubUser(UUID.randomUUID(), role, true));
 
         assertThat(response.getStatus())

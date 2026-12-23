@@ -88,7 +88,7 @@ class PrivacyAcceptanceTest {
 
       assertThat(h.calls.of("verification.markContacted").get(0).args()).contains(note);
       AdminAuditEntry entry = h.audit.only();
-      assertThat(entry.reason()).doesNotContain("SENTINEL");
+      assertThat(String.valueOf(entry.reason())).doesNotContain("SENTINEL");
       assertThat(String.valueOf(entry.before())).doesNotContain("SENTINEL");
       assertThat(String.valueOf(entry.after())).doesNotContain("SENTINEL");
       assertThat(h.events.events()).noneMatch(e -> e.toString().contains("SENTINEL"));
@@ -102,7 +102,8 @@ class PrivacyAcceptanceTest {
   void reasonTextIsOnlyInTheAuditRow() {
     String reason = "REASON-SENTINEL-contact-me-at-someone@example.org";
     JobPostingId job = h.jobPostings.posting(h.newJob(), "ACTIVE");
-    h.setting("privacy.example", SettingValueType.INTEGER, "1", "0", "100");
+    h.setting(
+        "cv-job-analysis.low-confidence-threshold", SettingValueType.INTEGER, "1", "0", "100");
 
     try (LogCapture log = new LogCapture()) {
       assertSuccess(h.bus.send(new RejectEmployerVerification(employer, reason, h.officer)));
@@ -116,7 +117,9 @@ class PrivacyAcceptanceTest {
                   reason,
                   h.admin)));
       assertSuccess(
-          h.bus.send(new UpdateSystemSetting(h.key("privacy.example"), "2", reason, h.admin)));
+          h.bus.send(
+              new UpdateSystemSetting(
+                  h.key("cv-job-analysis.low-confidence-threshold"), "2", reason, h.admin)));
 
       assertThat(h.audit.all()).isNotEmpty();
       assertThat(h.audit.all().stream().filter(e -> reason.equals(e.reason())))

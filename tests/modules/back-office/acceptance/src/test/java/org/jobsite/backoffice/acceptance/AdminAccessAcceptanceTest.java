@@ -93,7 +93,7 @@ class AdminAccessAcceptanceTest {
     var weights = FakeMatchingPolicyPort.weights("0.30", "0.20", "0.10", "0.10", "0.20", "0.10");
     Instant from = Instant.parse("2026-11-01T00:00:00Z");
     Instant to = Instant.parse("2026-12-01T00:00:00Z");
-    var key = h.key("system.example");
+    var key = h.key("identity-access.session-timeout-minutes");
     List<Case> list = new ArrayList<>();
     // verification: VERIFICATION_OFFICER, ADMIN
     list.add(
@@ -331,13 +331,19 @@ class AdminAccessAcceptanceTest {
   void nonStaffAreForbidden() {
     for (Case c : cases) {
       assertThat(
-              code(c.invoke().apply(TestActors.jobSeeker(new UserAccountId(h.newUser().value())))))
+              code(
+                  c.invoke()
+                      .apply(
+                          TestActors.user(
+                              new UserAccountId(h.newUser().value()), true, Role.JOB_SEEKER))))
           .as("%s as a job seeker", c.name())
           .isEqualTo(Codes.FORBIDDEN);
       assertThat(
               code(
                   c.invoke()
-                      .apply(TestActors.employerOwner(new UserAccountId(h.newUser().value())))))
+                      .apply(
+                          TestActors.user(
+                              new UserAccountId(h.newUser().value()), true, Role.EMPLOYER_OWNER))))
           .as("%s as an employer owner", c.name())
           .isEqualTo(Codes.FORBIDDEN);
     }

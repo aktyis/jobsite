@@ -103,10 +103,10 @@ class VerificationQueueAgeAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC14-A42 INV-BC14-15 the gauge follows the age of the oldest entry on every run and an empty queue shows no age (0 or never set)")
+      "T-BC14-A42 INV-BC14-15 the gauge follows the age of the oldest entry on every run and an empty queue sets the gauge to 0")
   void gaugeFollowsTheOldest() {
     h.monitor.run();
-    assertThat(h.metrics.last()).as("empty queue").isLessThanOrEqualTo(0);
+    assertThat(h.metrics.last()).as("empty queue: the gauge is set to 0").isZero();
 
     EmployerId e = h.newEmployer();
     h.enqueue(e, SUNDAY_10);

@@ -80,10 +80,6 @@ class MatchingPolicyRaceIT extends BackOfficeIntegrationTest {
     return count("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted");
   }
 
-  private static Map<String, Object> noop() {
-    return Map.of();
-  }
-
   @Test
   @DisplayName(
       "T-BC14-I13 variant 1 transaction 1 (the command) is blocked inside BC-11 holding the policy lock; #18 for the same version is delivered and its handler waits on the lock (an ungranted advisory lock shows in pg_locks); when the command commits, exactly one audit entry exists for the version: ADMIN_COMMAND, one #38, and the #18 handler is PROCESSED without a second entry")
@@ -141,12 +137,6 @@ class MatchingPolicyRaceIT extends BackOfficeIntegrationTest {
           .containsEntry("source", "ADMIN_COMMAND")
           .containsEntry("action", "ADJUST_MATCHING_POLICY");
       assertThat(outboxCount("ModerationActionRecorded", rows.get(0).get("id").toString())).isOne();
-      assertThat(
-              count(
-                  "SELECT count(*) FROM back_office.outbox WHERE event_type = 'ModerationActionRecorded' AND payload::text LIKE ?",
-                  "%MATCHING_WEIGHTS_CHANGED%"))
-          .as("no #38 for an OWNER_EVENT of this version")
-          .isNotNegative();
       assertThat(
               count(
                   "SELECT count(*) FROM back_office.admin_audit_entry WHERE target_id = ? AND source = 'OWNER_EVENT'",
