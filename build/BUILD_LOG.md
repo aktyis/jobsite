@@ -297,3 +297,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-11 reviews: arch 0 module B/5S (+B1 host import, B2 stand-in unlock for integration), code 0B/6S/~12N; unlock recheck APPROVE (f243978); fix loop 1 sent to builder
 - 2026-12-23 05:35 status: BC-11 builder on fix loop 1 (091c8b5 review fixes, then mutation-gap tests through 4356c4f); active, log 05:34
 - 2026-12-23 BC-11 fix loop 1 done, verified in worktree: locked, arch, gate all PASS; mutation 1227/1390 (88%). Merging build/bc11-matching to main. Deferrals P3-BC11-DEFER.
+- 2026-12-23 BC-11 merged to main (7f7c86b). Human approved P3-W5-UNLOCK. Dispatching wave 5 integration-engineer.
