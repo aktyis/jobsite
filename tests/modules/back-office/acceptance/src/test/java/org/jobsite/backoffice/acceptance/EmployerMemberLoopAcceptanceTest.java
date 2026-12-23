@@ -497,7 +497,7 @@ class EmployerMemberLoopAcceptanceTest {
     h.jobSeekers.failing(
         "deactivate", seeker, Error.invalidState("JOB_SEEKER_ALREADY_DEACTIVATED", "Already."));
     h.jobSeekers.failing(
-        "reactivate", seeker, Error.invalidState("JOB_SEEKER_NOT_DEACTIVATED", "Not."));
+        "reactivate", seeker, Error.invalidState("JOB_SEEKER_PROFILE_INVALID_TRANSITION", "Not."));
     JobPostingId job = h.newJob();
     h.jobPostings.posting(job, "ACTIVE");
     h.jobPostings.failing(
