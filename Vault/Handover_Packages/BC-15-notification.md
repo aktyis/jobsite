@@ -14,10 +14,13 @@
 | Date | 2026-11-28 (revised 2026-11-30) |
 | Sources | TD §15, §16.1, §20 · EM (re-synced 2026-11-30) §2 (#1, #2, #8, #9, #10, #11, #14, #15, #16, #19, #21a, #21b, #21d, #24, #26, #28, #33, #40, #41, #43, #44, #48–#51, #53), §3 "Notification", §4, §5, §6, §8 item 4 · CSV row "Notification" · `build/questions.md` §F, §G, §H (Q-DOM-04 answered) · `build/reviews/P0b.cross-read.arch.md` · 00-Shared-Foundations (revised) §7.2, §7.3 (channel policy), §8.5, Appendix C-5 · BC-01, BC-04, BC-05, BC-07, BC-12, BC-13 packages |
 
+### Revision log (2026-12-23, BC-15 erratum, orchestrator ruling Q-BC15-P01)
+- The mandatory notification set is the human's G0 §I answer BC15-Q12 / FND C-5 (`build/questions.md` §I): account locked (#43), deletion request received + final confirmation (#8, #53), job suspended (#28), verification rejected/revoked (#49, #50). This supersedes the earlier text that listed only `ACCOUNT_LOCKED_ALERT` as mandatory (§5.4 `mandatory` flag, glossary, unit case U17).
+
 ### Revision log (2026-11-30, G0 decisions)
 
 - **Channel policy filled** from Q-DOM-04 (§H, FND-Q15, BC15-Q00): SMS only for essentials. IAM sends activation/OTP, password reset and employer registration codes through `IdentityMessageSender` (G-XQ-43); BC-15 sends SMS (+ email) only for account locked (#43). Email + in-app for everything else; weekly digest email + in-app. Channel slices are **no longer blocked**.
-- **`mandatory` flag** on every policy row (Foundations C-5): `true` only for `ACCOUNT_LOCKED_ALERT` (the BC-15 essential); `false` for all others, incl. deletion confirmations, #28, #50, #21d, #9. Whether some of these should be mandatory is a **new open DEFAULTABLE question BC15-Q12**. The former BC15-Q05 essential list is superseded.
+- **`mandatory` flag** on every policy row (Foundations C-5): `true` for the six types decided at G0 §I (BC15-Q12 / FND C-5): `ACCOUNT_LOCKED_ALERT` (#43), deletion request received and final confirmation (#8, #53), job suspended (#28), verification rejected and revoked (#49, #50); `false` for all others (2026-12-23 erratum). Whether some of these should be mandatory is a **new open DEFAULTABLE question BC15-Q12**. The former BC15-Q05 essential list is superseded.
 - **New events consumed** (G-EV-01…04, G-EV-06): #48 `SEEKER_REACTIVATED`, #49 `EMPLOYER_VERIFICATION_REJECTED` (with reason, US-31 AC3), #50 `EMPLOYER_VERIFICATION_REVOKED` (with reason), #51 `EMPLOYER_REACTIVATED`, #53 `ACCOUNT_DELETION_COMPLETED`.
 - **Deletion confirmation race fix** (G-EV-06, XR-11, XR-36, G-XQ-18): on #8 the handler stores a contact snapshot in `pending_deletion_confirmation` and sends "request received"; it dedupes per `(jobSeekerId, ACCOUNT_DELETION_CONFIRMATION)` so STALLED re-publishes of #8 send nothing. On #53 it sends the final confirmation to the snapshot and then erases the snapshot. BC15-Q06 resolved.
 - **Recipients** (XR-14, XR-35, G-XQ-09): employers via BC-05 `EmployerMembershipReader.memberUserAccountIds(EmployerId)`; job owner for #26/#28 via BC-07 `JobPostingReader` → `employerId` → members; #24 not notified in Phase 1 (type removed from the catalog; handler acks). Neutral salutations (no personal names).
@@ -63,7 +66,7 @@
 | **Channel** | `EMAIL`, `SMS`, `IN_APP`. |
 | **Channel Policy** | Table: notification type → channels allowed and on by default, default email frequency, `essential`, `mandatory` (§5.4, Q-DOM-04). |
 | **Essential notification** | Q-DOM-04 category that may use SMS. In BC-15 only `ACCOUNT_LOCKED_ALERT`; the other essentials (OTP, password reset, employer registration code) are sent by BC-01. |
-| **Mandatory notification** | Row flag `mandatory = true`: the user cannot turn the type off (US-68 AC3). Phase 1: only `ACCOUNT_LOCKED_ALERT` (BC15-Q12 open for others). |
+| **Mandatory notification** | Row flag `mandatory = true`: the user cannot turn the type off (US-68 AC3). Phase 1: the six types of BC15-Q12 (G0 §I): account locked, deletion request received, deletion final confirmation, job suspended, verification rejected, verification revoked (2026-12-23 erratum). |
 | **Recipient** | A user account (`UserAccountId`). Seekers: `UserAccountId.value = jobSeekerId.value` (G-XQ-12); employers: every member account from `memberUserAccountIds` (G-XQ-09). |
 | **Contact Details** | Email, mobile, verification flags and preferred language, read from BC-01 `ContactLookup` at send time; never logged in clear. |
 | **Deletion Contact Snapshot** | Copy of a seeker's verified email and preferred language taken on #8, used only for the two deletion confirmations and erased after #53 (G-EV-06). |
