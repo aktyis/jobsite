@@ -6,10 +6,6 @@ import org.jobsite.buildingblocks.application.HandlerSet;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.infrastructure.EventPublisherFactory;
 import org.jobsite.buildingblocks.infrastructure.ModuleDescriptor;
-import org.jobsite.content.contracts.api.ContentQueries;
-import org.jobsite.cvjobanalysis.contracts.api.QueryUnderstanding;
-import org.jobsite.documentlanguage.contracts.api.DocumentStore;
-import org.jobsite.employer.contracts.api.EmployerPublicProfileReader;
 import org.jobsite.jobdiscovery.application.JobDiscoveryApplicationModule;
 import org.jobsite.jobdiscovery.application.JobDiscoveryDependencies;
 import org.jobsite.jobdiscovery.application.JobDiscoverySettings;
@@ -31,18 +27,11 @@ import org.jobsite.jobdiscovery.domain.repository.SavedSearchRepository;
 import org.jobsite.jobdiscovery.domain.repository.SeekerAlertStateRepository;
 import org.jobsite.jobdiscovery.domain.service.JobSearchQueryBuilder;
 import org.jobsite.jobdiscovery.infrastructure.adapter.AfterCommitSavedSearchQueryIndex;
-import org.jobsite.jobdiscovery.infrastructure.adapter.BoundedCalls;
-import org.jobsite.jobdiscovery.infrastructure.adapter.EmployerPublicProfileAdapter;
-import org.jobsite.jobdiscovery.infrastructure.adapter.FeaturedJobsAdapter;
-import org.jobsite.jobdiscovery.infrastructure.adapter.JobPostingReaderAdapter;
-import org.jobsite.jobdiscovery.infrastructure.adapter.LogoUrlAdapter;
-import org.jobsite.jobdiscovery.infrastructure.adapter.MatchingQueryAdapter;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchHttp;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchIndexInitializer;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchJobListingIndex;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchSavedSearchQueryIndex;
-import org.jobsite.jobdiscovery.infrastructure.adapter.QueryUnderstandingAdapter;
-import org.jobsite.jobdiscovery.infrastructure.adapter.TaxonomyAdapter;
+import org.jobsite.jobdiscovery.infrastructure.adapter.UpstreamAdaptersConfiguration;
 import org.jobsite.jobdiscovery.infrastructure.messaging.SavedSearchIndexReconciler;
 import org.jobsite.jobdiscovery.infrastructure.persistence.CriteriaJson;
 import org.jobsite.jobdiscovery.infrastructure.persistence.JdbcInterestedListRepository;
@@ -51,12 +40,11 @@ import org.jobsite.jobdiscovery.infrastructure.persistence.JdbcSavedSearchMatchR
 import org.jobsite.jobdiscovery.infrastructure.persistence.JdbcSavedSearchRepository;
 import org.jobsite.jobdiscovery.infrastructure.persistence.JdbcSeekerAlertStateRepository;
 import org.jobsite.jobdiscovery.infrastructure.persistence.JdbcSeekerLock;
-import org.jobsite.matching.contracts.api.RankedResultsReader;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -68,6 +56,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JobDiscoveryProperties.class)
+@Import(UpstreamAdaptersConfiguration.class)
 public class JobDiscoveryModuleConfiguration {
 
   @Bean
@@ -138,51 +127,6 @@ public class JobDiscoveryModuleConfiguration {
   @Primary
   SavedSearchQueryIndex jobDiscoveryQueryIndex(OpenSearchSavedSearchQueryIndex raw) {
     return new AfterCommitSavedSearchQueryIndex(raw);
-  }
-
-  @Bean(destroyMethod = "close")
-  BoundedCalls jobDiscoveryBoundedCalls() {
-    return new BoundedCalls(8, "job-discovery-upstream");
-  }
-
-  @Bean
-  JobPostingReaderPort jobDiscoveryPostings(
-      ObjectProvider<org.jobsite.jobposting.contracts.api.JobPostingReader> upstream) {
-    return new JobPostingReaderAdapter(upstream);
-  }
-
-  @Bean
-  EmployerPublicProfilePort jobDiscoveryEmployers(
-      ObjectProvider<EmployerPublicProfileReader> upstream) {
-    return new EmployerPublicProfileAdapter(upstream);
-  }
-
-  @Bean
-  TaxonomyPort jobDiscoveryTaxonomy(
-      ObjectProvider<org.jobsite.taxonomy.contracts.api.TaxonomyReader> upstream) {
-    return new TaxonomyAdapter(upstream);
-  }
-
-  @Bean
-  FeaturedJobsPort jobDiscoveryFeatured(ObjectProvider<ContentQueries> upstream) {
-    return new FeaturedJobsAdapter(upstream);
-  }
-
-  @Bean
-  LogoUrlPort jobDiscoveryLogos(ObjectProvider<DocumentStore> upstream) {
-    return new LogoUrlAdapter(upstream);
-  }
-
-  @Bean
-  MatchingQueryPort jobDiscoveryMatching(
-      ObjectProvider<RankedResultsReader> upstream, BoundedCalls calls, JobDiscoveryProperties p) {
-    return new MatchingQueryAdapter(upstream, calls, p.matching().timeout());
-  }
-
-  @Bean
-  QueryUnderstandingPort jobDiscoveryQueryUnderstanding(
-      ObjectProvider<QueryUnderstanding> upstream, BoundedCalls calls, JobDiscoveryProperties p) {
-    return new QueryUnderstandingAdapter(upstream, calls, p.queryUnderstanding().timeout());
   }
 
   @Bean
