@@ -360,3 +360,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 14:28 status: BC-14 builder aea956e896cd10851 active in fix loop (16 uncommitted files, log 14:27)
 - 2026-12-23 BC-14 fix loop done (CSV formula injection, 409 conflict mapping, purge-runs bound 1..100, guarded case save, #34 comments); I verified locked, arch, integration --rerun-tasks, gate all, mutation 476/530 = 89%; tests/ diff vs main = only ScriptedOwners. Merged to main; state BUILT_NOT_INTEGRATED. Next: BC-14 integration (human unlock for tests/system stand-ins first)
 - 2026-12-23 human approved P3-W7a-UNLOCK; integration-engineer for BC-14 dispatched (worktree bc14-integration)
+- 2026-12-23 14:44 status: BC-14 integration-engineer a9b7e5a5a4b1a846e active in bc14-integration
+- 2026-12-23 BC-14 integration done (456c30c): I verified diff vs main (only P3-W7a-UNLOCK files + new files), locked, arch, system --rerun-tasks (51 tests; was 44), gate all. T-SYS-93..99 new, smoke 96-back-office.sh. Merged to main. Findings: stale DisplayName T-SYS-70 and HostBootSystemTest text (cosmetic, out of unlock). BC-15 integration next
