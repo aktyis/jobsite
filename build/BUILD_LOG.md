@@ -346,3 +346,9 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-14 delta audit REQUEST_CHANGES D1 (I09 inclusive date bounds not in package; 5d3e90c); designer asked to move bounds +-30s
 - 2026-12-23 BC-14 D1 fixed (fbe5fb2, bounds +-30s, diff verified by me: 2 lines); locked; merging to main; builder next
 - 2026-12-23 BC-14 tests locked + merged (4ac0c2a, tests.lock union, 905 files verified); builder dispatched in bc14-back-office
+- 2026-12-23 13:42 status: BC-15 builder a98120333aa186a09 active (commit 02bcf32 domain+application); BC-14 builder aea956e896cd10851 active (just started)
+- 2026-12-23 BC-15 builder done (5 commits): I verified locked, arch, gate all (--rerun-tasks), mutation 644/757 = 85% PASS. Deviations: P03 SendDelivery holds DB conn during stub gateway call (locked ITs force single command); no unit tests for dispatcher/SendDelivery handler. code-reviewer + architect dispatched
+- 2026-12-23 13:58 status: BC-14 builder active (746eb95 domain+application), BC-15 code-reviewer a37182ff605936f5d and architect a2720d0df0fb6c135 active
+- 2026-12-23 BC-15 code review APPROVE WITH CONDITIONS (0 BLOCKING, 7 SHOULD: S1 lease PT2M < 50x PT10S, S3 post-gateway exception not counted/resend, S4 digest batch, S5 #8 republish skips mandatory deletion mail, S6 missing unit tests dispatcher/SendDelivery/policies, S7 two more 6.2 exceptions); waiting for architect
+- 2026-12-23 BC-15 arch review: APPROVE after 2 BLOCKING (B1 Foundations 6.2 needs six rows not four; B2 purge(user,null) drops mandatory deletion-request mail on STALLED republish of #8). P03 accepted for stub only, deferral P3-BC15-DEFER-SEND-TX. Fix loop sent to builder a98120333aa186a09; Foundations erratum to apply by me
+- 2026-12-23 Foundations 6.2 BC-15 six rows + revision log applied (Vault copied); deferrals P3-BC15-DEFER-SEND-TX, P3-BC15-DEFER-RETENTION logged

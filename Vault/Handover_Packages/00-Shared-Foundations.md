@@ -9,6 +9,12 @@
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
 
+### Revision log (2026-12-23, BC-15 erratum)
+
+Status: REVISED. Scope: §6.2 item 2 (architect review BC-15 B1; plan rule 6 / Q-BC15-P12, corrected from four to six). Text only; section numbers unchanged.
+
+- **§6.2 item 2:** six named multi-aggregate exceptions for BC-15 notification: dispatch of one source event, seeker deletion on #8, deletion completion on #53, deletion snapshot erase, digest send, mark all read.
+
 ### Revision log (2026-12-23, BC-14 erratum)
 
 Status: REVISED. Scope: §6.2 (BC-14 plan rule 7, Q-BC14-P03). Text only; section numbers unchanged.
@@ -775,6 +781,13 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | BC-12 job-discovery | Seeker purge on #8 (interested list, saved searches, saved-search matches, alert state, the `purged_seeker` tombstone) | one seeker |
    | BC-12 job-discovery | Alert fan-out of one published job on #22 (`saved_search_match` rows and #33 outbox rows) | one job, at most `jobsite.job-discovery.alerts.max-per-job` (default 1000) |
    | BC-14 back-office | All `AdminAuditEntry` steps of one admin action (one `correlationId`) plus at most one `ModerationCase` or `SystemSetting` | one admin action (N audit entries for N members of one employer) |
+   | BC-15 notification | Dispatch of one source event: per recipient the `InAppNotification`, `Delivery` and `DigestItem` rows of that recipient (`OnJobApplied` dispatches two audiences: one seeker and all members of one employer) | one source event; one seeker, or all members of one employer (member count of that employer) |
+   | BC-15 notification | Seeker deletion on #8: `DeletionConfirmation`, the "request received" `Delivery`, delete of the seeker's `NotificationPreferences`, `InAppNotification` and `DigestItem` rows, other PENDING `Delivery` rows of the seeker set to SKIPPED | one seeker |
+   | BC-15 notification | Deletion completion on #53: `DeletionConfirmation.complete` and the final `Delivery` | one seeker |
+   | BC-15 notification | Deletion snapshot erase (final status of the #53 `Delivery`, or the daily sweeper): `DeletionConfirmation.erase` and anonymisation of all `Delivery` rows of the seeker | one seeker |
+   | BC-15 notification | Digest send: one digest `Delivery` and the recipient's `DigestItem` rows (marked digested, or deleted for a tombstoned seeker) | one recipient |
+   | BC-15 notification | Mark all read: the unread `InAppNotification` rows of one user | one user |
+   Note: `SendDelivery` final failure (`Delivery` + outbox #44) is §6.2 item 1, not an exception; `DeliveryRepository.claimDue` is a single-statement scheduling lease.
 
    Any other multi-aggregate write is a review finding (BLOCKING). A new exception needs a question in `build/questions.md`.
 3. **Table** (created in every schema by kernel migration `db/kernel/V0_1__outbox_inbox.sql`):
