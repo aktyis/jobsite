@@ -24,6 +24,7 @@ import org.jobsite.buildingblocks.testing.MutableClock;
 import org.jobsite.identityaccess.application.command.VerifyActivationCodeCommand;
 import org.jobsite.identityaccess.contracts.api.ContactLookup;
 import org.jobsite.identityaccess.contracts.api.CreateUserAccountRequest;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 import org.jobsite.identityaccess.contracts.events.AccountType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,7 @@ public abstract class IdentityAccessItSupport {
   @Autowired protected CommandBus commandBus;
   @Autowired protected QueryBus queryBus;
   @Autowired protected IdentityProvider identityProvider;
+  @Autowired protected IdentityAdministration identityAdministration;
   @Autowired protected ContactLookup contactLookup;
   @Autowired protected MockMvc mvc;
   @Autowired protected ObjectMapper json;

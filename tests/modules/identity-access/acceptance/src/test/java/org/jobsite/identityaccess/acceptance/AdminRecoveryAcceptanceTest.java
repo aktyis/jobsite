@@ -50,7 +50,7 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     lockByFailedLogins();
 
-    assertSuccess(iam.identityProvider.unlockAccount(id, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.unlockAccount(id, ADMIN_ACCOUNT));
 
     assertThat(assertSuccess(iam.logIn(EMAIL, PASSWORD)))
         .isInstanceOf(LogInOutcome.Authenticated.class);
@@ -68,7 +68,7 @@ class AdminRecoveryAcceptanceTest {
       "§9.3 unlockAccount for an unknown account returns IDENTITY_ACCESS_ACCOUNT_NOT_FOUND")
   void unlockUnknown() {
     assertFailure(
-        iam.identityProvider.unlockAccount(IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
+        iam.identityAdministration.unlockAccount(IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ACCOUNT_NOT_FOUND");
   }
 
@@ -79,7 +79,7 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     iam.sender.clear();
 
-    assertSuccess(iam.identityProvider.triggerPasswordReset(id, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.triggerPasswordReset(id, ADMIN_ACCOUNT));
 
     assertThat(iam.sender.ofKindTo(Kind.PASSWORD_RESET_SMS, MOBILE)).hasSize(1);
     iam.givenPasswordSetWithSmsCode(EMAIL, MOBILE, NEW_PASSWORD);
@@ -95,7 +95,8 @@ class AdminRecoveryAcceptanceTest {
       "§10 triggerPasswordReset for an unknown account returns IDENTITY_ACCESS_ACCOUNT_NOT_FOUND")
   void adminResetUnknown() {
     assertFailure(
-        iam.identityProvider.triggerPasswordReset(IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
+        iam.identityAdministration.triggerPasswordReset(
+            IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ACCOUNT_NOT_FOUND");
     assertThat(iam.sender.all()).isEmpty();
   }
@@ -107,7 +108,7 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     SessionId sid = iam.givenSession(EMAIL, PASSWORD);
 
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
 
     assertFailure(iam.bus.ask(new GetCurrentSession(sid)), "IDENTITY_ACCESS_SESSION_EXPIRED");
     assertThat(iam.idp.isDisabled(id)).isTrue();
@@ -118,7 +119,7 @@ class AdminRecoveryAcceptanceTest {
         .singleElement()
         .satisfies(e -> assertThat(e.actorId()).isEqualTo(ADMIN_ACCOUNT));
 
-    assertSuccess(iam.identityProvider.enableUserAccount(id, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.enableUserAccount(id, ADMIN_ACCOUNT));
 
     assertThat(iam.idp.isDisabled(id)).isFalse();
     assertThat(assertSuccess(iam.logIn(EMAIL, PASSWORD)))
@@ -135,10 +136,10 @@ class AdminRecoveryAcceptanceTest {
   void disableEnableIdempotent() {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
 
-    assertSuccess(iam.identityProvider.enableUserAccount(id, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.enableUserAccount(id, ADMIN_ACCOUNT));
     assertSuccess(iam.logIn(EMAIL, PASSWORD));
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
 
     assertFailure(iam.logIn(EMAIL, PASSWORD), "IDENTITY_ACCESS_ACCOUNT_DISABLED");
     assertThat(iam.idp.isDisabled(id)).isTrue();
@@ -151,9 +152,9 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     lockByFailedLogins();
 
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
     assertFailure(iam.logIn(EMAIL, PASSWORD), "IDENTITY_ACCESS_ACCOUNT_DISABLED");
-    assertSuccess(iam.identityProvider.enableUserAccount(id, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.enableUserAccount(id, ADMIN_ACCOUNT));
     assertThat(assertSuccess(iam.logIn(EMAIL, PASSWORD)))
         .isInstanceOf(LogInOutcome.Authenticated.class);
   }
@@ -165,17 +166,18 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId pending = iam.givenPendingSeeker(EMAIL, MOBILE);
 
     assertFailure(
-        iam.identityProvider.disableUserAccount(pending, ADMIN_ACCOUNT, "BANNED"),
+        iam.identityAdministration.disableUserAccount(pending, ADMIN_ACCOUNT, "BANNED"),
         "IDENTITY_ACCESS_INVALID_TRANSITION");
     assertFailure(
-        iam.identityProvider.enableUserAccount(pending, ADMIN_ACCOUNT),
+        iam.identityAdministration.enableUserAccount(pending, ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_INVALID_TRANSITION");
     assertFailure(
-        iam.identityProvider.disableUserAccount(
+        iam.identityAdministration.disableUserAccount(
             IdentityHarness.unknownAccount(), ADMIN_ACCOUNT, "BANNED"),
         "IDENTITY_ACCESS_ACCOUNT_NOT_FOUND");
     assertFailure(
-        iam.identityProvider.enableUserAccount(IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
+        iam.identityAdministration.enableUserAccount(
+            IdentityHarness.unknownAccount(), ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ACCOUNT_NOT_FOUND");
   }
 
@@ -187,7 +189,7 @@ class AdminRecoveryAcceptanceTest {
     iam.idp.setUnavailable(true);
 
     assertFailure(
-        iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"),
+        iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"),
         "IDENTITY_ACCESS_PROVIDER_UNAVAILABLE");
     iam.idp.setUnavailable(false);
     assertSuccess(iam.logIn(EMAIL, PASSWORD));
@@ -212,7 +214,7 @@ class AdminRecoveryAcceptanceTest {
             new ChangePasswordCommand(
                 TestActors.jobSeeker(id), PASSWORD.toCharArray(), NEW_PASSWORD.toCharArray())));
 
-    List<AccessLogEntryView> history = iam.identityProvider.recentAccessHistory(id, 3);
+    List<AccessLogEntryView> history = iam.identityAdministration.recentAccessHistory(id, 3);
 
     assertThat(history)
         .extracting(AccessLogEntryView::eventType)
@@ -224,7 +226,7 @@ class AdminRecoveryAcceptanceTest {
             T0.plus(Duration.ofMinutes(3)),
             T0.plus(Duration.ofMinutes(2)));
     assertThat(history).allSatisfy(e -> assertThat(e.userAccountId()).isEqualTo(id));
-    assertThat(iam.identityProvider.recentAccessHistory(id, 10))
+    assertThat(iam.identityAdministration.recentAccessHistory(id, 10))
         .extracting(AccessLogEntryView::eventType)
         .containsExactly("LOGIN_SUCCEEDED", "LOGIN_FAILED", "LOGIN_FAILED", "LOGIN_SUCCEEDED");
   }
@@ -235,7 +237,7 @@ class AdminRecoveryAcceptanceTest {
     UserAccountId id = iam.givenActiveSeeker(EMAIL, MOBILE);
     lockByFailedLogins();
 
-    assertThat(iam.identityProvider.recentAccessHistory(id, 20))
+    assertThat(iam.identityAdministration.recentAccessHistory(id, 20))
         .extracting(AccessLogEntryView::eventType)
         .contains("ACCOUNT_LOCKED", "LOGIN_FAILED")
         .doesNotContain("OTP_VERIFIED");

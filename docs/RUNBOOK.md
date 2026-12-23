@@ -153,6 +153,6 @@ Deferred technical items: P3-BC07-DEFER (countPublished SQL grouping, flag-worke
 
 BC-14 open nits: audit trigger is row-level only (TRUNCATE not blocked), no `admin_follow_up` retention job, the #18 handler holds an inbox connection while waiting for the advisory lock.
 
-Phase 5 backlog: SYSTEM lock root for `tests/system` in `gate.sh`, split of the BC-01 `IdentityProvider` into a staff-only `IdentityAdministration` interface.
+Phase 5 backlog: SYSTEM lock root for `tests/system` in `gate.sh`. Done in Phase 5: the BC-01 `IdentityProvider` is split; the staff-only admin methods are in `IdentityAdministration` (R26).
 
 Government registry (BC-05) is a stub: every check is UNAVAILABLE. Machine translation is a stub. No real notification provider exists.

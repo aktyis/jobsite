@@ -10,7 +10,7 @@ import org.jobsite.employer.contracts.api.EmployerAdminReader;
 import org.jobsite.employer.contracts.api.EmployerMembershipReader;
 import org.jobsite.employer.contracts.api.EmployerVerificationReader;
 import org.jobsite.employer.contracts.api.VerificationOfficerCommands;
-import org.jobsite.identityaccess.contracts.api.IdentityProvider;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.jobsite.jobposting.contracts.api.JobPostingAdminReader;
 import org.jobsite.jobposting.contracts.api.JobPostingModerationApi;
 import org.jobsite.jobposting.contracts.api.JobPostingReader;
@@ -49,8 +49,8 @@ public class UpstreamFakesConfiguration {
   }
 
   @Bean
-  IdentityProvider fakeIdentityProvider(ScriptedOwners o) {
-    return o.create(IdentityProvider.class);
+  IdentityAdministration fakeIdentityAdministration(ScriptedOwners o) {
+    return o.create(IdentityAdministration.class);
   }
 
   @Bean

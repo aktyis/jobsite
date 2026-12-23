@@ -53,6 +53,7 @@ import org.jobsite.identityaccess.application.query.SearchAccessLogHandler;
 import org.jobsite.identityaccess.application.subscriber.OnAccountDeletionRequested;
 import org.jobsite.identityaccess.application.subscriber.OnSystemSettingChanged;
 import org.jobsite.identityaccess.contracts.api.ContactLookup;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 
 /** The single place BC-01 handlers are constructed (Foundations §5.6; seam TS-1). */
@@ -117,7 +118,13 @@ public final class IdentityAccessApplicationModule {
 
   /** The public {@link IdentityProvider} over the buses. */
   public static IdentityProvider identityProvider(CommandBus commands, QueryBus queries) {
-    return new IdentityProviderService(commands, queries);
+    return new IdentityProviderService(commands);
+  }
+
+  /** The public staff-only {@link IdentityAdministration} over the buses. */
+  public static IdentityAdministration identityAdministration(
+      CommandBus commands, QueryBus queries) {
+    return new IdentityAdministrationService(commands, queries);
   }
 
   /** The public {@link ContactLookup} over the query bus. */

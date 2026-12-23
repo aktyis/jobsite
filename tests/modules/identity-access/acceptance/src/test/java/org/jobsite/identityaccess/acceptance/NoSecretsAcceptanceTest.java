@@ -94,8 +94,9 @@ class NoSecretsAcceptanceTest {
       for (int i = 0; i < 5; i++) {
         collect(errors, iam.logIn(EMAIL, WRONG));
       }
-      assertSuccess(iam.identityProvider.unlockAccount(id, IdentityHarness.ADMIN_ACCOUNT));
-      assertSuccess(iam.identityProvider.triggerPasswordReset(id, IdentityHarness.ADMIN_ACCOUNT));
+      assertSuccess(iam.identityAdministration.unlockAccount(id, IdentityHarness.ADMIN_ACCOUNT));
+      assertSuccess(
+          iam.identityAdministration.triggerPasswordReset(id, IdentityHarness.ADMIN_ACCOUNT));
       assertSuccess(iam.deliver(iam.deletionRequested(id)));
       iam.clock.advance(Duration.ofMinutes(60));
       iam.purgeRunner.run();

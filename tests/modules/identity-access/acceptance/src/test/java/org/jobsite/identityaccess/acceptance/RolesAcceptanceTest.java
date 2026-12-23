@@ -47,7 +47,8 @@ class RolesAcceptanceTest {
             "editor@jobsite.ps", "+970599100100", Set.of(Role.CONTENT_EDITOR));
 
     assertSuccess(
-        iam.identityProvider.assignRole(staff.id(), Role.VERIFICATION_OFFICER, ADMIN_ACCOUNT));
+        iam.identityAdministration.assignRole(
+            staff.id(), Role.VERIFICATION_OFFICER, ADMIN_ACCOUNT));
 
     assertThat(sessionRoles(staff.sessionId()))
         .containsExactlyInAnyOrder(Role.CONTENT_EDITOR, Role.VERIFICATION_OFFICER);
@@ -57,7 +58,8 @@ class RolesAcceptanceTest {
         .satisfies(e -> assertThat(e.actorId()).isEqualTo(ADMIN_ACCOUNT));
 
     assertSuccess(
-        iam.identityProvider.revokeRole(staff.id(), Role.VERIFICATION_OFFICER, ADMIN_ACCOUNT));
+        iam.identityAdministration.revokeRole(
+            staff.id(), Role.VERIFICATION_OFFICER, ADMIN_ACCOUNT));
 
     assertThat(sessionRoles(staff.sessionId())).containsExactly(Role.CONTENT_EDITOR);
     assertThat(iam.accessLogOf(staff.id()))
@@ -76,16 +78,16 @@ class RolesAcceptanceTest {
             "editor@jobsite.ps", "+970599100100", Set.of(Role.CONTENT_EDITOR));
 
     assertFailure(
-        iam.identityProvider.assignRole(seeker, Role.ADMIN, ADMIN_ACCOUNT),
+        iam.identityAdministration.assignRole(seeker, Role.ADMIN, ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE");
     assertFailure(
-        iam.identityProvider.assignRole(staff.id(), Role.JOB_SEEKER, ADMIN_ACCOUNT),
+        iam.identityAdministration.assignRole(staff.id(), Role.JOB_SEEKER, ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE");
     assertFailure(
-        iam.identityProvider.assignRole(staff.id(), Role.EMPLOYER_OWNER, ADMIN_ACCOUNT),
+        iam.identityAdministration.assignRole(staff.id(), Role.EMPLOYER_OWNER, ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ROLE_NOT_ASSIGNABLE");
     assertFailure(
-        iam.identityProvider.assignRole(
+        iam.identityAdministration.assignRole(
             IdentityHarness.unknownAccount(), Role.CONTENT_EDITOR, ADMIN_ACCOUNT),
         "IDENTITY_ACCESS_ACCOUNT_NOT_FOUND");
     assertThat(iam.accessEventTypesOf(seeker)).doesNotContain("ROLE_ASSIGNED");
@@ -98,7 +100,7 @@ class RolesAcceptanceTest {
         iam.givenStaffWithSession(
             "editor@jobsite.ps", "+970599100100", Set.of(Role.CONTENT_EDITOR));
 
-    assertSuccess(iam.identityProvider.assignRole(staff.id(), Role.PARTNER, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.assignRole(staff.id(), Role.PARTNER, ADMIN_ACCOUNT));
 
     assertThat(sessionRoles(staff.sessionId())).contains(Role.PARTNER);
   }
