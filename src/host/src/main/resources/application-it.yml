@@ -18,6 +18,13 @@ jobsite:
     closure:
       enabled: true
       delay: 50ms # system tests wait for the closure worker
+  job-discovery:
+    index-reconciler:
+      enabled: false # the reconciler never fires on its own in tests (the module ITs do the same)
+    matching:
+      timeout: PT2S # a cold JVM in a system test must not degrade the ranking by timeout
+    query-understanding:
+      timeout: PT2S
   matching:
     weekly-cron: "-" # the weekly batch never fires on its own in tests; ITs run it explicitly
     worker:
