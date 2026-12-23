@@ -859,7 +859,7 @@ fe0f8293f27055dced845e32c9d4f01b139efcf5f1dfb65bf78f645803a9cace  tests/modules/
 26aca3aa6f9aab21d77b851a25507a5b03bf3ad3b675294d5d915567c1af3873  tests/modules/notification/integration/src/test/java/org/jobsite/notification/integration/support/NotificationTestApplication.java
 949acc18bed579d4f53ad183c244b4fda43eb9555115a8c5ee1a84fb4da9e1b0  tests/modules/notification/integration/src/test/java/org/jobsite/notification/integration/support/UpstreamFakesConfiguration.java
 c6ed47365c88c1396dae9f17bd52e804d5c0edfe93c792feba8aff308631d976  tests/modules/notification/integration/src/test/java/org/jobsite/notification/integration/WiringIT.java
-# lock-root tests/modules/back-office 2026-12-23T07:37:39Z BC-14
+# lock-root tests/modules/back-office 2026-12-23T08:18:11Z BC-14
 cdda70a133648d41b98c080c56c573ce1a7a48f478f8100fd781b01c41c3b1e4  tests/modules/back-office/acceptance/build.gradle.kts
 68d471cf250da438ff9fb4dba383747a0fe39432884034a3566c88697b7c380a  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/AccountAdministrationAcceptanceTest.java
 e2cb0f817a1483af228fae86ba6a1b93836541c87d80bb128b9569cb74dda09d  tests/modules/back-office/acceptance/src/test/java/org/jobsite/backoffice/acceptance/AccountRecoveryAcceptanceTest.java
@@ -913,7 +913,7 @@ a02fcaabbfff9a29db1b607f1189f83b30a204c5174875c9802673c915da209b  tests/modules/
 b5c993a9625a430104318e6dfb43f570b0e50b327d2a90ad6e5ef47c7d6c6475  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/BackOfficeTestApplication.java
 4ab9064b93f1ff2f0a6509445aed8509c2bef6a4b64d0d4f47651131051f8abf  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/FixtureOwnerModule.java
 68e50082ed47b4b71e30cc4bf9889823d53a32971db6e9cef8e3e2af639b5674  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/LogCapture.java
-eb898370897e1e8b04123bea78378ceabb16d3f2a4fd1bfd8225a20079fcb13e  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/ScriptedOwners.java
+f02f4c54cdff7285c0b5febd989e7c53ee43abb9e29c2e0c308d80ab09ea840e  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/ScriptedOwners.java
 1f5b30ef4e74622b5a19a97c474a37a72befec8fd8c39ebe777fc9b8f1e02db1  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/SeedSettings.java
 e44f379d73f6d2b28a77566c669f28e0f066975ac4394c309b183e2b65d40b9e  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/support/UpstreamFakesConfiguration.java
 8c40d6efb19050fa2c6122caf70bace9d8ebeb03f6a08d8ff50f08d2b4060127  tests/modules/back-office/integration/src/test/java/org/jobsite/backoffice/integration/SystemSettingIT.java
