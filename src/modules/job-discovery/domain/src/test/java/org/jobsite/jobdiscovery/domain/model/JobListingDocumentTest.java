@@ -97,25 +97,23 @@ class JobListingDocumentTest {
   }
 
   @Test
-  void markStatusHidesAtOnceAndGuardOnlyMovesForward() {
+  void markStatusHidesAtOnceAndLeavesTheContentGuard() {
     JobListingDocument d = listing(1, T2);
     JobListingDocument paused = d.markStatus("PAUSED", T1);
     assertThat(paused.status()).isEqualTo("PAUSED");
     assertThat(paused.searchable()).isFalse();
     assertThat(paused.lastEventAt()).isEqualTo(T2);
-    assertThat(d.markStatus("ACTIVE", T3).lastEventAt()).isEqualTo(T3);
+    assertThat(d.markStatus("ACTIVE", T3).lastEventAt()).isEqualTo(T2);
     assertThat(d.markStatus("ACTIVE", T3).searchable()).isTrue();
-    assertThat(d.markStatus("ACTIVE", T2).lastEventAt()).isEqualTo(T2);
   }
 
   @Test
-  void withDeadlineAlwaysAppliesGuardMovesForward() {
+  void withDeadlineAlwaysAppliesAndLeavesTheContentGuard() {
     JobListingDocument d = listing(1, T2);
     LocalDate nd = LocalDate.parse("2027-03-01");
     assertThat(d.withDeadline(nd, T1).deadline()).isEqualTo(nd);
     assertThat(d.withDeadline(nd, T1).lastEventAt()).isEqualTo(T2);
-    assertThat(d.withDeadline(nd, T3).lastEventAt()).isEqualTo(T3);
-    assertThat(d.withDeadline(nd, T2).lastEventAt()).isEqualTo(T2);
+    assertThat(d.withDeadline(nd, T3).lastEventAt()).isEqualTo(T2);
   }
 
   @Test
@@ -210,5 +208,22 @@ class JobListingDocumentTest {
             T0);
     assertThat(n.companyName()).isEmpty();
     assertThat(n.skillCodes()).isEmpty();
+  }
+
+  @Test
+  void aLaterStatusEventDoesNotMakeAFresherContentSnapshotLookOld() {
+    JobListingDocument stored = listing(1, T1).markStatus("PAUSED", T3);
+    JobListingDocument snapshot = listing(1, T2).markStatus("PAUSED", T2);
+    assertThat(stored.applyIfNewer(snapshot)).isSameAs(snapshot);
+    assertThat(stored.lastEventAt()).isEqualTo(T1);
+  }
+
+  @Test
+  void instantsAreTruncatedToMilliseconds() {
+    java.time.Instant fine = T0.plusNanos(123_456_789);
+    JobListingDocument d = listing(1, fine);
+    assertThat(d.lastEventAt()).isEqualTo(T0.plusMillis(123));
+    assertThat(d.withBadge(true, fine).badgeEventAt()).isEqualTo(T0.plusMillis(123));
+    assertThat(d.withBadgeEventAt(fine).badgeEventAt()).isEqualTo(T0.plusMillis(123));
   }
 }

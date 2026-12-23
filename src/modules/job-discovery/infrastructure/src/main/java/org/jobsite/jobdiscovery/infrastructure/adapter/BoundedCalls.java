@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jobsite.buildingblocks.infrastructure.messaging.ExecutionScope;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 
 /**
@@ -32,8 +33,18 @@ public final class BoundedCalls implements AutoCloseable {
   }
 
   private final ExecutorService executor;
+  private final ExecutionScope scope;
 
   public BoundedCalls(int maxThreads, String name) {
+    this(maxThreads, name, null);
+  }
+
+  /**
+   * @param scope the kernel execution scope; the frame of the calling thread (correlation,
+   *     causation, actor) travels to the executor thread. Null in unit tests.
+   */
+  public BoundedCalls(int maxThreads, String name, ExecutionScope scope) {
+    this.scope = scope;
     AtomicInteger n = new AtomicInteger();
     ThreadFactory factory =
         r -> {
@@ -51,7 +62,7 @@ public final class BoundedCalls implements AutoCloseable {
   public <T> T call(Duration budget, Callable<T> task) {
     Future<T> future;
     try {
-      future = executor.submit(task);
+      future = executor.submit(withFrame(task));
     } catch (RejectedExecutionException e) {
       throw new BudgetException("no free thread for the call", e);
     }
@@ -66,6 +77,43 @@ public final class BoundedCalls implements AutoCloseable {
       future.cancel(true);
       Thread.currentThread().interrupt();
       throw new BudgetException("the call was interrupted", e);
+    }
+  }
+
+  private <T> Callable<T> withFrame(Callable<T> task) {
+    ExecutionScope.Frame frame = scope == null ? null : scope.current();
+    if (frame == null) {
+      return task;
+    }
+    return () -> {
+      try {
+        return scope.call(
+            frame,
+            () -> {
+              try {
+                return task.call();
+              } catch (Exception e) {
+                throw new FrameFailure(e);
+              }
+            });
+      } catch (FrameFailure f) {
+        throw f.original();
+      }
+    };
+  }
+
+  /** Carries a checked exception of the task through {@code ExecutionScope.call}. */
+  private static final class FrameFailure extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+    private final transient Exception original;
+
+    FrameFailure(Exception original) {
+      super(original);
+      this.original = original;
+    }
+
+    Exception original() {
+      return original;
     }
   }
 

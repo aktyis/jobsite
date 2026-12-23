@@ -240,9 +240,19 @@ class SubscribersTest {
   @Test
   void deletionFailureDoesNotPublishCompletion() {
     JobSeekerId s = h.newSeeker();
+    h.saveSearchOk(s, "x", keywords("a"), true);
     h.percolator.failDeleteByOwner(true);
     assertFailure(h.purge(s), "JOB_DISCOVERY_INDEX_UNAVAILABLE");
     assertThat(h.published(SeekerDataPurged.class)).isEmpty();
+  }
+
+  @Test
+  void deletionOfAnEmptySeekerAcksEvenWhenTheIndexIsDown() {
+    JobSeekerId s = h.newSeeker();
+    h.percolator.failDeleteByOwner(true);
+    assertSuccess(h.purge(s));
+    assertSuccess(h.purge(s));
+    assertThat(h.published(SeekerDataPurged.class)).hasSize(2);
   }
 
   @Test

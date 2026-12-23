@@ -213,14 +213,26 @@ public final class OpenSearchJobListingIndex implements JobListingIndex {
       }
       sort.addObject().put("jobPostingId", "asc");
       body.put("track_scores", true);
-      var r = http.send("POST", "/" + IndexMappings.LISTINGS_ALIAS + "/_search", body);
+      var r =
+          http.send(
+              "POST", "/" + IndexMappings.LISTINGS_ALIAS + "/_search", body, http.searchTimeout());
       if (!r.ok()) {
         LOG.log(System.Logger.Level.WARNING, "search answered " + r.status());
         return Result.failure(JobDiscoveryErrors.searchUnavailable());
       }
       List<IndexHit> hits = new ArrayList<>();
       for (JsonNode h : r.body().path("hits").path("hits")) {
-        hits.add(new IndexHit(json.fromJson(h.path("_source")), h.path("_score").asDouble(0)));
+        try {
+          hits.add(new IndexHit(json.fromJson(h.path("_source")), h.path("_score").asDouble(0)));
+        } catch (RuntimeException e) {
+          // one malformed document must not fail the whole page
+          LOG.log(
+              System.Logger.Level.WARNING,
+              "skipping unreadable listing "
+                  + h.path("_id").asText()
+                  + ": "
+                  + e.getClass().getSimpleName());
+        }
       }
       long total = r.body().path("hits").path("total").path("value").asLong(hits.size());
       return Result.success(new IndexSearchResult(hits, total));

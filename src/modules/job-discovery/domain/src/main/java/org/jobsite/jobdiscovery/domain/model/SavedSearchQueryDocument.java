@@ -16,4 +16,18 @@ public record SavedSearchQueryDocument(
     Objects.requireNonNull(ownerId, "ownerId");
     Objects.requireNonNull(query, "query");
   }
+
+  /**
+   * A stable digest of the stored content: the reconciler writes a document only when it differs.
+   */
+  public String fingerprint() {
+    try {
+      byte[] d =
+          java.security.MessageDigest.getInstance("SHA-256")
+              .digest(toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return java.util.HexFormat.of().formatHex(d);
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 }

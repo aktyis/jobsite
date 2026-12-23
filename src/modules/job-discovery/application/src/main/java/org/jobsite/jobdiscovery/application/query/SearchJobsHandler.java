@@ -95,7 +95,7 @@ public final class SearchJobsHandler
     JobSeekerId seeker = q.viewer() instanceof SeekerViewer s ? s.id() : null;
     boolean ranked = seeker != null && q.sort() == SortOrder.RELEVANCE_OR_MATCH;
     int size = q.page().size();
-    int offset = q.page().offset();
+    int offset = (int) q.page().offset(); // valid page: at most the 10000 window
     IndexSearchSpec spec =
         builder.build(criteria, expanded, q.sort(), ranked ? 0 : offset, ranked ? topN : size);
     Result<IndexSearchResult> found = listings.search(spec);

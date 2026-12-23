@@ -33,4 +33,9 @@ public interface SavedSearchRepository {
   default List<SavedSearch> findPage(int offset, int limit) {
     return List.of();
   }
+
+  /** True when the owner has at least one saved search. */
+  default boolean existsByOwner(JobSeekerId owner) {
+    return !findByOwner(owner).isEmpty();
+  }
 }

@@ -1,6 +1,7 @@
 package org.jobsite.jobdiscovery.infrastructure.adapter;
 
 import java.time.Duration;
+import org.jobsite.buildingblocks.infrastructure.messaging.ExecutionScope;
 import org.jobsite.content.contracts.api.ContentQueries;
 import org.jobsite.cvjobanalysis.contracts.api.QueryUnderstanding;
 import org.jobsite.documentlanguage.contracts.api.DocumentStore;
@@ -29,8 +30,10 @@ import org.springframework.context.annotation.Configuration;
 public class UpstreamAdaptersConfiguration {
 
   @Bean(destroyMethod = "close")
-  BoundedCalls jobDiscoveryBoundedCalls() {
-    return new BoundedCalls(8, "job-discovery-upstream");
+  BoundedCalls jobDiscoveryBoundedCalls(
+      ObjectProvider<ExecutionScope> scope,
+      @Value("${jobsite.job-discovery.sync.pool-size:8}") int poolSize) {
+    return new BoundedCalls(poolSize, "job-discovery-upstream", scope.getIfAvailable());
   }
 
   @Bean

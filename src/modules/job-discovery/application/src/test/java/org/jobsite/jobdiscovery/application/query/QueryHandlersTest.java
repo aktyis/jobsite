@@ -57,6 +57,18 @@ class QueryHandlersTest {
   }
 
   @Test
+  void deepOrOverflowingPagesAreInvalidCriteriaNeverAServerError() {
+    for (var v : List.of(guest(), seekerViewer(seeker))) {
+      assertFailure(
+          page(v, none(), SortOrder.RELEVANCE_OR_MATCH, Integer.MAX_VALUE, 50),
+          "JOB_DISCOVERY_INVALID_CRITERIA");
+      assertFailure(
+          page(v, none(), SortOrder.DATE_POSTED, 200, 50), "JOB_DISCOVERY_INVALID_CRITERIA");
+      assertSuccess(page(v, none(), SortOrder.DATE_POSTED, 199, 50));
+    }
+  }
+
+  @Test
   void customMaxPageSizeIsHonoured() {
     var small =
         new JobDiscoveryHarness(new JobDiscoverySettings(200, 5, Duration.ofMinutes(15), 1000));

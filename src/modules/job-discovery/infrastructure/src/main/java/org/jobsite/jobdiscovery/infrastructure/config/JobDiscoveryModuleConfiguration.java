@@ -27,6 +27,7 @@ import org.jobsite.jobdiscovery.domain.repository.SavedSearchRepository;
 import org.jobsite.jobdiscovery.domain.repository.SeekerAlertStateRepository;
 import org.jobsite.jobdiscovery.domain.service.JobSearchQueryBuilder;
 import org.jobsite.jobdiscovery.infrastructure.adapter.AfterCommitSavedSearchQueryIndex;
+import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchHealthIndicator;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchHttp;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchIndexInitializer;
 import org.jobsite.jobdiscovery.infrastructure.adapter.OpenSearchJobListingIndex;
@@ -102,15 +103,35 @@ public class JobDiscoveryModuleConfiguration {
   @Bean
   OpenSearchHttp jobDiscoveryOpenSearchHttp(
       @Value("${jobsite.opensearch.url:http://localhost:9200}") String url,
+      @Value("${jobsite.opensearch.username:}") String username,
+      @Value("${jobsite.opensearch.password:}") String password,
+      @Value("${jobsite.opensearch.api-key:}") String apiKey,
+      @Value("${jobsite.opensearch.truststore.path:}") String truststorePath,
+      @Value("${jobsite.opensearch.truststore.password:}") String truststorePassword,
       ObjectMapper mapper,
       JobDiscoveryProperties p) {
-    return new OpenSearchHttp(url, mapper, p.opensearch().requestTimeout());
+    return new OpenSearchHttp(
+        url,
+        mapper,
+        p.opensearch().requestTimeout(),
+        new OpenSearchHttp.Settings(
+            username,
+            password,
+            apiKey,
+            truststorePath,
+            truststorePassword,
+            p.opensearch().searchTimeout()));
   }
 
   @Bean
   OpenSearchIndexInitializer jobDiscoveryIndexInitializer(
       OpenSearchHttp http, JobDiscoveryProperties p) {
     return new OpenSearchIndexInitializer(http, p.opensearch().initFatal());
+  }
+
+  @Bean
+  OpenSearchHealthIndicator jobDiscoveryOpenSearchHealth(OpenSearchHttp http) {
+    return new OpenSearchHealthIndicator(http);
   }
 
   @Bean
@@ -125,8 +146,9 @@ public class JobDiscoveryModuleConfiguration {
 
   @Bean
   @Primary
-  SavedSearchQueryIndex jobDiscoveryQueryIndex(OpenSearchSavedSearchQueryIndex raw) {
-    return new AfterCommitSavedSearchQueryIndex(raw);
+  SavedSearchQueryIndex jobDiscoveryQueryIndex(
+      OpenSearchSavedSearchQueryIndex raw, SavedSearchRepository searches) {
+    return new AfterCommitSavedSearchQueryIndex(raw, searches);
   }
 
   @Bean

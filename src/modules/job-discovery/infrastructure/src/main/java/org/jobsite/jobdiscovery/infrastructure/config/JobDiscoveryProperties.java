@@ -24,7 +24,7 @@ public record JobDiscoveryProperties(
     matching = matching == null ? new Budget(Duration.ofMillis(800)) : matching;
     queryUnderstanding =
         queryUnderstanding == null ? new Budget(Duration.ofMillis(500)) : queryUnderstanding;
-    opensearch = opensearch == null ? new OpenSearch(null, null) : opensearch;
+    opensearch = opensearch == null ? new OpenSearch(null, null, null) : opensearch;
     indexReconciler = indexReconciler == null ? new Reconciler(null, null) : indexReconciler;
   }
 
@@ -58,10 +58,11 @@ public record JobDiscoveryProperties(
   }
 
   /** OpenSearch connection behaviour. */
-  public record OpenSearch(Boolean initFatal, Duration requestTimeout) {
+  public record OpenSearch(Boolean initFatal, Duration requestTimeout, Duration searchTimeout) {
     public OpenSearch {
       initFatal = initFatal != null && initFatal;
       requestTimeout = requestTimeout == null ? Duration.ofSeconds(10) : requestTimeout;
+      searchTimeout = searchTimeout == null ? Duration.ofSeconds(3) : searchTimeout;
     }
   }
 

@@ -28,4 +28,20 @@ public interface SavedSearchQueryIndex {
   default List<SavedSearchId> listIds(int offset, int limit) {
     return List.of();
   }
+
+  /**
+   * One stored document as the reconciler sees it: the id and the fingerprint it was written with.
+   */
+  record Stored(SavedSearchId id, String fingerprint) {}
+
+  /** Up to {@code limit} stored documents after {@code after} (null = from the start), by id. */
+  default List<Stored> listAfter(SavedSearchId after, int limit) {
+    return List.of();
+  }
+
+  /**
+   * A second, best-effort delete of the owner's documents once the surrounding transaction has
+   * committed (a deferred write of a concurrent command may have recreated one). Default: nothing.
+   */
+  default void deleteByOwnerAfterCommit(JobSeekerId owner) {}
 }

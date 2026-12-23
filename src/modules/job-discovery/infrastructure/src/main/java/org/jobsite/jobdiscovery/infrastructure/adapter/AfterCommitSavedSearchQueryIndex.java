@@ -7,6 +7,7 @@ import org.jobsite.jobdiscovery.domain.model.JobListingDocument;
 import org.jobsite.jobdiscovery.domain.model.SavedSearchId;
 import org.jobsite.jobdiscovery.domain.model.SavedSearchQueryDocument;
 import org.jobsite.jobdiscovery.domain.port.SavedSearchQueryIndex;
+import org.jobsite.jobdiscovery.domain.repository.SavedSearchRepository;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -23,19 +24,42 @@ public final class AfterCommitSavedSearchQueryIndex implements SavedSearchQueryI
       System.getLogger(AfterCommitSavedSearchQueryIndex.class.getName());
 
   private final SavedSearchQueryIndex delegate;
+  private final SavedSearchRepository searches;
 
-  public AfterCommitSavedSearchQueryIndex(SavedSearchQueryIndex delegate) {
+  /**
+   * @param searches PostgreSQL, re-read before a deferred upsert: the saved search may have been
+   *     deleted or purged between the commit and the write, and the document must not come back
+   */
+  public AfterCommitSavedSearchQueryIndex(
+      SavedSearchQueryIndex delegate, SavedSearchRepository searches) {
     this.delegate = Objects.requireNonNull(delegate, "delegate");
+    this.searches = Objects.requireNonNull(searches, "searches");
   }
 
   @Override
   public void upsert(SavedSearchQueryDocument doc) {
-    afterCommit("upsert", () -> delegate.upsert(doc));
+    afterCommit(
+        "upsert",
+        () -> {
+          if (searches.findById(doc.savedSearchId()).isPresent()) {
+            delegate.upsert(doc);
+          }
+        });
   }
 
   @Override
   public void delete(SavedSearchId id) {
     afterCommit("delete", () -> delegate.delete(id));
+  }
+
+  @Override
+  public void deleteByOwnerAfterCommit(JobSeekerId owner) {
+    afterCommit("sweep", () -> delegate.deleteByOwner(owner));
+  }
+
+  @Override
+  public List<Stored> listAfter(SavedSearchId after, int limit) {
+    return delegate.listAfter(after, limit);
   }
 
   @Override

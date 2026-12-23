@@ -58,16 +58,24 @@ public final class PurgeSeekerDataHandler implements CommandHandler<PurgeSeekerD
   public Result<Void> handle(PurgeSeekerData c) {
     JobSeekerId seeker = c.seeker();
     lock.lock(seeker);
-    try {
-      percolator.deleteByOwner(seeker);
-    } catch (RuntimeException e) {
-      return Result.failure(JobDiscoveryErrors.indexUnavailable());
-    }
+    // A tombstoned seeker, or one without saved searches, has nothing in the index: never touch
+    // it, so an account deletion does not depend on OpenSearch for such a seeker (R-SAGA-2).
+    boolean indexNeeded = !purged.isPurged(seeker) && searches.existsByOwner(seeker);
     lists.deleteBySeeker(seeker);
     matches.deleteBySeeker(seeker);
     searches.deleteByOwner(seeker);
     alertStates.deleteBySeeker(seeker);
     purged.markPurged(seeker, clock.instant());
+    if (indexNeeded) {
+      // Last step: a failing index call leaves nothing to undo (the kernel rolls everything back).
+      try {
+        percolator.deleteByOwner(seeker);
+      } catch (RuntimeException e) {
+        return Result.failure(JobDiscoveryErrors.indexUnavailable());
+      }
+      // a concurrent command's deferred write may recreate a document after this commit
+      percolator.deleteByOwnerAfterCommit(seeker);
+    }
     return Result.success();
   }
 }

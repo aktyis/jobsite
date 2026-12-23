@@ -17,6 +17,7 @@ class JobDiscoveryPropertiesTest {
     assertThat(p.filterCache().ttl()).isEqualTo(Duration.ofMinutes(15));
     assertThat(p.alerts().maxPerJob()).isEqualTo(1000);
     assertThat(p.opensearch().initFatal()).isFalse();
+    assertThat(p.opensearch().searchTimeout()).isEqualTo(Duration.ofSeconds(3));
     assertThat(p.indexReconciler().enabled()).isTrue();
     assertThat(p.indexReconciler().interval()).isEqualTo(Duration.ofMinutes(10));
   }
@@ -30,7 +31,8 @@ class JobDiscoveryPropertiesTest {
             new JobDiscoveryProperties.Alerts(7),
             new JobDiscoveryProperties.Budget(Duration.ofSeconds(1)),
             new JobDiscoveryProperties.Budget(Duration.ofSeconds(2)),
-            new JobDiscoveryProperties.OpenSearch(true, Duration.ofSeconds(4)),
+            new JobDiscoveryProperties.OpenSearch(
+                true, Duration.ofSeconds(4), Duration.ofSeconds(2)),
             new JobDiscoveryProperties.Reconciler(false, Duration.ofSeconds(9)));
     assertThat(p.matching().timeout()).isEqualTo(Duration.ofSeconds(1));
     assertThat(p.queryUnderstanding().timeout()).isEqualTo(Duration.ofSeconds(2));
@@ -40,6 +42,7 @@ class JobDiscoveryPropertiesTest {
     assertThat(p.alerts().maxPerJob()).isEqualTo(7);
     assertThat(p.opensearch().initFatal()).isTrue();
     assertThat(p.opensearch().requestTimeout()).isEqualTo(Duration.ofSeconds(4));
+    assertThat(p.opensearch().searchTimeout()).isEqualTo(Duration.ofSeconds(2));
     assertThat(p.indexReconciler().enabled()).isFalse();
     assertThat(p.indexReconciler().interval()).isEqualTo(Duration.ofSeconds(9));
   }
@@ -48,7 +51,7 @@ class JobDiscoveryPropertiesTest {
   void nestedNullsAreDefaulted() {
     assertThat(new JobDiscoveryProperties.Budget(null).timeout()).isPositive();
     assertThat(new JobDiscoveryProperties.Search(null, null).topN()).isEqualTo(200);
-    assertThat(new JobDiscoveryProperties.OpenSearch(null, null).requestTimeout())
+    assertThat(new JobDiscoveryProperties.OpenSearch(null, null, null).requestTimeout())
         .isEqualTo(Duration.ofSeconds(10));
     assertThat(new JobDiscoveryProperties.Reconciler(null, null).enabled()).isTrue();
   }

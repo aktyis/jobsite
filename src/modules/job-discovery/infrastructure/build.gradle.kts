@@ -1,6 +1,9 @@
 plugins { id("jobsite.infrastructure") }
 
 dependencies {
+  // OpenSearchHealthIndicator (Foundations section 7); already on the host's classpath.
+  implementation(libs.spring.boot.starter.actuator)
+
   // Adapters onto the BC-02, 03, 05, 06, 07, 09 and 11 public APIs (package section 9.2).
   implementation(project(":taxonomy-contracts"))
   implementation(project(":document-language-contracts"))

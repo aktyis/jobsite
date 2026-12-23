@@ -28,6 +28,14 @@ import org.jobsite.jobdiscovery.domain.service.SavedSearchMatcher;
 public final class MatchSavedSearchesHandler
     implements CommandHandler<MatchSavedSearches, Integer> {
 
+  private static final System.Logger LOG =
+      System.getLogger(MatchSavedSearchesHandler.class.getName());
+
+  /**
+   * At most this many candidates per allowed alert are locked and read (bounds the transaction).
+   */
+  static final int SCAN_FACTOR = 2;
+
   private final JobListingIndex listings;
   private final SavedSearchQueryIndex percolator;
   private final SavedSearchRepository searches;
@@ -80,6 +88,16 @@ public final class MatchSavedSearchesHandler
     } catch (RuntimeException e) {
       return Result.failure(JobDiscoveryErrors.indexUnavailable());
     }
+    int scanCap = (int) Math.min(Integer.MAX_VALUE, (long) maxAlertsPerJob * SCAN_FACTOR);
+    if (candidates.size() > scanCap) {
+      LOG.log(
+          System.Logger.Level.WARNING,
+          "saved-search candidates truncated: "
+              + candidates.size()
+              + " percolated, scanning "
+              + scanCap);
+      candidates = candidates.subList(0, scanCap);
+    }
     List<SavedSearch> found = new ArrayList<>();
     for (SavedSearchId id : candidates) {
       searches.findById(id).ifPresent(found::add);
@@ -91,6 +109,9 @@ public final class MatchSavedSearchesHandler
     int emitted = 0;
     for (SavedSearch candidate : found) {
       if (emitted >= maxAlertsPerJob) {
+        LOG.log(
+            System.Logger.Level.WARNING,
+            "saved-search alerts capped at " + maxAlertsPerJob + " for one job");
         break;
       }
       if (guard.lockAndCheckPurged(candidate.ownerId())) {

@@ -355,14 +355,70 @@ class CommandHandlersTest {
   }
 
   @Test
-  void purgeIndexOutageIsUnavailableAndNothingElseRuns() {
+  void purgeIndexOutageForSeekerWithSavedSearchesIsUnavailableAndRolledBack() {
+    JobPostingId job = h.publish(posting(h.newJob()));
+    assertSuccess(h.toggle(seeker, job));
+    h.saveSearchOk(seeker, "A", crit1(), true);
+    h.percolator.failDeleteByOwner(true);
+    var r = h.purge(seeker);
+    assertFailure(r, "JOB_DISCOVERY_INDEX_UNAVAILABLE");
+    assertThat(r.error().kind()).isEqualTo(ErrorKind.UNAVAILABLE);
+    assertThat(h.interestedLists.findById(seeker)).isPresent();
+    assertThat(h.savedSearches.findByOwner(seeker)).hasSize(1);
+    assertThat(h.purged.isPurged(seeker)).isFalse();
+  }
+
+  @Test
+  void purgeNeverTouchesTheIndexForSeekersWithoutSavedSearchesOrTombstoned() {
     JobPostingId job = h.publish(posting(h.newJob()));
     assertSuccess(h.toggle(seeker, job));
     h.percolator.failDeleteByOwner(true);
-    var r = h.bus.send(new PurgeSeekerData(seeker));
-    assertFailure(r, "JOB_DISCOVERY_INDEX_UNAVAILABLE");
-    assertThat(h.interestedLists.findById(seeker)).isPresent();
-    assertThat(h.purged.isPurged(seeker)).isFalse();
+    assertSuccess(h.bus.send(new PurgeSeekerData(seeker)));
+    assertThat(h.purged.isPurged(seeker)).isTrue();
+    assertThat(h.interestedLists.findById(seeker)).isEmpty();
+    assertSuccess(h.bus.send(new PurgeSeekerData(seeker)));
+    assertSuccess(h.bus.send(new PurgeSeekerData(h.newSeeker())));
+    assertThat(h.percolator.calls()).doesNotContain("deleteByOwner");
+  }
+
+  @Test
+  void purgeDeletesTheIndexLastAndSweepsAgainAfterCommit() {
+    SavedSearchId id = h.saveSearchOk(seeker, "A", crit1(), true);
+    java.util.List<String> order = new java.util.ArrayList<>();
+    var real = h.percolator;
+    var index =
+        (org.jobsite.jobdiscovery.domain.port.SavedSearchQueryIndex)
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {org.jobsite.jobdiscovery.domain.port.SavedSearchQueryIndex.class},
+                (proxy, m, args) -> {
+                  if (m.getName().startsWith("deleteByOwner")) {
+                    order.add(
+                        m.getName()
+                            + (h.purged.isPurged(seeker) ? ":tombstoned" : ":open")
+                            + (h.savedSearches.existsByOwner(seeker) ? ":rows" : ":norows"));
+                  }
+                  try {
+                    return m.invoke(real, args);
+                  } catch (java.lang.reflect.InvocationTargetException e) {
+                    throw e.getCause();
+                  }
+                });
+    var handler =
+        new PurgeSeekerDataHandler(
+            h.interestedLists,
+            h.savedSearches,
+            h.matches,
+            h.alertStates,
+            h.purged,
+            index,
+            h.seekerLock,
+            h.clock);
+    assertSuccess(handler.handle(new PurgeSeekerData(seeker)));
+    assertThat(order)
+        .containsExactly(
+            "deleteByOwner:tombstoned:norows", "deleteByOwnerAfterCommit:tombstoned:norows");
+    assertThat(h.percolator.doc(id)).isNull();
   }
 
   @Test

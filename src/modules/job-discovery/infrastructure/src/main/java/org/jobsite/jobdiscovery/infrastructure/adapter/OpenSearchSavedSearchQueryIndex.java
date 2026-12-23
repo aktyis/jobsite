@@ -22,6 +22,8 @@ public final class OpenSearchSavedSearchQueryIndex implements SavedSearchQueryIn
   private static final String ALIAS = "/" + IndexMappings.QUERIES_ALIAS;
   private static final int MAX_PERCOLATED = 10_000;
   private static final int RETRIES = 4;
+  private static final int PURGE_RETRIES = 2;
+  private static final java.time.Duration PURGE_TIMEOUT = java.time.Duration.ofSeconds(3);
 
   private final OpenSearchHttp http;
   private final ListingJson listings;
@@ -41,6 +43,7 @@ public final class OpenSearchSavedSearchQueryIndex implements SavedSearchQueryIn
     body.put("alertEnabled", doc.alertEnabled());
     body.put("alertsSuspended", doc.alertsSuspended());
     body.set("query", translator.query(doc.query()));
+    body.put("fingerprint", doc.fingerprint());
     http.require("PUT", ALIAS + "/_doc/" + doc.savedSearchId().value() + "?refresh=true", body);
   }
 
@@ -56,11 +59,23 @@ public final class OpenSearchSavedSearchQueryIndex implements SavedSearchQueryIn
   public int deleteByOwner(JobSeekerId owner) {
     ObjectNode body = http.mapper().createObjectNode();
     body.putObject("query").putObject("term").put("ownerId", owner.value().toString());
-    for (int attempt = 0; attempt < RETRIES; attempt++) {
-      JsonNode r =
-          http.require("POST", ALIAS + "/_delete_by_query?refresh=true&conflicts=proceed", body);
-      if (r.path("version_conflicts").asLong(0) == 0) {
-        return r.path("deleted").asInt(0);
+    // runs inside the purge transaction: short budget, few retries (not the global timeout)
+    for (int attempt = 0; attempt < PURGE_RETRIES; attempt++) {
+      var r =
+          http.send(
+              "POST",
+              ALIAS + "/_delete_by_query?refresh=true&conflicts=proceed",
+              body,
+              PURGE_TIMEOUT);
+      if (r.status() == 404) {
+        return 0; // the index does not exist (yet): nothing to delete
+      }
+      if (!r.ok()) {
+        throw new OpenSearchHttp.OpenSearchException(
+            "deleting percolator documents answered " + r.status());
+      }
+      if (r.body().path("version_conflicts").asLong(0) == 0) {
+        return r.body().path("deleted").asInt(0);
       }
     }
     throw new OpenSearchHttp.OpenSearchException("deleting percolator documents kept conflicting");
@@ -116,6 +131,27 @@ public final class OpenSearchSavedSearchQueryIndex implements SavedSearchQueryIn
     List<SavedSearchId> out = new ArrayList<>();
     for (JsonNode h : r.path("hits").path("hits")) {
       out.add(new SavedSearchId(UUID.fromString(h.path("_id").asText())));
+    }
+    return out;
+  }
+
+  @Override
+  public List<Stored> listAfter(SavedSearchId after, int limit) {
+    ObjectNode body = http.mapper().createObjectNode();
+    body.put("size", limit);
+    body.putArray("_source").add("fingerprint");
+    body.putObject("query").putObject("match_all");
+    body.putArray("sort").add("savedSearchId");
+    if (after != null) {
+      body.putArray("search_after").add(after.value().toString());
+    }
+    JsonNode r = http.require("POST", ALIAS + "/_search", body);
+    List<Stored> out = new ArrayList<>();
+    for (JsonNode h : r.path("hits").path("hits")) {
+      out.add(
+          new Stored(
+              new SavedSearchId(UUID.fromString(h.path("_id").asText())),
+              h.path("_source").path("fingerprint").asText("")));
     }
     return out;
   }

@@ -55,6 +55,14 @@ public record JobListingDocument(
   public JobListingDocument {
     Objects.requireNonNull(jobPostingId, "jobPostingId");
     Objects.requireNonNull(lastEventAt, "lastEventAt");
+    // the index keeps milliseconds; truncating here makes memory and index agree
+    lastEventAt = lastEventAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+    badgeEventAt =
+        badgeEventAt == null
+            ? null
+            : badgeEventAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+    publishedAt =
+        publishedAt == null ? null : publishedAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
     companyName = companyName == null ? "" : companyName;
     skillCodes = skillCodes == null ? List.of() : List.copyOf(skillCodes);
   }
@@ -138,7 +146,10 @@ public record JobListingDocument(
         lastEventAt);
   }
 
-  /** Status events always apply and hide at once; the guard time only moves forward. */
+  /**
+   * Status events always apply and hide at once. They do not move the content guard: a later status
+   * event must not make a fresher content snapshot (#22, #23) look old.
+   */
   public JobListingDocument markStatus(String newStatus, Instant eventAt) {
     return copy(
         newStatus,
@@ -150,10 +161,10 @@ public record JobListingDocument(
         sectorCode,
         hasVerifiedBadge,
         badgeEventAt,
-        later(eventAt));
+        lastEventAt);
   }
 
-  /** A deadline extension always applies. */
+  /** A deadline extension always applies and, like a status event, leaves the content guard. */
   public JobListingDocument withDeadline(LocalDate newDeadline, Instant eventAt) {
     return copy(
         status,
@@ -165,7 +176,7 @@ public record JobListingDocument(
         sectorCode,
         hasVerifiedBadge,
         badgeEventAt,
-        later(eventAt));
+        lastEventAt);
   }
 
   /** New employer data; the badge follows only when the event is not older than the last badge. */
@@ -201,10 +212,6 @@ public record JobListingDocument(
         badge,
         eventAt,
         lastEventAt);
-  }
-
-  private Instant later(Instant eventAt) {
-    return eventAt.isAfter(lastEventAt) ? eventAt : lastEventAt;
   }
 
   private JobListingDocument copy(

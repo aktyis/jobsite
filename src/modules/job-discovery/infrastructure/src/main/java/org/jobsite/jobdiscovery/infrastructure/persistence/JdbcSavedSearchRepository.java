@@ -160,4 +160,12 @@ public final class JdbcSavedSearchRepository implements SavedSearchRepository {
         .query(mapper)
         .list();
   }
+
+  @Override
+  public boolean existsByOwner(JobSeekerId owner) {
+    return jdbc.sql("SELECT EXISTS (SELECT 1 FROM " + T + "saved_search WHERE owner_id = :o)")
+        .param("o", owner.value())
+        .query(Boolean.class)
+        .single();
+  }
 }

@@ -25,6 +25,35 @@ class ValueObjectsTest {
   }
 
   @Test
+  void pageMustEndInsideTheResultWindowAndNeverOverflow() {
+    assertThat(new PageRequest(199, 50).isValid(50)).isTrue(); // ends at 10000
+    assertThat(new PageRequest(200, 50).isValid(50)).isFalse(); // would end at 10050
+    assertThat(new PageRequest(9999, 1).isValid(50)).isTrue();
+    assertThat(new PageRequest(10000, 1).isValid(50)).isFalse();
+    assertThat(new PageRequest(Integer.MAX_VALUE, 50).isValid(50)).isFalse();
+    assertThat(new PageRequest(Integer.MAX_VALUE, 50).offset()).isEqualTo(Integer.MAX_VALUE * 50L);
+    assertThat(PageRequest.MAX_WINDOW).isEqualTo(10_000);
+  }
+
+  @Test
+  void savedSearchDocumentFingerprintIsStableAndSensitive() {
+    var q =
+        new IndexQuerySpec(
+            List.of(new TermsFilter("a", List.of("x"))), List.of(new TextClause("k", 1.0)));
+    var d1 =
+        new SavedSearchQueryDocument(
+            new SavedSearchId(java.util.UUID.nameUUIDFromBytes(new byte[] {1})),
+            seeker(1),
+            true,
+            false,
+            q);
+    var d2 = new SavedSearchQueryDocument(d1.savedSearchId(), seeker(1), true, false, q);
+    var d3 = new SavedSearchQueryDocument(d1.savedSearchId(), seeker(1), true, true, q);
+    assertThat(d1.fingerprint()).isEqualTo(d2.fingerprint()).hasSize(64);
+    assertThat(d1.fingerprint()).isNotEqualTo(d3.fingerprint());
+  }
+
+  @Test
   void postedWithinPeriods() {
     assertThat(PostedWithin.LAST_24_HOURS.period()).isEqualTo(Duration.ofHours(24));
     assertThat(PostedWithin.LAST_7_DAYS.period()).isEqualTo(Duration.ofDays(7));
