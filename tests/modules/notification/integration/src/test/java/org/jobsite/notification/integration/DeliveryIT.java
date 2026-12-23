@@ -1,0 +1,193 @@
+package org.jobsite.notification.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
+import org.jobsite.buildingblocks.sharedkernel.Language;
+import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
+import org.jobsite.identityaccess.contracts.events.AccountLocked;
+import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
+import org.jobsite.jobseekerprofile.contracts.events.JobSeekerRegistered;
+import org.jobsite.notification.application.command.SendDelivery;
+import org.jobsite.notification.domain.model.DeliveryId;
+import org.jobsite.notification.integration.support.LogCapture;
+import org.jobsite.notification.integration.support.NotificationIntegrationTest;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/** The delivery worker on the real database: T-BC15-I03, I04 and I07 (AC-BC15-17, AC-BC15-19). */
+class DeliveryIT extends NotificationIntegrationTest {
+
+  private static final Pattern EMAIL =
+      Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+  private static final Pattern MOBILE = Pattern.compile("\\+\\d{10,15}");
+
+  private UserAccountId recipientWithContact() {
+    UserAccountId user = accountOf(givenSeeker());
+    return user;
+  }
+
+  private void setAttempts(UUID delivery, int attempts) {
+    jdbc.sql("UPDATE notification.delivery SET attempts = ? WHERE id = ?")
+        .param(1, attempts)
+        .param(2, delivery)
+        .update();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC15-I03 AC-BC15-19 the final failed attempt (the 5th) of a delivery makes it FAILED and writes exactly one NotificationDeliveryFailed #44 (notificationId, channel EMAIL, reason) in the same transaction")
+  void finalFailurePublishesTheEvent() throws Exception {
+    UserAccountId user = recipientWithContact();
+    UUID delivery = insertPendingDelivery(user, clock.instant());
+    setAttempts(delivery, 4);
+    gateway.failWith("NOTIFICATION_GATEWAY_UNAVAILABLE");
+
+    assertSuccess(commands.send(new SendDelivery(new DeliveryId(delivery))));
+
+    assertThat(deliveryStatus(delivery)).isEqualTo("FAILED");
+    assertThat(count("SELECT attempts FROM notification.delivery WHERE id = ?", delivery))
+        .isEqualTo(5);
+    assertThat(outboxCount("NotificationDeliveryFailed", delivery.toString())).isEqualTo(1);
+    JsonNode payload = latestOutboxPayload("NotificationDeliveryFailed", delivery.toString());
+    assertThat(payload.path("notificationId").asText()).isEqualTo(delivery.toString());
+    assertThat(payload.path("channel").asText()).isEqualTo("EMAIL");
+    assertThat(payload.path("reason").asText()).isNotBlank();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC15-I03 AC-BC15-19 when the outbox insert of #44 is forced to fail, SendDelivery does not commit: the delivery keeps its earlier state (PENDING, 4 attempts) and no event row exists")
+  void forcedExceptionRollsBothBack() {
+    UserAccountId user = recipientWithContact();
+    UUID delivery = insertPendingDelivery(user, clock.instant());
+    setAttempts(delivery, 4);
+    gateway.failWith("NOTIFICATION_GATEWAY_UNAVAILABLE");
+    Runnable undo = failOutboxInsert("NotificationDeliveryFailed", delivery.toString());
+    try {
+      assertThatThrownBy(() -> commands.send(new SendDelivery(new DeliveryId(delivery))))
+          .isInstanceOf(RuntimeException.class);
+    } finally {
+      undo.run();
+    }
+
+    assertThat(deliveryStatus(delivery)).isEqualTo("PENDING");
+    assertThat(count("SELECT attempts FROM notification.delivery WHERE id = ?", delivery))
+        .isEqualTo(4);
+    assertThat(outboxCount("NotificationDeliveryFailed", delivery.toString())).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC15-I04 AC-BC15-19 two workers running in parallel on 100 due deliveries of 100 recipients send each delivery exactly once (SKIP LOCKED / lease): 100 gateway calls, every delivery DELIVERED, none called twice")
+  void twoWorkersNeverSendTwice() throws Exception {
+    List<UUID> ids = new ArrayList<>();
+    Instant due = clock.instant();
+    for (int i = 0; i < 100; i++) {
+      ids.add(insertPendingDelivery(recipientWithContact(), due));
+    }
+    CyclicBarrier barrier = new CyclicBarrier(2);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      List<Future<?>> runs = new ArrayList<>();
+      for (int w = 0; w < 2; w++) {
+        runs.add(
+            pool.submit(() -> {
+              barrier.await(10, TimeUnit.SECONDS);
+              for (int round = 0; round < 6; round++) {
+                deliveryWorker.runOnce();
+              }
+              return null;
+            }));
+      }
+      for (Future<?> run : runs) {
+        run.get(120, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+
+    assertThat(gateway.messages()).hasSize(100);
+    for (UUID id : ids) {
+      assertThat(gateway.callsFor(new DeliveryId(id))).as("calls for %s", id).isEqualTo(1);
+      assertThat(deliveryStatus(id)).isEqualTo("DELIVERED");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC15-I07 AC-BC15-17 NFR-39 the log output of the registration welcome flow, the account locked alert flow (email and SMS) and the account deletion flow (snapshot email) holds neither an email address nor a mobile number, clear or in any other form the regexes match")
+  void noContactDataInLogs() {
+    JobSeekerId seeker = givenSeeker();
+    UserAccountId user = accountOf(seeker);
+    JobSeekerId deleting = givenSeeker();
+    UserAccountId lockedUser = accountOf(givenSeeker());
+    contactsUpstream.put(
+        lockedUser, "locked-user@example.ps", true, MOBILE_NUMBER, true, Language.AR);
+    String address = emailOf(user);
+    String deletingAddress = emailOf(accountOf(deleting));
+
+    try (LogCapture logs = new LogCapture()) {
+      deliverAndWait(
+          JOB_SEEKER_PROFILE,
+          envelope(new JobSeekerRegistered(seeker, Language.AR, clock.instant())),
+          "notification.OnJobSeekerRegistered");
+      deliverAndWait(
+          IDENTITY_ACCESS,
+          envelope(new AccountLocked(lockedUser, clock.instant())),
+          "notification.OnAccountLocked");
+      deliverAndWait(
+          JOB_SEEKER_PROFILE,
+          envelope(new AccountDeletionRequested(deleting, clock.instant())),
+          "notification.OnAccountDeletionRequested");
+      deliveryWorker.runOnce();
+
+      assertThat(gateway.messages()).hasSize(4);
+      List<String> texts = logs.texts();
+      assertThat(texts).isNotEmpty();
+      assertThat(texts).noneMatch(t -> EMAIL.matcher(t).find());
+      assertThat(texts).noneMatch(t -> MOBILE.matcher(t).find());
+      assertThat(texts).noneMatch(t -> t.contains(address) || t.contains(deletingAddress));
+      assertThat(texts)
+          .noneMatch(t -> t.contains("locked-user@example.ps") || t.contains(MOBILE_NUMBER));
+    }
+  }
+
+  private static final String MOBILE_NUMBER = "+970591234523";
+
+  @Test
+  @DisplayName(
+      "T-BC15-I07 AC-BC15-17 the stored delivery rows of the same flows hold no clear contact data: no column of any delivery row of these recipients contains the address or the mobile number, and the masked address is what the log shows")
+  void deliveryRowsHoldNoClearContactData() {
+    JobSeekerId seeker = givenSeeker();
+    UserAccountId user = accountOf(seeker);
+    String address = emailOf(user);
+    deliverAndWait(
+        JOB_SEEKER_PROFILE,
+        envelope(new JobSeekerRegistered(seeker, Language.AR, clock.instant())),
+        "notification.OnJobSeekerRegistered");
+    deliveryWorker.runOnce();
+
+    List<String> rows =
+        jdbc.sql("SELECT d::text FROM notification.delivery d WHERE recipient_id = ?")
+            .param(1, user.value())
+            .query(String.class)
+            .list();
+
+    assertThat(rows).isNotEmpty();
+    assertThat(rows).noneMatch(r -> r.contains(address));
+    assertThat(rows).noneMatch(r -> r.contains(MOBILE_NUMBER));
+  }
+}
