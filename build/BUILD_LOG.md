@@ -329,3 +329,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-12 merged to main (7dafed5c). Human approved P3-W6b-UNLOCK; wave 6b (BC-12) integration-engineer dispatched in worktree w6b-integration
 - 2026-12-23 12:10 status: BC-12 integration-engineer active (d776215 host wiring + OpenSearch test container, f2b55a6 system tests T-SYS-89..92 + smoke 99; running gates), log 12:08
 - 2026-12-23 BC-12 integration verified in worktree by orchestrator: locked (799), arch, system, all PASS; engineer: system 44/44, full-tree integration 630 + kernel 321 (rerun, 1 skipped), smoke all PASS; auditor APPROVE (ece601a, 0 B / 3 S / 5 N); locked tests byte-identical; merging to main
+- 2026-12-23 G-W6 PASSED (human, defaults). BC-12, BC-13 DONE, wave 6 DONE (13/15 modules). Wave 7 (BC-14 back-office, BC-15 notification) started: planners step 3.1

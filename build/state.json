@@ -1,7 +1,7 @@
 {
   "project": "JobSite \u2013 AI-Driven Job Matching Platform (Phase 1)",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:44:19",
+  "updatedAt": "2026-12-23T12:15:38",
   "stack": {
     "status": "DECIDED",
     "language": "Java",
@@ -331,7 +331,7 @@
       "folder": "job-discovery",
       "type": "Supporting",
       "wave": 6,
-      "status": "TODO",
+      "status": "DONE",
       "slices": []
     },
     {
@@ -340,7 +340,7 @@
       "folder": "application-tracking",
       "type": "Supporting",
       "wave": 6,
-      "status": "TODO",
+      "status": "DONE",
       "slices": [],
       "note": "Q-SCOPE-01 answered yes (2026-11-28)"
     },
@@ -426,7 +426,7 @@
         "BC-13"
       ],
       "why": "Discovery calls Matching + CVA sync; Applications call JSP/JP",
-      "status": "TODO"
+      "status": "DONE"
     },
     {
       "wave": 7,
@@ -475,6 +475,12 @@
       "by": "human",
       "date": "2026-12-23",
       "note": "defaults; PublishAsActivityTracking seam accepted (DEF-W5-01)"
+    },
+    "G-W6": {
+      "status": "PASSED",
+      "by": "human",
+      "date": "2026-12-23",
+      "note": "defaults; filter semantics P3-BC12-AUDIT confirmed; P3-BC12-PII exception"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
