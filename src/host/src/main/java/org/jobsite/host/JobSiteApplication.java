@@ -4,6 +4,8 @@ import org.jobsite.activitytracking.api.ActivityTrackingApiConfiguration;
 import org.jobsite.activitytracking.infrastructure.config.ActivityTrackingModuleConfiguration;
 import org.jobsite.applicationtracking.api.ApplicationTrackingApiConfiguration;
 import org.jobsite.applicationtracking.infrastructure.config.ApplicationTrackingModuleConfiguration;
+import org.jobsite.backoffice.api.BackOfficeApiConfiguration;
+import org.jobsite.backoffice.infrastructure.config.BackOfficeModuleConfiguration;
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
 import org.jobsite.content.api.ContentApiConfiguration;
 import org.jobsite.content.infrastructure.config.ContentModuleConfiguration;
@@ -61,7 +63,9 @@ import org.springframework.context.annotation.Import;
   ApplicationTrackingModuleConfiguration.class,
   ApplicationTrackingApiConfiguration.class,
   JobDiscoveryModuleConfiguration.class,
-  JobDiscoveryApiConfiguration.class
+  JobDiscoveryApiConfiguration.class,
+  BackOfficeModuleConfiguration.class,
+  BackOfficeApiConfiguration.class
 })
 public class JobSiteApplication {
 

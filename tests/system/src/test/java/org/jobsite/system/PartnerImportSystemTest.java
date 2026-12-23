@@ -11,11 +11,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jobsite.backoffice.application.subscriber.OnPartnerOnboarded;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.jobsite.partnerintegration.contracts.api.PartnerAdministrationApi;
 import org.jobsite.system.support.SystemTest;
-import org.jobsite.system.support.UpstreamStandIns;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,10 +99,7 @@ class PartnerImportSystemTest extends SystemTest {
             .single();
     await(Duration.ofSeconds(20))
         .until(() ->
-            "PROCESSED"
-                .equals(
-                    inboxStatus(
-                        "back_office", onboarded, UpstreamStandIns.PARTNER_ONBOARDED_HANDLER)));
+            "PROCESSED".equals(inboxStatus("back_office", onboarded, OnPartnerOnboarded.NAME)));
 
     // Mapping saved and activated
     ResponseEntity<String> draft =

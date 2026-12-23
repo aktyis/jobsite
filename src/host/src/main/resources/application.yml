@@ -131,6 +131,22 @@ jobsite:
     truststore:
       path: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PATH:}
       password: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PASSWORD:}
+  # BC-14 back-office (arch review (g) 2/3; the keys BackOfficeProperties binds, defaults in code).
+  # follow-up.* is the IAM follow-up retrier (one connection plus one nested send per item),
+  # verification-age.* the queue age monitor (one connection); both are daemon scheduler threads,
+  # so the Hikari budget above (pool 30, 10 reserved for HTTP) is unchanged. A back-office request
+  # holds one connection plus one per nested owner send (sequential, at most 2). Set both enabled
+  # flags to false only in a profile that drives the workers directly.
+  back-office:
+    follow-up:
+      enabled: true
+      retry-interval: PT5M
+      give-up-after: PT24H
+      batch: 50
+    verification-sla-working-days: 5
+    verification-age-check-interval: PT15M
+    verification-age:
+      enabled: true
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
   # (Foundations §7.3). The HMAC secret has no default here: startup fails until it is set
   # (JOBSITE_DOCUMENT_HMAC_SECRET); the developer profiles set a dev-only value.

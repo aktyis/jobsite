@@ -3,20 +3,18 @@ package org.jobsite.system;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
-import org.jobsite.backoffice.contracts.events.SystemSettingChanged;
-import org.jobsite.buildingblocks.sharedkernel.AdminId;
-import org.jobsite.buildingblocks.testing.TestActors;
 import org.jobsite.system.support.SystemTest;
-import org.jobsite.system.support.UpstreamStandIns.PublishAsBackOffice;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
 /**
- * S3 — #39 {@code SystemSettingChanged} for an {@code identity-access.*} key, published from the
- * BC-14 outbox (stand-in), reaches IAM through the real relay and inbox and changes its behaviour:
- * the lockout threshold (AC-BC01-40, Event Map #39 consumers).
+ * S3 — #39 {@code SystemSettingChanged} for an {@code identity-access.*} key, published by the real
+ * BC-14 settings API, reaches IAM through the real relay and inbox and changes its behaviour: the
+ * lockout threshold (AC-BC01-40, Event Map #39 consumers).
  */
 class SystemSettingPropagationSystemTest extends SystemTest {
 
@@ -26,7 +24,7 @@ class SystemSettingPropagationSystemTest extends SystemTest {
 
   @Test
   @DisplayName(
-      "T-SYS-20 AC-BC01-40 #39 lockout-max-failed-attempts=3 from BC-14's outbox reaches IAM via the real relay+inbox: before, 3 wrong passwords do not lock; after, 3 wrong passwords lock (423 IDENTITY_ACCESS_ACCOUNT_LOCKED)")
+      "T-SYS-20 AC-BC01-40 #39 lockout-max-failed-attempts=3 from the real BC-14 settings API reaches IAM via the real relay+inbox: before, 3 wrong passwords do not lock; after, 3 wrong passwords lock (423 IDENTITY_ACCESS_ACCOUNT_LOCKED)")
   void lockoutThresholdFollowsSetting() throws Exception {
     Login before = givenActiveSeeker();
     Login after = givenActiveSeeker();
@@ -37,7 +35,7 @@ class SystemSettingPropagationSystemTest extends SystemTest {
     assertThat(stillOpen.getStatusCode().value()).as(stillOpen.getBody()).isEqualTo(201);
 
     try {
-      // When BC-14 publishes #39 with the new threshold
+      // When an admin changes the setting through BC-14 (#39 with the new threshold)
       UUID eventId = changeSetting("3");
       assertThat(
               jdbc.sql(
@@ -67,16 +65,23 @@ class SystemSettingPropagationSystemTest extends SystemTest {
   }
 
   /**
-   * Publishes #39 from the BC-14 stand-in and waits until IAM processed it; returns the eventId.
+   * Changes the setting through the real BC-14 API (ADMIN with MFA) and waits until IAM processed
+   * the resulting #39; returns its eventId.
    */
   private UUID changeSetting(String value) {
     UUID correlation = UUID.randomUUID();
-    publish(
-        new PublishAsBackOffice(
-            new SystemSettingChanged(KEY, value, AdminId.forUserAccount(TestActors.ADMIN_ACCOUNT))),
-        correlation);
+    ResponseEntity<String> put =
+        sendJson(
+            HttpMethod.PUT,
+            "/api/v1/admin/system-settings/" + KEY,
+            Map.of("value", value, "reason", "system test"),
+            adminHeader(),
+            correlation);
+    assertThat(put.getStatusCode().value()).as(put.getBody()).isEqualTo(200);
     UUID eventId =
-        jdbc.sql("SELECT event_id FROM back_office.outbox WHERE correlation_id = :c")
+        jdbc.sql(
+                "SELECT event_id FROM back_office.outbox WHERE correlation_id = :c"
+                    + " AND event_type = 'SystemSettingChanged'")
             .param("c", correlation)
             .query(UUID.class)
             .single();
