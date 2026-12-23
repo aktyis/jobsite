@@ -20,20 +20,23 @@ import org.jobsite.jobposting.contracts.events.JobSuspended;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.jobsite.jobseekerprofile.contracts.events.PurgeContext;
 import org.jobsite.jobseekerprofile.contracts.events.SeekerDataPurged;
+import org.jobsite.matching.infrastructure.config.MatchingModule;
 import org.jobsite.partnerintegration.contracts.events.PartnerOnboarded;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Stand-ins for the modules that are NOT built yet. Built modules (BC-01 … BC-10) run for real in
+ * Stand-ins for the modules that are NOT built yet. Built modules (BC-01 … BC-11) run for real in
  * the host; nothing of theirs is stubbed here.
  *
  * <ul>
  *   <li>BC-14 back-office: publishes #39 {@code SystemSettingChanged} ({@link
  *       PublishAsBackOffice}).
- *   <li>BC-11 matching, BC-12 job-discovery, BC-13 application-tracking: the three AccountDeletion
- *       purgers that are not built (BC-09 and BC-10 run for real since wave 4). Each subscribes to
- *       #8 {@code AccountDeletionRequested} in its own schema's inbox and answers with #46 {@code
+ *   <li>BC-11 matching runs for real since wave 5; only the test publisher {@link
+ *       PublishAsMatching} remains (a second handler set of the real module).
+ *   <li>BC-12 job-discovery, BC-13 application-tracking: the two AccountDeletion purgers that are
+ *       not built (BC-09, BC-10 and BC-11 run for real). Each subscribes to #8 {@code
+ *       AccountDeletionRequested} in its own schema's inbox and answers with #46 {@code
  *       SeekerDataPurged(<its context>)} from its own outbox, exactly as Saga_Catalog §2.2 steps
  *       3a–3e prescribe (purge + ack in the inbox transaction, R-SAGA-2). Faults are injected per
  *       seeker through {@link PurgeFaults}, so the AccountDeletion compensation paths can be driven
@@ -51,7 +54,7 @@ import org.springframework.context.annotation.Configuration;
 public class UpstreamStandIns {
 
   public static final ModuleId BACK_OFFICE = new ModuleId("back-office");
-  public static final ModuleId MATCHING = new ModuleId("matching");
+  public static final ModuleId MATCHING = MatchingModule.ID;
   public static final ModuleId JOB_DISCOVERY = new ModuleId("job-discovery");
   public static final ModuleId APPLICATION_TRACKING = new ModuleId("application-tracking");
 
@@ -96,22 +99,20 @@ public class UpstreamStandIns {
 
   // ---------------------------------------------------------------- AccountDeletion purgers
 
+  /**
+   * BC-11 runs for real (wave 5). This second {@link HandlerSet} of the real module id only carries
+   * the test publisher {@link PublishAsMatching}: the frame of the command is the {@code matching}
+   * module, so the kernel's publisher check (K-43) passes and the event is written to the real
+   * {@code matching.outbox} (the kernel registry allows several sets per module).
+   */
   @Bean
-  ModuleDescriptor matchingStandInModule() {
-    return ModuleDescriptor.of(MATCHING);
-  }
-
-  @Bean
-  HandlerSet matchingStandInHandlers(
-      EventPublisherFactory publishers, Clock clock, PurgeFaults faults) {
+  HandlerSet matchingTestPublisherHandlers(EventPublisherFactory publishers) {
     EventPublisher outbox = publishers.forModule(MATCHING);
-    return purger(
+    return new HandlerSet(
         MATCHING,
-        PurgeContext.MR,
-        publishers,
-        clock,
-        faults,
-        List.of(new Publish<>(PublishAsMatching.class, outbox, PublishAsMatching::event)));
+        List.of(new Publish<>(PublishAsMatching.class, outbox, PublishAsMatching::event)),
+        List.of(),
+        List.of());
   }
 
   @Bean

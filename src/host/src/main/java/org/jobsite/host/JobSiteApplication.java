@@ -16,6 +16,8 @@ import org.jobsite.jobposting.api.JobPostingApiConfiguration;
 import org.jobsite.jobposting.infrastructure.config.JobPostingModuleConfiguration;
 import org.jobsite.jobseekerprofile.api.JobSeekerProfileApiConfiguration;
 import org.jobsite.jobseekerprofile.infrastructure.config.JobSeekerProfileModuleConfiguration;
+import org.jobsite.matching.api.MatchingApiConfiguration;
+import org.jobsite.matching.infrastructure.config.MatchingModuleConfiguration;
 import org.jobsite.partnerintegration.api.PartnerIntegrationApiConfiguration;
 import org.jobsite.partnerintegration.infrastructure.config.PartnerIntegrationModuleConfiguration;
 import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
@@ -49,7 +51,9 @@ import org.springframework.context.annotation.Import;
   PartnerIntegrationApiConfiguration.class,
   CvJobAnalysisModuleConfiguration.class,
   ActivityTrackingModuleConfiguration.class,
-  ActivityTrackingApiConfiguration.class
+  ActivityTrackingApiConfiguration.class,
+  MatchingModuleConfiguration.class,
+  MatchingApiConfiguration.class
 })
 public class JobSiteApplication {
 

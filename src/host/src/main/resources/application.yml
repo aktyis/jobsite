@@ -69,6 +69,24 @@ jobsite:
     partition-cron: "0 0 1 * * *" # monthly partitions; also runs once at start-up
     purge-batch-size: 5000
     partitions-ahead: 2
+  # BC-11 matching (package section 9.1, slice plan rule 15). The key names are the ones
+  # MatchingProperties binds (the plan text jobsite.matching.weekly.cron / worker.delay is outdated,
+  # arch review N1). weekly-cron is a Spring cron in weekly-zone, "-" disables the weekly batch.
+  # worker.* drains the recalculation queue (one thread per node, claims use FOR UPDATE SKIP
+  # LOCKED); with both threads running the Hikari budget above (pool 30, 10 reserved for HTTP,
+  # rounds of <= 2 connections) is unchanged: the worker and the weekly batch each hold one
+  # connection per chunk transaction. default-visibility is PUBLIC or PRIVATE (fails closed).
+  matching:
+    default-visibility: PUBLIC
+    recalculation-chunk-size: 200
+    worker:
+      enabled: true
+      poll-interval: PT0.2S
+      lease: PT2M
+      max-attempts: 5
+    weekly-cron: "0 0 6 * * MON"
+    weekly-zone: Asia/Hebron
+    weekly-batch: 200
   opensearch:
     url: http://localhost:9200
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs

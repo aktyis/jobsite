@@ -22,6 +22,8 @@ jobsite:
     bootstrap-admin:
       email: ${JOBSITE_BOOTSTRAP_ADMIN_EMAIL:admin@jobsite.local}
       mobile: ${JOBSITE_BOOTSTRAP_ADMIN_MOBILE:+970599000001}
+  matching:
+    weekly-cron: "-" # developer profile: no unattended weekly e-mails/recommendations
   opensearch:
     url: http://opensearch:9200
   document-language:

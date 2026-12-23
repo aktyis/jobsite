@@ -14,3 +14,7 @@ jobsite:
   document-language:
     signed-url:
       hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}
+  matching:
+    weekly-cron: "-" # the weekly batch never fires on its own in tests; ITs run it explicitly
+    worker:
+      poll-interval: 50ms
