@@ -65,7 +65,7 @@ class RestEndpointsIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I06 AC-BC15-06 every user endpoint answers 401 without authentication: list, unread-count, stream, read, read-all, delete, GET and PUT preferences, PUT sms-opt-in")
+      "T-BC15-I06 AC-BC15-10 AC-BC15-13 every user endpoint answers 401 without authentication: list, unread-count, stream, read, read-all, delete, GET and PUT preferences, PUT sms-opt-in")
   void userEndpointsNeedAuthentication() throws Exception {
     UUID any = UUID.randomUUID();
     assertThat(call(get(BASE + "/notifications"), null).getStatus()).isEqualTo(401);
@@ -118,7 +118,7 @@ class RestEndpointsIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I06 AC-BC15-08 the unsubscribe endpoint works as GUEST: a token issued for U and NEW_MATCH turns U's email for NEW_MATCH off (visible in GET preferences) with 204; a garbage token is 400 NOTIFICATION_INVALID_UNSUBSCRIBE_TOKEN")
+      "T-BC15-I06 T-BC15-A15 AC-BC15-06 the unsubscribe endpoint works as GUEST: a token issued for U and NEW_MATCH turns U's email for NEW_MATCH off (visible in GET preferences) with 204; a garbage token is 400 NOTIFICATION_INVALID_UNSUBSCRIBE_TOKEN")
   void unsubscribeAsGuest() throws Exception {
     JobSeekerId seeker = givenSeeker();
     UserAccountId user = accountOf(seeker);
@@ -150,7 +150,7 @@ class RestEndpointsIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-A15 T-BC15-A16 AC-BC15-06 AC-BC15-07 the seeker's list shows the welcome item (type, category, rendered title and body, createdAt, readAt null) as a kernel page, unread-count is 1; marking it read is 204 and the count 0; read-all then marks nothing (count 0); deleting it is 204 and the list is empty; another user's id is 404 NOTIFICATION_NOT_FOUND")
+      "T-BC15-A17 T-BC15-A18 AC-BC15-10 AC-BC15-11 AC-BC15-12 AC-BC15-13 the seeker's list shows the welcome item (type, category, rendered title and body, createdAt, readAt null) as a kernel page, unread-count is 1; marking it read is 204 and the count 0; read-all then marks nothing (count 0); deleting it is 204 and the list is empty; another user's id is 404 NOTIFICATION_NOT_FOUND")
   void inAppLifecycle() throws Exception {
     JobSeekerId seeker = seekerWithWelcome();
     String stub = seekerStub(seeker);
@@ -199,7 +199,7 @@ class RestEndpointsIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-A15 AC-BC15-06 an unread item is marked read by read-all, whose response counts the items it changed (1)")
+      "T-BC15-A18 AC-BC15-13 an unread item is marked read by read-all, whose response counts the items it changed (1)")
   void readAll() throws Exception {
     JobSeekerId seeker = seekerWithWelcome();
     String stub = seekerStub(seeker);
@@ -230,25 +230,31 @@ class RestEndpointsIT extends NotificationIntegrationTest {
                     .header(STUB_HEADER, seekerStub(givenSeeker()))
                     .accept(MediaType.TEXT_EVENT_STREAM))
             .andReturn();
-    assertThat(stream.getRequest().isAsyncStarted()).isTrue();
+    try {
+      assertThat(stream.getRequest().isAsyncStarted()).isTrue();
 
-    deliver(
-        JOB_SEEKER_PROFILE,
-        envelope(new JobSeekerRegistered(seeker, Language.EN, clock.instant())));
+      deliver(
+          JOB_SEEKER_PROFILE,
+          envelope(new JobSeekerRegistered(seeker, Language.EN, clock.instant())));
 
-    await(Duration.ofSeconds(2))
-        .until(() ->
-            stream.getResponse().getContentAsString().matches("(?s).*event:\\s*notification.*"));
-    String content = stream.getResponse().getContentAsString();
-    assertThat(content).contains("SEEKER_WELCOME");
-    assertThat(strangers.getResponse().getContentAsString()).doesNotContain("SEEKER_WELCOME");
+      await(Duration.ofSeconds(2))
+          .until(() ->
+              stream.getResponse().getContentAsString().matches("(?s).*event:\\s*notification.*"));
+      String content = stream.getResponse().getContentAsString();
+      assertThat(content).contains("SEEKER_WELCOME");
+      assertThat(strangers.getResponse().getContentAsString()).doesNotContain("SEEKER_WELCOME");
+    } finally {
+      // complete the emitters so the cached context keeps no open stream
+      stream.getRequest().getAsyncContext().complete();
+      strangers.getRequest().getAsyncContext().complete();
+    }
   }
 
   // ------------------------------------------------------------------ preferences
 
   @Test
   @DisplayName(
-      "T-BC15-A13 A14 AC-BC15-07 AC-BC15-09 GET preferences lists the 25 types with their flags; the six mandatory types are mandatory, only ACCOUNT_LOCKED_ALERT is essential and allows SMS; PUT of email off for NEW_MATCH is reflected; PUT of a mandatory type with email off is 400 NOTIFICATION_MANDATORY_NOT_OPTIONAL and changes nothing; a NOT_ALLOWED channel is 400 NOTIFICATION_CHANNEL_NOT_ALLOWED")
+      "T-BC15-A16 T-BC15-A21 AC-BC15-07 AC-BC15-09 GET preferences lists the 25 types with their flags; the six mandatory types are mandatory, only ACCOUNT_LOCKED_ALERT is essential and allows SMS; PUT of email off for NEW_MATCH is reflected; PUT of a mandatory type with email off is 400 NOTIFICATION_MANDATORY_NOT_OPTIONAL and changes nothing; a NOT_ALLOWED channel is 400 NOTIFICATION_CHANNEL_NOT_ALLOWED")
   void preferences() throws Exception {
     JobSeekerId seeker = givenSeeker();
     String stub = seekerStub(seeker);
@@ -305,7 +311,7 @@ class RestEndpointsIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-A12 AC-BC15-15 SMS opt-in: 409 NOTIFICATION_MOBILE_NOT_CONFIRMED when BC-01 reports the mobile unconfirmed; 204 when it is confirmed, after which GET preferences shows smsOptIn true; 503 when the BC-01 lookup is down")
+      "T-BC15-A13 AC-BC15-14 SMS opt-in: 409 NOTIFICATION_MOBILE_NOT_CONFIRMED when BC-01 reports the mobile unconfirmed; 204 when it is confirmed, after which GET preferences shows smsOptIn true; 503 when the BC-01 lookup is down")
   void smsOptIn() throws Exception {
     JobSeekerId unconfirmed = newSeeker();
     contactsUpstream.put(accountOf(unconfirmed), "u@example.ps", true, MOBILE, false, Language.AR);

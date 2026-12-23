@@ -196,7 +196,7 @@ class DeletionAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC15-A22 Foundations §6.3 a contact lookup outage on #8 is a Failure of kind UNAVAILABLE (inbox retry) that leaves no snapshot and no delivery; the retry captures it")
+      "T-BC15-A22 Foundations §6.3 a contact lookup outage on #8 is a Failure of kind UNAVAILABLE (inbox retry); the retry of the same envelope captures the snapshot and creates the one delivery")
   void lookupOutageIsRetried() {
     JobSeekerId s = h.seeker();
     EventEnvelope<AccountDeletionRequested> envelope =

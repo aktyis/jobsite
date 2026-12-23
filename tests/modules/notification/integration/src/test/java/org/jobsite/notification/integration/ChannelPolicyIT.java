@@ -79,7 +79,8 @@ class ChannelPolicyIT {
       "T-BC15-I09 AC-BC15-02 AC-BC15-15 a file: copy of the policy whose NEW_MATCH row allows SMS (a non-essential type) stops the startup with NOTIFICATION_CHANNEL_POLICY_INVALID")
   void tamperedSmsPolicyFailsStartup() throws Exception {
     String yaml = production();
-    Matcher m = Pattern.compile("(NEW_MATCH\\b[\\s\\S]*?\\bsms:\\s*)NOT_ALLOWED").matcher(yaml);
+    Matcher m =
+        Pattern.compile("(?m)(^\\s*NEW_MATCH:[\\s\\S]*?\\bsms:\\s*)NOT_ALLOWED").matcher(yaml);
     assertThat(m.find()).as("NEW_MATCH row with sms: NOT_ALLOWED in the production file").isTrue();
     String tampered = m.replaceFirst("$1ALLOWED_ON");
     assertThat(tampered).isNotEqualTo(yaml);

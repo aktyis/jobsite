@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,6 +88,57 @@ class DeliveryIT extends NotificationIntegrationTest {
     assertThat(deliveryStatus(delivery)).isEqualTo("PENDING");
     assertThat(count("SELECT attempts FROM notification.delivery WHERE id = ?", delivery))
         .isEqualTo(4);
+    assertThat(outboxCount("NotificationDeliveryFailed", delivery.toString())).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC15-A26 plan rule 6(c) the final failed attempt of an ACCOUNT_DELETION_COMPLETED delivery with the outbox insert of #44 forced to fail does not commit anything: the delivery stays PENDING with 4 attempts, the snapshot still holds its email and is not erased, and no event row exists")
+  void finalDeletionFailureRollsSnapshotAndDeliveryBack() {
+    JobSeekerId seeker = newSeeker();
+    UserAccountId user = accountOf(seeker);
+    UUID delivery = UUID.randomUUID();
+    Instant now = clock.instant();
+    jdbc.sql(
+            "INSERT INTO notification.pending_deletion_confirmation (job_seeker_id, email,"
+                + " preferred_language, requested_at, captured_at, final_delivery_id, completed_at,"
+                + " version) VALUES (?, 'snapshot@example.ps', 'AR', ?, ?, ?, ?, 0)")
+        .param(1, seeker.value())
+        .param(2, Timestamp.from(now))
+        .param(3, Timestamp.from(now))
+        .param(4, delivery)
+        .param(5, Timestamp.from(now))
+        .update();
+    jdbc.sql(
+            "INSERT INTO notification.delivery (id, recipient_id, notification_type, channel,"
+                + " template_key, params, source_event_id, contact_source, status, attempts,"
+                + " next_attempt_at, created_at, version) VALUES (?, ?, 'ACCOUNT_DELETION_COMPLETED',"
+                + " 'EMAIL', 'account-deletion-completed', '{}'::jsonb, ?, 'DELETION_SNAPSHOT',"
+                + " 'PENDING', 4, ?, ?, 0)")
+        .param(1, delivery)
+        .param(2, user.value())
+        .param(3, UUID.randomUUID())
+        .param(4, Timestamp.from(now))
+        .param(5, Timestamp.from(now))
+        .update();
+    gateway.failWith("NOTIFICATION_GATEWAY_UNAVAILABLE");
+    Runnable undo = failOutboxInsert("NotificationDeliveryFailed", delivery.toString());
+    try {
+      assertThatThrownBy(() -> commands.send(new SendDelivery(new DeliveryId(delivery))))
+          .isInstanceOf(RuntimeException.class);
+    } finally {
+      undo.run();
+    }
+
+    assertThat(deliveryStatus(delivery)).isEqualTo("PENDING");
+    assertThat(count("SELECT attempts FROM notification.delivery WHERE id = ?", delivery))
+        .isEqualTo(4);
+    assertThat(
+            count(
+                "SELECT count(*) FROM notification.pending_deletion_confirmation WHERE"
+                    + " job_seeker_id = ? AND email = 'snapshot@example.ps' AND erased_at IS NULL",
+                seeker.value()))
+        .isEqualTo(1);
     assertThat(outboxCount("NotificationDeliveryFailed", delivery.toString())).isZero();
   }
 

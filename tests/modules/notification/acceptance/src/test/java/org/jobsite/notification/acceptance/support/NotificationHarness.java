@@ -51,13 +51,13 @@ import org.jobsite.notification.domain.model.TypePreference;
  * BC-15 assembled for acceptance tests as Foundations §5.6 / §10.3 prescribe: {@code
  * NotificationApplicationModule.handlers(new NotificationDependencies(...))} on an {@link
  * InMemoryBus}, repositories and ports replaced by the fakes of this package, {@link MutableClock},
- * {@link SequentialIdGenerator} and a module-bound {@link RecordingEventPublisher} behind a {@link
- * FaultyEventPublisher}. The three processes are driven synchronously ({@code runOnce()}, no
- * scheduler). Incoming events go through {@link EnvelopeFactory} and {@link #deliver}, which
- * emulates the inbox transaction: every in-memory store is snapshotted first and restored when the
- * handler fails or throws (the bus does not roll fakes back). The delivery helpers really hand the
- * envelope to the named handler: a helper that fails before delivery would make a test unpassable,
- * so none of them has a precondition of its own.
+ * {@link SequentialIdGenerator} and a module-bound {@link RecordingEventPublisher}. The three
+ * processes are driven synchronously ({@code runOnce()}, no scheduler). Incoming events go through
+ * {@link EnvelopeFactory} and {@link #deliver}, which emulates the inbox transaction: every
+ * in-memory store is snapshotted first and restored when the handler fails or throws (the bus does
+ * not roll fakes back). The delivery helpers really hand the envelope to the named handler: a
+ * helper that fails before delivery would make a test unpassable, so none of them has a
+ * precondition of its own.
  *
  * <p>The clock is {@link MutableClock}; every time a test asserts is read from it. The seeded
  * templates are one AR / EN pair per catalog key and allowed channel ({@link Fixtures}); no test
@@ -78,7 +78,6 @@ public final class NotificationHarness {
   public final MutableClock clock = new MutableClock(T0);
   public final SequentialIdGenerator ids = new SequentialIdGenerator();
   public final RecordingEventPublisher events = new RecordingEventPublisher(MODULE);
-  public final FaultyEventPublisher publisher = new FaultyEventPublisher(events);
 
   public final InMemoryNotificationTemplateRepository templates =
       new InMemoryNotificationTemplateRepository();
@@ -130,7 +129,7 @@ public final class NotificationHarness {
             tokens,
             clock,
             ids,
-            publisher,
+            events,
             inApps,
             deliveries,
             locks);
@@ -321,8 +320,7 @@ public final class NotificationHarness {
   /** The email address the fake contact lookup holds for the account. */
   public String emailOf(UserAccountId user) {
     return contacts
-        .find(user)
-        .value()
+        .peek(user)
         .map(c -> c.email())
         .orElseThrow(() -> new AssertionError("no contact for " + user));
   }

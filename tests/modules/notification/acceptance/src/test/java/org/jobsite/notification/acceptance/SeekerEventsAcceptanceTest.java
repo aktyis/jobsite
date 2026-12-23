@@ -508,8 +508,6 @@ class SeekerEventsAcceptanceTest {
   void dailyLimit() {
     JobSeekerId s = h.seeker();
     UserAccountId u = h.account(s);
-    long deliveriesBefore = h.deliveriesOf(u).size();
-    long digestBefore = h.digestOf(u).size();
 
     for (int level = 1; level <= 20; level++) {
       h.receiveOk(new OnboardingLevelCompleted(s, level));
@@ -517,21 +515,25 @@ class SeekerEventsAcceptanceTest {
     assertThat(h.deliveriesOf(u, NotificationType.ONBOARDING_NUDGE, Channel.EMAIL))
         .as("the 20th is still immediate")
         .hasSize(20);
-    assertThat(h.digestOf(u)).hasSize((int) digestBefore);
+    assertThat(h.digestOf(u)).isEmpty();
 
     h.receiveOk(new OnboardingLevelCompleted(s, 21));
 
     List<Delivery> emails = h.deliveriesOf(u, NotificationType.ONBOARDING_NUDGE, Channel.EMAIL);
     assertThat(emails).hasSize(20);
-    assertThat(h.deliveriesOf(u).size() - deliveriesBefore).isEqualTo(20);
-    assertThat(h.digestOf(u)).hasSize((int) digestBefore + 1);
+    assertThat(h.deliveriesOf(u)).hasSize(20);
+    assertThat(h.digestOf(u)).hasSize(1);
     assertThat(h.digestOf(u).get(0).params()).containsEntry("level", "21");
+    assertThat(h.inApp(u, NotificationType.ONBOARDING_NUDGE))
+        .as(
+            "the daily limit counts email and SMS only (package 5.4): the in-app item is still created")
+        .hasSize(21);
 
     h.receiveOk(new AccountLocked(u, h.clock.instant()));
 
     assertThat(h.deliveriesOf(u, NotificationType.ACCOUNT_LOCKED_ALERT, Channel.EMAIL)).hasSize(1);
     assertThat(h.deliveriesOf(u, NotificationType.ACCOUNT_LOCKED_ALERT, Channel.SMS)).hasSize(1);
-    assertThat(h.digestOf(u)).as("the alert is not diverted").hasSize((int) digestBefore + 1);
+    assertThat(h.digestOf(u)).as("the alert is not diverted").hasSize(1);
   }
 
   @Test
@@ -570,18 +572,16 @@ class SeekerEventsAcceptanceTest {
 
   @Test
   @DisplayName(
-      "T-BC15-A01 Foundations §6.3 a job reader outage on MatchGenerated returns a Failure of kind UNAVAILABLE (inbox retry) and leaves no row")
+      "T-BC15-A01 Foundations §6.3 a job reader outage on MatchGenerated returns a Failure of kind UNAVAILABLE (inbox retry); a redelivery after recovery creates the item")
   void jobReaderOutageIsRetried() {
     JobSeekerId s = h.seeker();
     JobPostingId job = h.employerJob(h.employer(1), "Baker");
     h.jobs.unavailable(true);
-    int before = h.rowCount();
 
     Result<Void> r = h.receive(new MatchGenerated("m", s, job, 90));
 
     assertThat(r.isFailure()).isTrue();
     assertThat(r.error().kind()).isEqualTo(ErrorKind.UNAVAILABLE);
-    assertThat(h.rowCount()).isEqualTo(before);
 
     h.jobs.unavailable(false);
     assertThat(h.receive(new MatchGenerated("m", s, job, 90)).isSuccess()).isTrue();

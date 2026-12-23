@@ -29,6 +29,11 @@ public final class FakeContactLookupPort implements ContactLookupPort {
     return Result.success(Optional.ofNullable(contacts.get(id)));
   }
 
+  /** Reads the contact without recording a call (test setup and assertions only). */
+  public Optional<RecipientContact> peek(UserAccountId id) {
+    return Optional.ofNullable(contacts.get(id));
+  }
+
   public void put(
       UserAccountId id,
       String email,
