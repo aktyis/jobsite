@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import org.jobsite.activitytracking.application.ActivityTrackingApplicationModule;
+import org.jobsite.applicationtracking.application.ApplicationTrackingApplicationModule;
+import org.jobsite.applicationtracking.application.subscriber.OnAccountDeletionRequested;
 import org.jobsite.buildingblocks.application.Command;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.application.EventPublisher;
@@ -27,21 +29,22 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Stand-ins for the modules that are NOT built yet. Built modules (BC-01 … BC-11) run for real in
- * the host; nothing of theirs is stubbed here.
+ * Stand-ins for the modules that are NOT built yet. Built modules (BC-01 … BC-11, BC-13) run for
+ * real in the host; nothing of theirs is stubbed here.
  *
  * <ul>
  *   <li>BC-14 back-office: publishes #39 {@code SystemSettingChanged} ({@link
  *       PublishAsBackOffice}).
  *   <li>BC-11 matching runs for real since wave 5; only the test publisher {@link
  *       PublishAsMatching} remains (a second handler set of the real module).
- *   <li>BC-12 job-discovery, BC-13 application-tracking: the two AccountDeletion purgers that are
- *       not built (BC-09, BC-10 and BC-11 run for real). Each subscribes to #8 {@code
- *       AccountDeletionRequested} in its own schema's inbox and answers with #46 {@code
- *       SeekerDataPurged(<its context>)} from its own outbox, exactly as Saga_Catalog §2.2 steps
- *       3a–3e prescribe (purge + ack in the inbox transaction, R-SAGA-2). Faults are injected per
- *       seeker through {@link PurgeFaults}, so the AccountDeletion compensation paths can be driven
- *       end to end.
+ *   <li>BC-13 application-tracking runs for real since wave 6; its real #8 handler is wrapped by
+ *       the test-only {@link PurgeFaultInjector} so T-SYS-12/13 can still inject faults (P14).
+ *   <li>BC-12 job-discovery: the one AccountDeletion purger that is not built (BC-09, BC-10, BC-11
+ *       and BC-13 run for real). It subscribes to #8 {@code AccountDeletionRequested} in its own
+ *       schema's inbox and answers with #46 {@code SeekerDataPurged(<its context>)} from its own
+ *       outbox, exactly as Saga_Catalog §2.2 steps 3a–3e prescribe (purge + ack in the inbox
+ *       transaction, R-SAGA-2). Faults are injected per seeker through {@link PurgeFaults}, so the
+ *       AccountDeletion compensation paths can be driven end to end.
  * </ul>
  *
  * Each stand-in is wired exactly like a real module (Foundations §5.6, §5.8): its own {@link
@@ -58,7 +61,7 @@ public class UpstreamStandIns {
   public static final ModuleId MATCHING = MatchingModule.ID;
   public static final ModuleId ACTIVITY_TRACKING = ActivityTrackingApplicationModule.ID;
   public static final ModuleId JOB_DISCOVERY = new ModuleId("job-discovery");
-  public static final ModuleId APPLICATION_TRACKING = new ModuleId("application-tracking");
+  public static final ModuleId APPLICATION_TRACKING = ApplicationTrackingApplicationModule.ID;
 
   /** Inbox handler of the BC-12 stand-in that consumes #28 JobSuspended (wave 3). */
   public static final String JOB_SUSPENDED_HANDLER = "job-discovery.SystemTestOnJobSuspended";
@@ -68,6 +71,9 @@ public class UpstreamStandIns {
 
   /** Inbox handler name of a purger stand-in in {@code module}. */
   public static String purgeHandler(ModuleId module) {
+    if (APPLICATION_TRACKING.equals(module)) {
+      return OnAccountDeletionRequested.NAME; // the real BC-13 #8 handler (wave 6)
+    }
     return module.folder() + ".SystemTestPurgeStandIn";
   }
 
@@ -85,6 +91,13 @@ public class UpstreamStandIns {
   @Bean
   PurgeFaults systemTestPurgeFaults() {
     return new PurgeFaults();
+  }
+
+  /** Wraps the real BC-13 #8 handler with the per-seeker fault switch (P14). */
+  @Bean
+  static PurgeFaultInjector systemTestPurgeFaultInjector(
+      org.springframework.beans.factory.ObjectProvider<PurgeFaults> faults) {
+    return new PurgeFaultInjector(faults);
   }
 
   // ---------------------------------------------------------------- BC-14 back-office
@@ -153,17 +166,6 @@ public class UpstreamStandIns {
         new java.util.ArrayList<>(purger.eventHandlers());
     subscribers.add(new Consume<>(JobSuspended.class, JOB_SUSPENDED_HANDLER));
     return new HandlerSet(JOB_DISCOVERY, purger.commandHandlers(), List.of(), subscribers);
-  }
-
-  @Bean
-  ModuleDescriptor applicationTrackingStandInModule() {
-    return ModuleDescriptor.of(APPLICATION_TRACKING);
-  }
-
-  @Bean
-  HandlerSet applicationTrackingStandInHandlers(
-      EventPublisherFactory publishers, Clock clock, PurgeFaults faults) {
-    return purger(APPLICATION_TRACKING, PurgeContext.APP, publishers, clock, faults, List.of());
   }
 
   private static HandlerSet purger(

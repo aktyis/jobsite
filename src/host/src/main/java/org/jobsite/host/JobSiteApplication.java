@@ -2,6 +2,8 @@ package org.jobsite.host;
 
 import org.jobsite.activitytracking.api.ActivityTrackingApiConfiguration;
 import org.jobsite.activitytracking.infrastructure.config.ActivityTrackingModuleConfiguration;
+import org.jobsite.applicationtracking.api.ApplicationTrackingApiConfiguration;
+import org.jobsite.applicationtracking.infrastructure.config.ApplicationTrackingModuleConfiguration;
 import org.jobsite.buildingblocks.infrastructure.KernelInfrastructureConfiguration;
 import org.jobsite.content.api.ContentApiConfiguration;
 import org.jobsite.content.infrastructure.config.ContentModuleConfiguration;
@@ -53,7 +55,9 @@ import org.springframework.context.annotation.Import;
   ActivityTrackingModuleConfiguration.class,
   ActivityTrackingApiConfiguration.class,
   MatchingModuleConfiguration.class,
-  MatchingApiConfiguration.class
+  MatchingApiConfiguration.class,
+  ApplicationTrackingModuleConfiguration.class,
+  ApplicationTrackingApiConfiguration.class
 })
 public class JobSiteApplication {
 

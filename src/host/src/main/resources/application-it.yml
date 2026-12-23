@@ -14,6 +14,10 @@ jobsite:
   document-language:
     signed-url:
       hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}
+  application-tracking:
+    closure:
+      enabled: true
+      delay: 50ms # system tests wait for the closure worker
   matching:
     weekly-cron: "-" # the weekly batch never fires on its own in tests; ITs run it explicitly
     worker:
