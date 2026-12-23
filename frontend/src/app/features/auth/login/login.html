@@ -1,0 +1,98 @@
+<adm-auth-layout>
+  <div *transloco="let t; prefix: 'auth.login'" hlmCard class="mx-auto w-full max-w-xl justify-center p-4">
+    <div class="flex flex-col gap-2 text-center">
+      <h1 class="text-2xl font-semibold tracking-tight">{{ t('title') }}</h1>
+      <p class="text-muted-foreground text-center text-sm">
+        {{ t('noAccount') }}
+        <a routerLink="/signup" class="text-primary font-semibold underline-offset-4 hover:cursor-pointer hover:underline">
+          {{ t('signUp') }}
+        </a>
+      </p>
+    </div>
+
+    <section class="flex flex-col gap-2" [attr.aria-label]="t('demoUsers')">
+      <p class="text-muted-foreground text-xs font-medium uppercase">{{ t('demoUsers') }}</p>
+      <div class="grid gap-2 sm:grid-cols-3">
+        @for (u of demoUsers; track u.id) {
+          <button type="button" hlmBtn variant="outline" class="h-auto flex-col gap-1 py-3" (click)="loginAs(u)">
+            <ng-icon class="text-lg" [name]="roleIcon[u.role]" />
+            <span class="text-sm font-medium">{{ t('role.' + u.role) }}</span>
+            <span class="text-muted-foreground text-xs font-normal">{{ u.name }}</span>
+          </button>
+        }
+      </div>
+      <p class="text-muted-foreground text-xs">{{ t('demoHint') }}</p>
+    </section>
+
+    <div class="relative my-1">
+      <div class="absolute inset-0 flex items-center"><span class="w-full border-t"></span></div>
+      <div class="relative flex justify-center text-xs uppercase">
+        <span class="bg-card text-muted-foreground px-2">{{ t('orEmail') }}</span>
+      </div>
+    </div>
+
+    <form class="flex flex-col gap-4" [formRoot]="loginForm">
+      <hlm-field>
+        <hlm-field-label>{{ t('emailLabel') }}</hlm-field-label>
+        <input
+          hlmInput
+          id="email"
+          type="email"
+          autocomplete="off"
+          [placeholder]="t('emailPlaceholder')"
+          [formField]="loginForm.email"
+        />
+        @for (error of loginForm.email().errors(); track error.kind) {
+          <hlm-field-error *transloco="let t">{{ t('validation.' + error.kind) }}</hlm-field-error>
+        }
+      </hlm-field>
+      <hlm-field>
+        <hlm-field-label>{{ t('passwordLabel') }}</hlm-field-label>
+        <hlm-input-group>
+          <input
+            hlmInputGroupInput
+            id="password"
+            autocomplete="new-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [placeholder]="t('passwordPlaceholder')"
+            [formField]="loginForm.password"
+          />
+          <hlm-input-group-addon align="inline-end">
+            <button
+              type="button"
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <span *transloco="let t" class="sr-only">{{ t('common.showPassword') }}</span>
+              <ng-icon [name]="showPassword() ? 'lucideEye' : 'lucideEyeOff'" />
+            </button>
+          </hlm-input-group-addon>
+        </hlm-input-group>
+        @for (error of loginForm.password().errors(); track error.kind) {
+          <hlm-field-error *transloco="let t">{{ t('validation.' + error.kind) }}</hlm-field-error>
+        }
+      </hlm-field>
+      @if (loginError()) {
+        <p class="text-destructive text-sm" role="alert">{{ t('unknownUser') }}</p>
+      }
+      <div class="flex items-center justify-end">
+        <a
+          routerLink="/reset-password"
+          class="text-primary text-sm font-medium underline-offset-4 hover:cursor-pointer hover:underline"
+        >
+          {{ t('forgotPassword') }}
+        </a>
+      </div>
+
+      <button type="submit" hlmBtn [disabled]="loginForm().submitting()">
+        @if (loginForm().submitting()) {
+          <hlm-spinner />
+        }
+        {{ t('loginBtn') }}
+      </button>
+    </form>
+  </div>
+</adm-auth-layout>

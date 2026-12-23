@@ -1,0 +1,26 @@
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+
+import { BackToTop } from '../../shared/components/back-to-top/back-to-top';
+import { SiteHeader } from './components/header/site-header';
+import { Navigation } from './components/navigation/navigation';
+
+@Component({
+  selector: 'adm-main-layout',
+  imports: [Navigation, SiteHeader, RouterOutlet, HlmSidebarImports, BackToTop],
+  template: `
+    @defer (on idle) {
+      <adm-back-to-top />
+    }
+    <adm-navigation>
+      <main hlmSidebarInset class="min-w-0">
+        <adm-site-header />
+        <div class="min-w-0 flex-1 p-4 sm:p-6">
+          <router-outlet />
+        </div>
+      </main>
+    </adm-navigation>
+  `,
+})
+export class MainLayout {}

@@ -1,0 +1,66 @@
+<nav *transloco="let t; prefix: 'nav'" hlmSidebarWrapper>
+  <hlm-sidebar collapsible="icon" [side]="side()">
+    <hlm-sidebar-header>
+      <ul hlmSidebarMenu>
+        <li hlmSidebarMenuItem>
+          <a hlmSidebarMenuButton size="lg" routerLink="/home">
+            <img
+              class="me-2 aspect-square size-8 dark:hidden"
+              ngSrc="/images/logo/logo.svg"
+              width="32"
+              height="32"
+              priority
+              alt=""
+            />
+            <img
+              class="me-2 hidden aspect-square size-8 dark:inline-block"
+              ngSrc="/images/logo/logo-white.svg"
+              width="32"
+              height="32"
+              priority
+              alt=""
+            />
+            <div class="grid flex-1 text-start text-sm leading-tight">
+              <span class="truncate text-base font-semibold">JobSite</span>
+              <span class="truncate text-xs">{{ t('tagline') }}</span>
+            </div>
+          </a>
+        </li>
+      </ul>
+    </hlm-sidebar-header>
+    <hlm-sidebar-content>
+      @for (group of groups(); track group.label) {
+        <hlm-sidebar-group>
+          <div hlmSidebarGroupLabel>{{ t('groups.' + group.label) }}</div>
+          <div hlmSidebarGroupContent>
+            <ul hlmSidebarMenu>
+              @for (item of group.items; track item.url) {
+                <li hlmSidebarMenuItem>
+                  <a
+                    hlmSidebarMenuButton
+                    routerLinkActive="bg-primary/10 text-primary font-semibold"
+                    class="hover:none w-full"
+                    [tooltip]="t(item.key)"
+                    [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                    [routerLink]="item.url"
+                    [aria-label]="t(item.key)"
+                  >
+                    <ng-icon [name]="item.icon" /> <span>{{ t(item.key) }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </hlm-sidebar-group>
+      }
+    </hlm-sidebar-content>
+    <hlm-sidebar-footer>
+      @if (user(); as currentUser) {
+        <adm-user [user]="currentUser" />
+      } @else {
+        <a hlmBtn class="w-full" routerLink="/login">{{ t('signIn') }}</a>
+      }
+    </hlm-sidebar-footer>
+  </hlm-sidebar>
+  <ng-content />
+</nav>

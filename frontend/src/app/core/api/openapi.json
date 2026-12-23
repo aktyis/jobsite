@@ -1,0 +1,3595 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "OpenAPI definition", "version": "v0" },
+  "servers": [{ "url": "http://localhost:8080", "description": "Generated server url" }],
+  "paths": {
+    "/api/v1/admin/audit-entries/{id}": {
+      "put": { "tags": ["audit-controller"], "operationId": "immutable_1", "responses": { "200": { "description": "OK" } } },
+      "post": { "tags": ["audit-controller"], "operationId": "immutable", "responses": { "200": { "description": "OK" } } },
+      "delete": {
+        "tags": ["audit-controller"],
+        "operationId": "immutable_2",
+        "responses": { "200": { "description": "OK" } }
+      },
+      "patch": {
+        "tags": ["audit-controller"],
+        "operationId": "immutable_3",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/admin/audit-entries": {
+      "get": {
+        "tags": ["audit-controller"],
+        "operationId": "search",
+        "parameters": [
+          { "name": "adminId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPROVE_EMPLOYER_VERIFICATION",
+                "REJECT_EMPLOYER_VERIFICATION",
+                "MARK_EMPLOYER_CONTACTED",
+                "RETURN_EMPLOYER_TO_MANUAL_REVIEW",
+                "REVOKE_EMPLOYER_VERIFICATION",
+                "DEACTIVATE_JOB_SEEKER",
+                "REACTIVATE_JOB_SEEKER",
+                "DEACTIVATE_EMPLOYER",
+                "BAN_EMPLOYER",
+                "REINSTATE_EMPLOYER",
+                "DISABLE_USER_ACCOUNT",
+                "ENABLE_USER_ACCOUNT",
+                "TRIGGER_PASSWORD_RESET",
+                "UNLOCK_ACCOUNT",
+                "UPDATE_SYSTEM_SETTING",
+                "SUSPEND_JOB_POSTING",
+                "REMOVE_JOB_POSTING",
+                "REINSTATE_JOB_POSTING",
+                "ADJUST_MATCHING_POLICY",
+                "ROLLBACK_MATCHING_POLICY",
+                "MATCHING_WEIGHTS_CHANGED",
+                "PUBLISH_TAXONOMY_RELEASE",
+                "APPROVE_PARTNER",
+                "SET_PARTNER_RECOMMENDED",
+                "SUSPEND_PARTNER",
+                "REINSTATE_PARTNER",
+                "DOWNLOAD_REPORT"
+              ]
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "JOB_SEEKER",
+                "EMPLOYER",
+                "USER_ACCOUNT",
+                "JOB_POSTING",
+                "SYSTEM_SETTING",
+                "MATCHING_POLICY",
+                "TAXONOMY",
+                "PARTNER",
+                "REPORT"
+              ]
+            }
+          },
+          { "name": "targetId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": { "tags": ["audit-controller"], "operationId": "immutable_5", "responses": { "200": { "description": "OK" } } },
+      "post": {
+        "tags": ["audit-controller"],
+        "operationId": "immutable_4",
+        "responses": { "200": { "description": "OK" } }
+      },
+      "delete": {
+        "tags": ["audit-controller"],
+        "operationId": "immutable_6",
+        "responses": { "200": { "description": "OK" } }
+      },
+      "patch": {
+        "tags": ["audit-controller"],
+        "operationId": "immutable_7",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/users/me/password": {
+      "put": {
+        "tags": ["current-user-controller"],
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/saved-searches/{id}": {
+      "put": {
+        "tags": ["saved-search-controller"],
+        "operationId": "update",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SavedSearchRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "delete": {
+        "tags": ["saved-search-controller"],
+        "operationId": "delete",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/partners/{id}/data-mappings/draft": {
+      "put": {
+        "tags": ["partner-controller"],
+        "operationId": "saveDraft",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DataMappingsRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notification-preferences/me": {
+      "get": {
+        "tags": ["notification-preference-controller"],
+        "operationId": "get",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["notification-preference-controller"],
+        "operationId": "update_1",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePreferencesRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notification-preferences/me/sms-opt-in": {
+      "put": {
+        "tags": ["notification-preference-controller"],
+        "operationId": "smsOptIn",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SmsOptInRequest" } } }
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/visibility": {
+      "put": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "visibility",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VisibilityRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/VisibilityResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/sections/{section}": {
+      "put": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "editSection",
+        "parameters": [{ "name": "section", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonNode" } } },
+          "required": true
+        },
+        "responses": {
+          "200": { "description": "OK", "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JsonNode" } } } }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/public-link": {
+      "put": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "publicLink",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PublicLinkRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/PublicLinkResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/preferences": {
+      "put": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "setPreferences",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobPreferenceRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JobPreferenceRequest" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/behavior-consent": {
+      "put": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "behaviorConsent",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BehaviorConsentRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/BehaviorConsentResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/qualification-requirement": {
+      "get": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "qualification",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "setQualification",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QualificationRequirementRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}": {
+      "get": {
+        "tags": ["job-posting-controller"],
+        "operationId": "get_1",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["job-posting-controller"],
+        "operationId": "edit",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobPostingRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/visibility": {
+      "put": {
+        "tags": ["job-posting-controller"],
+        "operationId": "visibility_1",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VisibilityRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/deadline": {
+      "put": {
+        "tags": ["job-posting-controller"],
+        "operationId": "deadline",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExtendDeadlineRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/registration/step-2": {
+      "put": {
+        "tags": ["employer-controller"],
+        "operationId": "step2",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationStep2Request" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/profile": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "profile",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["employer-controller"],
+        "operationId": "updateProfile",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateCompanyProfileRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/logo": {
+      "put": {
+        "tags": ["employer-controller"],
+        "operationId": "setLogo",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/documents/{documentId}": {
+      "put": {
+        "tags": ["employer-controller"],
+        "operationId": "replaceDocument",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "delete": {
+        "tags": ["employer-controller"],
+        "operationId": "deleteDocument",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/employer-applications/{applicationId}/status": {
+      "put": {
+        "tags": ["employer-application-controller"],
+        "operationId": "changeStatus",
+        "parameters": [
+          { "name": "applicationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeStatusRequest" } } }
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/admin/user-accounts/{userAccountId}/roles/{role}": {
+      "put": {
+        "tags": ["admin-role-controller"],
+        "operationId": "assign",
+        "parameters": [
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "role", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "delete": {
+        "tags": ["admin-role-controller"],
+        "operationId": "revoke",
+        "parameters": [
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "role", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/system-settings/{settingKey}": {
+      "get": {
+        "tags": ["setting-controller"],
+        "operationId": "get_2",
+        "parameters": [{ "name": "settingKey", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["setting-controller"],
+        "operationId": "update_2",
+        "parameters": [{ "name": "settingKey", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSettingRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/notification-templates/{templateKey}/{channel}/{language}": {
+      "put": {
+        "tags": ["notification-admin-controller"],
+        "operationId": "update_3",
+        "parameters": [
+          { "name": "templateKey", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["EMAIL", "SMS", "IN_APP"] }
+          },
+          { "name": "language", "in": "path", "required": true, "schema": { "type": "string", "enum": ["AR", "EN"] } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateTemplateRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/matching-policy": {
+      "get": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "policy",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "put": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "adjust",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdjustMatchingPolicyRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/users/me/mfa-enrollments": {
+      "post": {
+        "tags": ["current-user-controller"],
+        "operationId": "enroll",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MfaEnrollmentStartRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/users/me/mfa-enrollments/confirmations": {
+      "post": {
+        "tags": ["current-user-controller"],
+        "operationId": "confirm",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MfaConfirmationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-releases": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "releases",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "publish",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-imports": {
+      "post": {
+        "tags": ["taxonomy-csv-controller"],
+        "operationId": "importCsv",
+        "parameters": [
+          { "name": "itemType", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "listKey", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/training-programs": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeTrainingProgram",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddTrainingProgramRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/synonym-changes": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeSynonymChange",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SynonymChangeRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/skills": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeSkill",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddSkillRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/retirements": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeRetire",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RetireRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/renames": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeRename",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/reference-lists/{listKey}/items": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeReferenceItem",
+        "parameters": [{ "name": "listKey", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddReferenceItemRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/reference-item-changes": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeReferenceItemChange",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReferenceItemChangeRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/occupations": {
+      "post": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "proposeOccupation",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddOccupationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "tags": ["session-controller"],
+        "operationId": "logIn",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LogInRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions/mfa-verifications": {
+      "post": {
+        "tags": ["session-controller"],
+        "operationId": "verifyMfa",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MfaVerificationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions/mfa-enrollments": {
+      "post": {
+        "tags": ["session-controller"],
+        "operationId": "beginEnrollment",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FirstLoginEnrollmentRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions/mfa-enrollments/confirmations": {
+      "post": {
+        "tags": ["session-controller"],
+        "operationId": "confirmEnrollment",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/FirstLoginEnrollmentConfirmationRequest" } }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions/current/extensions": {
+      "post": {
+        "tags": ["session-controller"],
+        "operationId": "extend",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/saved-searches": {
+      "get": {
+        "tags": ["saved-search-controller"],
+        "operationId": "list",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["saved-search-controller"],
+        "operationId": "create",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SavedSearchRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/password-resets": {
+      "post": {
+        "tags": ["password-controller"],
+        "operationId": "reset",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PasswordResetConfirmationRequest" } }
+          },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/password-reset-requests": {
+      "post": {
+        "tags": ["password-controller"],
+        "operationId": "requestReset",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PasswordResetRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners": {
+      "get": {
+        "tags": ["partner-controller"],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["partner-controller"],
+        "operationId": "register",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterPartnerRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/{id}/imports": {
+      "post": {
+        "tags": ["partner-controller"],
+        "operationId": "importFile",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          {
+            "name": "ignoreUnchangedHash",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/{id}/data-mappings/{version}/activate": {
+      "post": {
+        "tags": ["partner-controller"],
+        "operationId": "activate",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "version", "in": "path", "required": true, "schema": { "type": "integer", "format": "int32" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notifications/{notificationId}/read": {
+      "post": {
+        "tags": ["in-app-notification-controller"],
+        "operationId": "read",
+        "parameters": [
+          { "name": "notificationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "tags": ["in-app-notification-controller"],
+        "operationId": "readAll",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notification-unsubscribes": {
+      "post": {
+        "tags": ["notification-preference-controller"],
+        "operationId": "unsubscribe",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnsubscribeRequest" } } }
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers": {
+      "post": {
+        "tags": ["registration-controller"],
+        "operationId": "register_1",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterJobSeekerRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/RegisteredJobSeekerResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/supplementary-documents": {
+      "post": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "addDocument",
+        "parameters": [{ "name": "displayName", "in": "query", "required": false, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/SupplementaryDocumentResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/resume": {
+      "post": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "uploadResume",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/ResumeResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/reactivation": {
+      "post": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "reactivate",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/parse-suggestions/decisions": {
+      "post": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "decideSuggestions",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuggestionDecisionsRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": { "description": "OK", "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JsonNode" } } } }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/onboarding-levels/{level}/completion": {
+      "post": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "completeLevel",
+        "parameters": [
+          { "name": "level", "in": "path", "required": true, "schema": { "type": "integer", "format": "int32" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/OnboardingStatusResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/nudges/dismissal": {
+      "post": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "dismissNudges",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/job-recommendations/{jobPostingId}/view": {
+      "post": {
+        "tags": ["seeker-recommendation-controller"],
+        "operationId": "view",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/job-recommendations/{jobPostingId}/dismissal": {
+      "post": {
+        "tags": ["seeker-recommendation-controller"],
+        "operationId": "dismiss",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/deletion-request": {
+      "get": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "deletionStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/AccountDeletionStatusResponse" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "requestDeletion",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeletionRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/AccountDeletionStatusResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/deactivation": {
+      "post": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "deactivate",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeactivationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-seekers/me/applications": {
+      "get": {
+        "tags": ["seeker-application-controller"],
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["seeker-application-controller"],
+        "operationId": "apply",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApplyRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-seekers/me/applications/{applicationId}/withdrawal": {
+      "post": {
+        "tags": ["seeker-application-controller"],
+        "operationId": "withdraw",
+        "parameters": [
+          { "name": "applicationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-postings": {
+      "get": {
+        "tags": ["job-posting-controller"],
+        "operationId": "list_3",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          { "name": "source", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "create_1",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobPostingRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/shortlist/entries": {
+      "post": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "addToShortlist",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ShortlistEntryRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/resume": {
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "resume",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/renew": {
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "renew",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenewRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/publish": {
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "publish_1",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/pause": {
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "pause",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/archive": {
+      "post": {
+        "tags": ["job-posting-controller"],
+        "operationId": "archive",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/interested-list/jobs/{jobPostingId}/toggle": {
+      "post": {
+        "tags": ["interested-list-controller"],
+        "operationId": "toggle",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/help-articles/{ref}/feedback": {
+      "post": {
+        "tags": ["help-controller"],
+        "operationId": "feedback",
+        "parameters": [{ "name": "ref", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HelpFeedbackRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers": {
+      "post": {
+        "tags": ["employer-controller"],
+        "operationId": "register_2",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterEmployerRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/verification-requests": {
+      "post": {
+        "tags": ["employer-controller"],
+        "operationId": "requestVerification",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/members": {
+      "post": {
+        "tags": ["employer-controller"],
+        "operationId": "addMember",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddMemberRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/images": {
+      "post": {
+        "tags": ["employer-controller"],
+        "operationId": "addImage",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/documents": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "documents",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "post": {
+        "tags": ["employer-controller"],
+        "operationId": "uploadDocument",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "type", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "displayName", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/me/talent-pool/members": {
+      "post": {
+        "tags": ["employer-matching-controller"],
+        "operationId": "addMember_1",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TalentPoolMemberRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employer-applications/{applicationId}/open": {
+      "post": {
+        "tags": ["employer-application-controller"],
+        "operationId": "open",
+        "parameters": [
+          { "name": "applicationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/email-verifications": {
+      "post": {
+        "tags": ["email-verification-controller"],
+        "operationId": "verify",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailVerificationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/email-verifications/requests": {
+      "post": {
+        "tags": ["email-verification-controller"],
+        "operationId": "requestLink",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/content-cache-evictions": {
+      "post": {
+        "tags": ["cache-eviction-controller"],
+        "operationId": "evict",
+        "parameters": [
+          { "name": "X-Content-Webhook-Secret", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "string" } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/candidate-searches": {
+      "post": {
+        "tags": ["candidate-search-controller"],
+        "operationId": "search_1",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CandidateSearchRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}/return-to-review": {
+      "post": {
+        "tags": ["verification-controller"],
+        "operationId": "returnToReview",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}/rejection": {
+      "post": {
+        "tags": ["verification-controller"],
+        "operationId": "reject",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}/contact": {
+      "post": {
+        "tags": ["verification-controller"],
+        "operationId": "contact",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoteRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}/approval": {
+      "post": {
+        "tags": ["verification-controller"],
+        "operationId": "approve",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/user-accounts/{userAccountId}/unlock": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "unlock",
+        "parameters": [
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/user-accounts/{userAccountId}/password-reset": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "passwordReset",
+        "parameters": [
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/taxonomy-releases": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "publishTaxonomy",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/staff-accounts": {
+      "post": {
+        "tags": ["admin-staff-account-controller"],
+        "operationId": "create_2",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateStaffAccountRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/suspension": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "suspend",
+        "parameters": [
+          { "name": "partnerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/reinstatement": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "reinstate",
+        "parameters": [
+          { "name": "partnerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/recommendation": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "recommend",
+        "parameters": [
+          { "name": "partnerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecommendationRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/partners/{partnerId}/approval": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "approve_1",
+        "parameters": [
+          { "name": "partnerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/notification-templates/{templateKey}/{channel}/{language}/preview": {
+      "post": {
+        "tags": ["notification-admin-controller"],
+        "operationId": "preview",
+        "parameters": [
+          { "name": "templateKey", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["EMAIL", "SMS", "IN_APP"] }
+          },
+          { "name": "language", "in": "path", "required": true, "schema": { "type": "string", "enum": ["AR", "EN"] } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PreviewRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/moderation-cases": {
+      "post": {
+        "tags": ["moderation-controller"],
+        "operationId": "moderate",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ModerationRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/matching-policy/rollback": {
+      "post": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "rollback",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RollbackRequest" } } }
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/job-seekers/{jobSeekerId}/reactivation": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "reactivateJobSeeker",
+        "parameters": [
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/job-seekers/{jobSeekerId}/deactivation": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "deactivateJobSeeker",
+        "parameters": [
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/employers/{employerId}/verification-revocation": {
+      "post": {
+        "tags": ["verification-controller"],
+        "operationId": "revoke_1",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/employers/{employerId}/reinstatement": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "reinstateEmployer",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/employers/{employerId}/deactivation": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "deactivateEmployer",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/employers/{employerId}/ban": {
+      "post": {
+        "tags": ["account-controller"],
+        "operationId": "banEmployer",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } } },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/account-activations": {
+      "post": {
+        "tags": ["account-activation-controller"],
+        "operationId": "activate_1",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ActivationRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/account-activations/resends": {
+      "post": {
+        "tags": ["account-activation-controller"],
+        "operationId": "resend",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResendRequest" } } },
+          "required": true
+        },
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-seekers/me/supplementary-documents/{documentId}": {
+      "delete": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "deleteDocument_1",
+        "parameters": [
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      },
+      "patch": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "renameDocument",
+        "parameters": [
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameDocumentRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/SupplementaryDocumentResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/training-programs": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "searchTrainingPrograms",
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "en" } },
+          { "name": "includeRetired", "in": "query", "required": false, "schema": { "type": "boolean", "default": false } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/training-programs/{code}": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "trainingProgram",
+        "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-releases/{version}": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "release",
+        "parameters": [
+          { "name": "version", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-releases/current": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "currentRelease",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-exports": {
+      "get": {
+        "tags": ["taxonomy-csv-controller"],
+        "operationId": "exportCsv",
+        "parameters": [
+          { "name": "itemType", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "listKey", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "includeRetired", "in": "query", "required": false, "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current": {
+      "get": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "currentChangeSet",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "searchSkills",
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "en" } },
+          { "name": "type", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "includeRetired", "in": "query", "required": false, "schema": { "type": "boolean", "default": false } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/skills/{code}": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "skill",
+        "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/sessions/current": {
+      "get": {
+        "tags": ["session-controller"],
+        "operationId": "current",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      },
+      "delete": {
+        "tags": ["session-controller"],
+        "operationId": "logOut",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/reference-lists/{listKey}": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "referenceList",
+        "parameters": [
+          { "name": "listKey", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "includeRetired", "in": "query", "required": false, "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/public-profiles/{token}": {
+      "get": {
+        "tags": ["public-profile-controller"],
+        "operationId": "publicProfile",
+        "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "OK", "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JsonNode" } } } }
+        }
+      }
+    },
+    "/api/v1/public-documents/{documentId}": {
+      "get": {
+        "tags": ["public-document-controller"],
+        "operationId": "content",
+        "parameters": [
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "If-None-Match", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/policy-pages/{key}": {
+      "get": {
+        "tags": ["help-controller"],
+        "operationId": "policyPage",
+        "parameters": [
+          { "name": "key", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/password-policy": {
+      "get": {
+        "tags": ["password-controller"],
+        "operationId": "policy_1",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/{id}": {
+      "get": {
+        "tags": ["partner-controller"],
+        "operationId": "get_3",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/{id}/imports/{runId}": {
+      "get": {
+        "tags": ["partner-controller"],
+        "operationId": "importRun",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "runId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/{id}/data-mappings": {
+      "get": {
+        "tags": ["partner-controller"],
+        "operationId": "mappings",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/partners/standard-job-schema": {
+      "get": {
+        "tags": ["partner-controller"],
+        "operationId": "standardJobSchema",
+        "parameters": [{ "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/occupations": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "searchOccupations",
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "en" } },
+          { "name": "parent", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "includeRetired", "in": "query", "required": false, "schema": { "type": "boolean", "default": false } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/occupations/{code}": {
+      "get": {
+        "tags": ["taxonomy-read-controller"],
+        "operationId": "occupation",
+        "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": ["in-app-notification-controller"],
+        "operationId": "list_4",
+        "parameters": [
+          { "name": "unreadOnly", "in": "query", "required": false, "schema": { "type": "boolean" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "tags": ["in-app-notification-controller"],
+        "operationId": "unreadCount",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "tags": ["notification-stream-controller"],
+        "operationId": "stream",
+        "parameters": [{ "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "text/event-stream": { "schema": { "$ref": "#/components/schemas/SseEmitter" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/news-articles": {
+      "get": {
+        "tags": ["news-controller"],
+        "operationId": "search_2",
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "category", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "tag", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "kind", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/news-articles/{slug}": {
+      "get": {
+        "tags": ["news-controller"],
+        "operationId": "article",
+        "parameters": [
+          { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/news-articles/latest": {
+      "get": {
+        "tags": ["news-controller"],
+        "operationId": "latest",
+        "parameters": [
+          { "name": "kind", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 5 }
+          },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-seekers/{jobSeekerId}/supplementary-documents/{documentId}/url": {
+      "get": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "documentUrl",
+        "parameters": [
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/SignedUrlResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me": {
+      "get": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "myProfile",
+        "responses": {
+          "200": { "description": "OK", "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JsonNode" } } } }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/upload-rules": {
+      "get": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "uploadRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/UploadRulesResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/parse-suggestions": {
+      "get": {
+        "tags": ["seeker-document-controller"],
+        "operationId": "parseSuggestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/ParseSuggestionsResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/job-recommendations": {
+      "get": {
+        "tags": ["seeker-recommendation-controller"],
+        "operationId": "list_5",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-seekers/me/data-export": {
+      "get": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "dataExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/SeekerDataExport" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/completeness": {
+      "get": {
+        "tags": ["seeker-profile-controller"],
+        "operationId": "completeness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/ProfileCompletenessDto" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/job-seekers/me/applications/{applicationId}": {
+      "get": {
+        "tags": ["seeker-application-controller"],
+        "operationId": "get_4",
+        "parameters": [
+          { "name": "applicationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/shortlist": {
+      "get": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "shortlist",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/candidates": {
+      "get": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "candidates",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/candidates/{jobSeekerId}": {
+      "get": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "candidate",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-postings/{id}/status-history": {
+      "get": {
+        "tags": ["job-posting-controller"],
+        "operationId": "statusHistory",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-listings": {
+      "get": {
+        "tags": ["job-listing-controller"],
+        "operationId": "search_3",
+        "parameters": [
+          { "name": "keywords", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "governorates",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          {
+            "name": "sectors",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          { "name": "salaryMin", "in": "query", "required": false, "schema": { "type": "number" } },
+          { "name": "salaryMax", "in": "query", "required": false, "schema": { "type": "number" } },
+          {
+            "name": "contractTypes",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          { "name": "postedWithin", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "deadlineBefore", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "skills",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          { "name": "educationLevel", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "trainings",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          { "name": "experienceMin", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32" } },
+          { "name": "experienceMax", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32" } },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "default": "RELEVANCE_OR_MATCH" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "EN" } },
+          { "name": "X-Guest-Session-Id", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-listings/{id}": {
+      "get": {
+        "tags": ["job-listing-controller"],
+        "operationId": "detail",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "EN" } },
+          { "name": "X-Guest-Session-Id", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/job-filter-values": {
+      "get": {
+        "tags": ["filter-values-controller"],
+        "operationId": "values",
+        "parameters": [
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string", "default": "EN" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/interested-list": {
+      "get": {
+        "tags": ["interested-list-controller"],
+        "operationId": "list_6",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/homepage-jobs": {
+      "get": {
+        "tags": ["homepage-controller"],
+        "operationId": "homepage",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 10 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/help-articles": {
+      "get": {
+        "tags": ["help-controller"],
+        "operationId": "search_4",
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "topic", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "role", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "kind", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/help-articles/{refOrSlug}": {
+      "get": {
+        "tags": ["help-controller"],
+        "operationId": "article_1",
+        "parameters": [
+          { "name": "refOrSlug", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/guided-tours": {
+      "get": {
+        "tags": ["help-controller"],
+        "operationId": "guidedTours",
+        "parameters": [
+          { "name": "role", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/verification": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "verification",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/{id}/documents/{documentId}/url": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "documentUrl_1",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/upload-rules": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "uploadRules_1",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/me": {
+      "get": {
+        "tags": ["employer-controller"],
+        "operationId": "me",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/me/talent-pool": {
+      "get": {
+        "tags": ["employer-matching-controller"],
+        "operationId": "talentPool",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employers/me/job-match-summaries": {
+      "get": {
+        "tags": ["employer-matching-controller"],
+        "operationId": "summaries",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/employer-applications": {
+      "get": {
+        "tags": ["employer-application-controller"],
+        "operationId": "list_7",
+        "parameters": [
+          { "name": "jobPostingId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/document-upload-policies": {
+      "get": {
+        "tags": ["upload-policy-controller"],
+        "operationId": "list_8",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/document-upload-policies/{purpose}": {
+      "get": {
+        "tags": ["upload-policy-controller"],
+        "operationId": "get_5",
+        "parameters": [{ "name": "purpose", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/document-contents/{token}": {
+      "get": {
+        "tags": ["signed-content-controller"],
+        "operationId": "content_1",
+        "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/dashboard-news": {
+      "get": {
+        "tags": ["news-controller"],
+        "operationId": "dashboard",
+        "parameters": [
+          { "name": "sector", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "governorate", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 10 }
+          },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/context-help": {
+      "get": {
+        "tags": ["help-controller"],
+        "operationId": "contextHelp",
+        "parameters": [
+          { "name": "pageKey", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "fieldKey", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lang", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "Accept-Language", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/candidate-profiles/{jobSeekerId}": {
+      "get": {
+        "tags": ["public-profile-controller"],
+        "operationId": "candidateProfile",
+        "parameters": [
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "*/*": { "schema": { "$ref": "#/components/schemas/JsonNode" } } } }
+        }
+      }
+    },
+    "/api/v1/admin/verification-queue": {
+      "get": {
+        "tags": ["verification-controller"],
+        "operationId": "queue",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["PENDING", "CONTACTED"] }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}": {
+      "get": {
+        "tags": ["verification-controller"],
+        "operationId": "openCase",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/verification-queue/{employerId}/documents/{documentId}/url": {
+      "get": {
+        "tags": ["verification-controller"],
+        "operationId": "documentUrl_2",
+        "parameters": [
+          { "name": "employerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/user-accounts/{userAccountId}/access-history": {
+      "get": {
+        "tags": ["account-controller"],
+        "operationId": "accessHistory",
+        "parameters": [
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/system-settings": {
+      "get": {
+        "tags": ["setting-controller"],
+        "operationId": "list_9",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/roles": {
+      "get": {
+        "tags": ["admin-role-controller"],
+        "operationId": "roles",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/reports/{reportType}": {
+      "get": {
+        "tags": ["report-controller"],
+        "operationId": "report",
+        "parameters": [
+          { "name": "reportType", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "Accept", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/partners": {
+      "get": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "partners",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/notification-templates": {
+      "get": {
+        "tags": ["notification-admin-controller"],
+        "operationId": "list_10",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/notification-templates/{templateKey}": {
+      "get": {
+        "tags": ["notification-admin-controller"],
+        "operationId": "detail_1",
+        "parameters": [{ "name": "templateKey", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/notification-deliveries": {
+      "get": {
+        "tags": ["notification-admin-controller"],
+        "operationId": "deliveries",
+        "parameters": [
+          { "name": "recipientId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SEEKER_WELCOME",
+                "ONBOARDING_NUDGE",
+                "ACCOUNT_DELETION_CONFIRMATION",
+                "SEEKER_DEACTIVATED",
+                "SEEKER_REACTIVATED",
+                "CV_REVIEW_REQUESTED",
+                "CV_PARSING_FAILED",
+                "NEW_MATCH",
+                "SHORTLIST_READY",
+                "WEEKLY_RECOMMENDATIONS",
+                "EMPLOYER_WELCOME",
+                "EMPLOYER_VERIFIED",
+                "EMPLOYER_VERIFICATION_PENDING",
+                "EMPLOYER_VERIFICATION_REJECTED",
+                "EMPLOYER_VERIFICATION_REVOKED",
+                "EMPLOYER_DEACTIVATED",
+                "EMPLOYER_REACTIVATED",
+                "JOB_EXPIRED_RENEWAL_OFFER",
+                "JOB_SUSPENDED",
+                "SAVED_SEARCH_ALERT",
+                "APPLICATION_CONFIRMATION",
+                "NEW_APPLICATION",
+                "APPLICATION_STATUS_CHANGED",
+                "ACCOUNT_LOCKED_ALERT",
+                "ACCOUNT_DELETION_COMPLETED"
+              ]
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["EMAIL", "SMS", "IN_APP"] }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["PENDING", "SENT", "DELIVERED", "FAILED", "SKIPPED"] }
+          },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/job-seekers": {
+      "get": {
+        "tags": ["account-controller"],
+        "operationId": "jobSeekers",
+        "parameters": [
+          { "name": "status", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/job-postings": {
+      "get": {
+        "tags": ["moderation-controller"],
+        "operationId": "postings",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/job-postings/{jobPostingId}/moderation-history": {
+      "get": {
+        "tags": ["moderation-controller"],
+        "operationId": "history",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/help-feedback-summaries": {
+      "get": {
+        "tags": ["admin-feedback-controller"],
+        "operationId": "summaries_1",
+        "parameters": [
+          { "name": "sort", "in": "query", "required": false, "schema": { "type": "string", "default": "notHelpfulRatio" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/help-articles/{ref}/feedback-summary": {
+      "get": {
+        "tags": ["admin-feedback-controller"],
+        "operationId": "summary",
+        "parameters": [
+          { "name": "ref", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "recentComments",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 10 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/follow-ups": {
+      "get": {
+        "tags": ["audit-controller"],
+        "operationId": "followUps",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["PENDING", "DONE", "GAVE_UP"] }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/employers": {
+      "get": {
+        "tags": ["account-controller"],
+        "operationId": "employers",
+        "parameters": [
+          { "name": "status", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/compliance/purge-runs": {
+      "get": {
+        "tags": ["policy-partner-controller"],
+        "operationId": "purgeRuns",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 10 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/account-deletions": {
+      "get": {
+        "tags": ["admin-account-deletion-controller"],
+        "operationId": "list_11",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["STARTED", "IN_PROGRESS", "COMPLETED", "STALLED"] }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "*/*": { "schema": { "$ref": "#/components/schemas/PageResponseAccountDeletionAdminResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/access-log-entries": {
+      "get": {
+        "tags": ["admin-access-log-controller"],
+        "operationId": "search_5",
+        "parameters": [
+          { "name": "userAccountId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "eventType", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "sourceIp", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 20 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/activity-retention-rules": {
+      "get": {
+        "tags": ["activity-tracking-controller"],
+        "operationId": "retentionRules",
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/activity-reports/top-searches": {
+      "get": {
+        "tags": ["activity-tracking-controller"],
+        "operationId": "topSearches",
+        "parameters": [
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 10 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/activity-reports/counts": {
+      "get": {
+        "tags": ["activity-tracking-controller"],
+        "operationId": "counts",
+        "parameters": [
+          { "name": "activityType", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/activity-purge-runs": {
+      "get": {
+        "tags": ["activity-tracking-controller"],
+        "operationId": "purgeRuns_1",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32", "default": 50 }
+          }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/taxonomy-change-sets/current/proposals/{proposalId}": {
+      "delete": {
+        "tags": ["taxonomy-admin-controller"],
+        "operationId": "withdraw_1",
+        "parameters": [{ "name": "proposalId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "*/*": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/notifications/{notificationId}": {
+      "delete": {
+        "tags": ["in-app-notification-controller"],
+        "operationId": "delete_1",
+        "parameters": [
+          { "name": "notificationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/job-postings/{jobPostingId}/shortlist/entries/{jobSeekerId}": {
+      "delete": {
+        "tags": ["job-posting-matching-controller"],
+        "operationId": "removeFromShortlist",
+        "parameters": [
+          { "name": "jobPostingId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/employers/{id}/members/{userAccountId}": {
+      "delete": {
+        "tags": ["employer-controller"],
+        "operationId": "removeMember",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "userAccountId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/employers/{id}/images/{documentId}": {
+      "delete": {
+        "tags": ["employer-controller"],
+        "operationId": "removeImage",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/employers/me/talent-pool/members/{jobSeekerId}": {
+      "delete": {
+        "tags": ["employer-matching-controller"],
+        "operationId": "removeMember_1",
+        "parameters": [
+          { "name": "jobSeekerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": { "currentPassword": { "type": "string" }, "newPassword": { "type": "string" } }
+      },
+      "SavedSearchRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "criteria": { "$ref": "#/components/schemas/SearchCriteriaRequest" },
+          "alertEnabled": { "type": "boolean" },
+          "alertDelivery": { "type": "string" }
+        }
+      },
+      "SearchCriteriaRequest": {
+        "type": "object",
+        "properties": {
+          "keywords": { "type": "string" },
+          "governorates": { "type": "array", "items": { "type": "string" } },
+          "sectors": { "type": "array", "items": { "type": "string" } },
+          "salaryMin": { "type": "number" },
+          "salaryMax": { "type": "number" },
+          "contractTypes": { "type": "array", "items": { "type": "string" } },
+          "postedWithin": { "type": "string" },
+          "deadlineBefore": { "type": "string" },
+          "skills": { "type": "array", "items": { "type": "string" } },
+          "educationLevel": { "type": "string" },
+          "trainings": { "type": "array", "items": { "type": "string" } },
+          "experienceMin": { "type": "integer", "format": "int32" },
+          "experienceMax": { "type": "integer", "format": "int32" }
+        }
+      },
+      "DataMappingsRequest": {
+        "type": "object",
+        "properties": { "mappings": { "type": "array", "items": { "$ref": "#/components/schemas/FieldMappingRequest" } } }
+      },
+      "FieldMappingRequest": {
+        "type": "object",
+        "properties": {
+          "partnerField": { "type": "string" },
+          "standardField": { "type": "string" },
+          "transform": { "$ref": "#/components/schemas/TransformRequest" }
+        }
+      },
+      "TransformRequest": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "pattern": { "type": "string" },
+          "table": { "type": "object", "additionalProperties": { "type": "string" } },
+          "separator": { "type": "string" }
+        }
+      },
+      "TypePreferenceRequest": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "emailEnabled": { "type": "boolean" },
+          "inAppEnabled": { "type": "boolean" },
+          "emailFrequency": { "type": "string" }
+        }
+      },
+      "UpdatePreferencesRequest": {
+        "type": "object",
+        "properties": { "types": { "type": "array", "items": { "$ref": "#/components/schemas/TypePreferenceRequest" } } }
+      },
+      "SmsOptInRequest": { "type": "object", "properties": { "optIn": { "type": "boolean" } } },
+      "VisibilityRequest": { "type": "object", "properties": { "visibility": { "type": "string" } } },
+      "VisibilityResponse": {
+        "type": "object",
+        "properties": { "visibility": { "type": "string" }, "publicLinkActive": { "type": "boolean" } }
+      },
+      "JsonNode": {},
+      "PublicLinkRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "publicFields": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "PublicLinkResponse": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "url": { "type": "string" },
+          "qrPayload": { "type": "string" },
+          "publicFields": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "JobPreferenceRequest": {
+        "type": "object",
+        "properties": {
+          "jobTypes": { "type": "array", "items": { "type": "string" } },
+          "industryCodes": { "type": "array", "items": { "type": "string" } },
+          "locations": { "type": "array", "items": { "$ref": "#/components/schemas/LocationBody" } },
+          "salaryRange": { "$ref": "#/components/schemas/SalaryRangeBody" },
+          "workArrangements": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "LocationBody": {
+        "type": "object",
+        "properties": { "governorate": { "type": "string" }, "locality": { "type": "string" } }
+      },
+      "SalaryRangeBody": {
+        "type": "object",
+        "properties": { "min": { "type": "number" }, "max": { "type": "number" }, "currency": { "type": "string" } }
+      },
+      "BehaviorConsentRequest": { "type": "object", "properties": { "consentGiven": { "type": "boolean" } } },
+      "BehaviorConsentResponse": {
+        "type": "object",
+        "properties": { "consentGiven": { "type": "boolean" }, "changedAt": { "type": "string", "format": "date-time" } }
+      },
+      "QualificationRequirementRequest": {
+        "type": "object",
+        "properties": {
+          "minEducationLevel": { "type": "string" },
+          "minYearsExperience": { "type": "integer", "format": "int32" },
+          "mandatorySkillCodes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "JobPostingRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "titleLanguage": { "type": "string", "enum": ["AR", "EN"] },
+          "summary": { "type": "string" },
+          "summaryLanguage": { "type": "string", "enum": ["AR", "EN"] },
+          "occupationCode": { "type": "string" },
+          "requiredSkills": { "type": "array", "items": { "$ref": "#/components/schemas/Skill" } },
+          "contractType": { "type": "string", "enum": ["FULL_TIME", "PART_TIME", "TRAINING", "PROJECT_BASED"] },
+          "educationLevel": { "type": "string" },
+          "experienceMin": { "type": "integer", "format": "int32" },
+          "experienceMax": { "type": "integer", "format": "int32" },
+          "workArrangement": { "type": "string", "enum": ["PHYSICAL", "ONLINE", "HYBRID"] },
+          "governorate": { "type": "string" },
+          "locality": { "type": "string" },
+          "genderRequirement": { "type": "string", "enum": ["ANY", "MALE", "FEMALE"] },
+          "genderJustification": { "type": "string" },
+          "headcount": { "type": "integer", "format": "int32" },
+          "languageRequirements": { "type": "array", "items": { "$ref": "#/components/schemas/Lang" } },
+          "salaryMin": { "type": "number" },
+          "salaryMax": { "type": "number" },
+          "salaryCurrency": { "type": "string" },
+          "deadline": { "type": "string", "format": "date" },
+          "autoClose": { "type": "boolean" },
+          "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE", "TARGETED"] },
+          "visibilityAudience": { "type": "string" },
+          "externalLink": { "type": "string", "format": "uri" }
+        }
+      },
+      "Lang": {
+        "type": "object",
+        "properties": { "language": { "type": "string", "enum": ["AR", "EN"] }, "levelCode": { "type": "string" } }
+      },
+      "Skill": {
+        "type": "object",
+        "properties": {
+          "skillCode": { "type": "string" },
+          "importance": { "type": "string", "enum": ["REQUIRED", "PREFERRED"] }
+        }
+      },
+      "ExtendDeadlineRequest": { "type": "object", "properties": { "newDeadline": { "type": "string", "format": "date" } } },
+      "AddressRequest": {
+        "type": "object",
+        "properties": { "governorate": { "type": "string" }, "locality": { "type": "string" }, "line": { "type": "string" } }
+      },
+      "RegistrationStep2Request": {
+        "type": "object",
+        "properties": {
+          "website": { "type": "string" },
+          "industryCode": { "type": "string" },
+          "companySizeCode": { "type": "string" },
+          "address": { "$ref": "#/components/schemas/AddressRequest" },
+          "description": { "$ref": "#/components/schemas/TextRequest" }
+        }
+      },
+      "TextRequest": { "type": "object", "properties": { "text": { "type": "string" }, "language": { "type": "string" } } },
+      "UpdateCompanyProfileRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "$ref": "#/components/schemas/TextRequest" },
+          "industryCode": { "type": "string" },
+          "companySizeCode": { "type": "string" },
+          "address": { "$ref": "#/components/schemas/AddressRequest" },
+          "website": { "type": "string" }
+        }
+      },
+      "ChangeStatusRequest": { "type": "object", "properties": { "status": { "type": "string" } } },
+      "UpdateSettingRequest": {
+        "type": "object",
+        "properties": { "value": { "type": "string" }, "reason": { "type": "string" } }
+      },
+      "UpdateTemplateRequest": {
+        "type": "object",
+        "properties": { "subject": { "type": "string" }, "body": { "type": "string" } }
+      },
+      "AdjustMatchingPolicyRequest": {
+        "type": "object",
+        "properties": {
+          "threshold": { "type": "integer", "format": "int32" },
+          "weights": { "type": "object", "additionalProperties": { "type": "number" } },
+          "reason": { "type": "string" }
+        }
+      },
+      "MfaEnrollmentStartRequest": { "type": "object", "properties": { "currentCode": { "type": "string" } } },
+      "MfaConfirmationRequest": { "type": "object", "properties": { "code": { "type": "string" } } },
+      "AddTrainingProgramRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "labelAr": { "type": "string" },
+          "labelEn": { "type": "string" },
+          "provider": { "type": "string" }
+        }
+      },
+      "SynonymChangeRequest": {
+        "type": "object",
+        "properties": {
+          "skillCode": { "type": "string" },
+          "synonyms": { "type": "array", "items": { "$ref": "#/components/schemas/TermRequest" } }
+        }
+      },
+      "TermRequest": {
+        "type": "object",
+        "properties": { "language": { "type": "string", "enum": ["AR", "EN"] }, "term": { "type": "string" } }
+      },
+      "AddSkillRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "labelAr": { "type": "string" },
+          "labelEn": { "type": "string" },
+          "skillType": { "type": "string", "enum": ["HARD", "SOFT"] },
+          "synonyms": { "type": "array", "items": { "$ref": "#/components/schemas/TermRequest" } },
+          "externalRef": { "type": "string", "format": "uri" }
+        }
+      },
+      "RetireRequest": {
+        "type": "object",
+        "properties": { "itemType": { "type": "string" }, "code": { "type": "string" }, "replacedBy": { "type": "string" } }
+      },
+      "RenameRequest": {
+        "type": "object",
+        "properties": {
+          "itemType": { "type": "string" },
+          "code": { "type": "string" },
+          "labelAr": { "type": "string" },
+          "labelEn": { "type": "string" }
+        }
+      },
+      "AddReferenceItemRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "labelAr": { "type": "string" },
+          "labelEn": { "type": "string" },
+          "order": { "type": "integer", "format": "int32" },
+          "attributes": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      },
+      "ReferenceItemChangeRequest": {
+        "type": "object",
+        "properties": {
+          "listKey": { "type": "string" },
+          "code": { "type": "string" },
+          "order": { "type": "integer", "format": "int32" },
+          "attributes": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      },
+      "AddOccupationRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "labelAr": { "type": "string" },
+          "labelEn": { "type": "string" },
+          "parentCode": { "type": "string" },
+          "externalRef": { "type": "string", "format": "uri" }
+        }
+      },
+      "LogInRequest": {
+        "type": "object",
+        "properties": { "loginName": { "type": "string" }, "password": { "type": "string" } }
+      },
+      "MfaVerificationRequest": {
+        "type": "object",
+        "properties": { "mfaChallengeToken": { "type": "string" }, "code": { "type": "string" } }
+      },
+      "FirstLoginEnrollmentRequest": { "type": "object", "properties": { "mfaEnrollmentToken": { "type": "string" } } },
+      "FirstLoginEnrollmentConfirmationRequest": {
+        "type": "object",
+        "properties": { "mfaEnrollmentToken": { "type": "string" }, "code": { "type": "string" } }
+      },
+      "PasswordResetConfirmationRequest": {
+        "type": "object",
+        "properties": {
+          "loginName": { "type": "string" },
+          "code": { "type": "string" },
+          "newPassword": { "type": "string" }
+        }
+      },
+      "PasswordResetRequest": { "type": "object", "properties": { "loginName": { "type": "string" } } },
+      "RegisterPartnerRequest": {
+        "type": "object",
+        "properties": {
+          "organizationName": { "type": "string" },
+          "website": { "type": "string" },
+          "contactName": { "type": "string" },
+          "contactEmail": { "type": "string" },
+          "contactPhone": { "type": "string" }
+        }
+      },
+      "UnsubscribeRequest": { "type": "object", "properties": { "token": { "type": "string" } } },
+      "RegisterJobSeekerRequest": {
+        "type": "object",
+        "properties": {
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "email": { "type": "string" },
+          "mobile": { "type": "string" },
+          "password": { "type": "string" },
+          "gender": { "type": "string" },
+          "preferredLanguage": { "type": "string" }
+        }
+      },
+      "RegisteredJobSeekerResponse": {
+        "type": "object",
+        "properties": { "jobSeekerId": { "type": "string", "format": "uuid" }, "accountStatus": { "type": "string" } }
+      },
+      "SupplementaryDocumentResponse": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "format": "uuid" },
+          "displayName": { "type": "string" },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ResumeResponse": {
+        "type": "object",
+        "properties": {
+          "resumeId": { "type": "string", "format": "uuid" },
+          "fileType": { "type": "string" },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Corrected": {
+        "type": "object",
+        "properties": { "fieldId": { "type": "string", "format": "uuid" }, "value": { "type": "string" } }
+      },
+      "SuggestionDecisionsRequest": {
+        "type": "object",
+        "properties": {
+          "accepted": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+          "corrected": { "type": "array", "items": { "$ref": "#/components/schemas/Corrected" } },
+          "rejected": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "OnboardingStatusResponse": {
+        "type": "object",
+        "properties": { "level": { "type": "integer", "format": "int32" }, "eligibleForMatching": { "type": "boolean" } }
+      },
+      "DeletionRequest": { "type": "object", "properties": { "confirmed": { "type": "boolean" } } },
+      "AccountDeletionStatusResponse": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string" },
+          "acknowledgedContexts": { "type": "array", "items": { "type": "string" } },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "completedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "DeactivationRequest": {
+        "type": "object",
+        "properties": { "confirmed": { "type": "boolean" }, "reason": { "type": "string" } }
+      },
+      "ApplyRequest": { "type": "object", "properties": { "jobPostingId": { "type": "string", "format": "uuid" } } },
+      "ShortlistEntryRequest": { "type": "object", "properties": { "jobSeekerId": { "type": "string", "format": "uuid" } } },
+      "RenewRequest": {
+        "type": "object",
+        "properties": { "newDeadline": { "type": "string", "format": "date" }, "autoClose": { "type": "boolean" } }
+      },
+      "HelpFeedbackRequest": {
+        "type": "object",
+        "properties": {
+          "helpful": { "type": "boolean" },
+          "comment": { "type": "string" },
+          "commentLanguage": { "type": "string" }
+        }
+      },
+      "RegisterEmployerRequest": {
+        "type": "object",
+        "properties": {
+          "companyName": { "type": "string" },
+          "email": { "type": "string" },
+          "mobile": { "type": "string" },
+          "companyId": { "type": "string" },
+          "registrationNumber": { "type": "string" },
+          "vatNumber": { "type": "string" },
+          "password": { "type": "string" },
+          "preferredLanguage": { "type": "string" }
+        }
+      },
+      "AddMemberRequest": {
+        "type": "object",
+        "properties": { "userAccountId": { "type": "string", "format": "uuid" }, "role": { "type": "string" } }
+      },
+      "TalentPoolMemberRequest": {
+        "type": "object",
+        "properties": { "jobSeekerId": { "type": "string", "format": "uuid" } }
+      },
+      "EmailVerificationRequest": { "type": "object", "properties": { "token": { "type": "string" } } },
+      "CandidateSearchRequest": {
+        "type": "object",
+        "properties": {
+          "skillCodes": { "type": "array", "items": { "type": "string" } },
+          "minEducationLevel": { "type": "string" },
+          "trainingProgramCodes": { "type": "array", "items": { "type": "string" } },
+          "minYearsExperience": { "type": "integer", "format": "int32" },
+          "governorateCodes": { "type": "array", "items": { "type": "string" } },
+          "availability": { "type": "string" },
+          "forJobPostingId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "ReasonRequest": { "type": "object", "properties": { "reason": { "type": "string" } } },
+      "NoteRequest": { "type": "object", "properties": { "note": { "type": "string" } } },
+      "CreateStaffAccountRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" },
+          "mobile": { "type": "string" },
+          "roles": { "type": "array", "items": { "type": "string" } },
+          "preferredLanguage": { "type": "string" }
+        }
+      },
+      "RecommendationRequest": { "type": "object", "properties": { "recommended": { "type": "boolean" } } },
+      "PreviewRequest": {
+        "type": "object",
+        "properties": { "params": { "type": "object", "additionalProperties": { "type": "string" } } }
+      },
+      "ModerationRequest": {
+        "type": "object",
+        "properties": {
+          "jobPostingId": { "type": "string", "format": "uuid" },
+          "decision": { "type": "string" },
+          "reasonCode": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      },
+      "RollbackRequest": {
+        "type": "object",
+        "properties": { "toVersion": { "type": "integer", "format": "int32" }, "reason": { "type": "string" } }
+      },
+      "ActivationRequest": {
+        "type": "object",
+        "properties": { "mobile": { "type": "string" }, "code": { "type": "string" } }
+      },
+      "ResendRequest": { "type": "object", "properties": { "mobile": { "type": "string" } } },
+      "RenameDocumentRequest": { "type": "object", "properties": { "displayName": { "type": "string" } } },
+      "SseEmitter": { "type": "object", "properties": { "timeout": { "type": ["integer", "null"], "format": "int64" } } },
+      "SignedUrlResponse": {
+        "type": "object",
+        "properties": { "url": { "type": "string" }, "expiresAt": { "type": "string", "format": "date-time" } }
+      },
+      "Rule": {
+        "type": "object",
+        "properties": {
+          "allowedTypes": { "type": "array", "items": { "type": "string" } },
+          "maxBytes": { "type": "integer", "format": "int64" }
+        }
+      },
+      "UploadRulesResponse": {
+        "type": "object",
+        "properties": {
+          "resume": { "$ref": "#/components/schemas/Rule" },
+          "supplementary": { "$ref": "#/components/schemas/Rule" }
+        }
+      },
+      "Field": {
+        "type": "object",
+        "properties": {
+          "fieldId": { "type": "string", "format": "uuid" },
+          "section": { "type": "string" },
+          "rawValue": { "type": "string" },
+          "normalizedValue": { "type": "string" },
+          "confidence": { "type": "integer", "format": "int32" },
+          "needsReview": { "type": "boolean" }
+        }
+      },
+      "ParseSuggestionsResponse": {
+        "type": "object",
+        "properties": {
+          "resumeId": { "type": "string", "format": "uuid" },
+          "parseFailed": { "type": "boolean" },
+          "fields": { "type": "array", "items": { "$ref": "#/components/schemas/Field" } }
+        }
+      },
+      "AddressView": {
+        "type": "object",
+        "properties": { "governorate": { "type": "string" }, "locality": { "type": "string" }, "line": { "type": "string" } }
+      },
+      "CurrentResume": {
+        "type": "object",
+        "properties": {
+          "resumeId": { "$ref": "#/components/schemas/ResumeId" },
+          "documentId": { "$ref": "#/components/schemas/DocumentId" },
+          "fileType": { "type": "string" },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "DocumentId": { "type": "object", "properties": { "value": { "type": "string", "format": "uuid" } } },
+      "EducationDto": {
+        "type": "object",
+        "properties": {
+          "entryId": { "type": "string", "format": "uuid" },
+          "educationLevel": { "type": "string" },
+          "fieldOfStudy": { "type": "string" },
+          "institution": { "type": "string" },
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": { "type": "string", "format": "date" }
+        }
+      },
+      "ExperienceDto": {
+        "type": "object",
+        "properties": {
+          "entryId": { "type": "string", "format": "uuid" },
+          "company": { "type": "string" },
+          "occupationCode": { "type": "string" },
+          "roleTitle": { "type": "string" },
+          "from": { "type": "string" },
+          "to": { "type": "string" }
+        }
+      },
+      "JobSeekerId": { "type": "object", "properties": { "value": { "type": "string", "format": "uuid" } } },
+      "Link": { "type": "object", "properties": { "label": { "type": "string" }, "url": { "type": "string" } } },
+      "LocationDto": {
+        "type": "object",
+        "properties": { "governorate": { "type": "string" }, "locality": { "type": "string" } }
+      },
+      "MyProfileDto": {
+        "type": "object",
+        "properties": {
+          "jobSeekerId": { "$ref": "#/components/schemas/JobSeekerId" },
+          "accountStatus": {
+            "type": "string",
+            "enum": ["PENDING_ACTIVATION", "ACTIVE", "DEACTIVATED", "DELETION_REQUESTED", "DELETED"]
+          },
+          "onboardingLevel": { "type": "string", "enum": ["LEVEL_1", "LEVEL_2", "LEVEL_3"] },
+          "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "email": { "type": "string" },
+          "mobile": { "type": "string" },
+          "gender": { "type": "string", "enum": ["FEMALE", "MALE"] },
+          "preferredLanguage": { "type": "string", "enum": ["AR", "EN"] },
+          "registeredAt": { "type": "string", "format": "date-time" },
+          "behaviorConsentGiven": { "type": "boolean" },
+          "behaviorConsentChangedAt": { "type": "string", "format": "date-time" },
+          "eligibleForMatching": { "type": "boolean" },
+          "publicLinkActive": { "type": "boolean" },
+          "publicLinkToken": { "type": "string" },
+          "publicFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NAME",
+                "EDUCATION",
+                "EXPERIENCE",
+                "SKILLS",
+                "TRAINING",
+                "BIO",
+                "PERSONAL_STATEMENT",
+                "SOCIAL_LINKS",
+                "LOCATION",
+                "EMAIL",
+                "MOBILE"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "education": { "type": "array", "items": { "$ref": "#/components/schemas/EducationDto" } },
+          "experience": { "type": "array", "items": { "$ref": "#/components/schemas/ExperienceDto" } },
+          "skills": { "type": "array", "items": { "$ref": "#/components/schemas/Skill" } },
+          "training": { "type": "array", "items": { "$ref": "#/components/schemas/TrainingDto" } },
+          "recentSalary": { "$ref": "#/components/schemas/Salary" },
+          "currentAddress": { "$ref": "#/components/schemas/AddressView" },
+          "permanentAddress": { "$ref": "#/components/schemas/AddressView" },
+          "socialLinks": { "type": "array", "items": { "$ref": "#/components/schemas/Link" } },
+          "bio": { "type": "string" },
+          "personalStatement": { "type": "string" },
+          "preferences": { "$ref": "#/components/schemas/PreferencesDto" },
+          "currentResume": { "$ref": "#/components/schemas/CurrentResume" },
+          "pendingSuggestions": { "type": "array", "items": { "$ref": "#/components/schemas/Suggestion" } },
+          "parseFailed": { "type": "boolean" },
+          "supplementaryDocuments": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SupplementaryDocumentView" }
+          }
+        }
+      },
+      "PreferencesDto": {
+        "type": "object",
+        "properties": {
+          "jobTypes": { "type": "array", "items": { "type": "string" } },
+          "industryCodes": { "type": "array", "items": { "type": "string" } },
+          "locations": { "type": "array", "items": { "$ref": "#/components/schemas/LocationDto" } },
+          "salaryMin": { "type": "number" },
+          "salaryMax": { "type": "number" },
+          "currency": { "type": "string" },
+          "workArrangements": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "ResumeId": { "type": "object", "properties": { "value": { "type": "string", "format": "uuid" } } },
+      "Salary": { "type": "object", "properties": { "amount": { "type": "number" }, "currency": { "type": "string" } } },
+      "SeekerDataExport": {
+        "type": "object",
+        "properties": {
+          "jobSeekerId": { "$ref": "#/components/schemas/JobSeekerId" },
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "email": { "type": "string" },
+          "mobile": { "type": "string" },
+          "gender": { "type": "string", "enum": ["FEMALE", "MALE"] },
+          "profile": { "$ref": "#/components/schemas/MyProfileDto" }
+        }
+      },
+      "Suggestion": {
+        "type": "object",
+        "properties": {
+          "fieldId": { "type": "string", "format": "uuid" },
+          "parsedResumeId": { "type": "string", "format": "uuid" },
+          "section": { "type": "string" },
+          "rawValue": { "type": "string" },
+          "normalizedValue": { "type": "string" },
+          "confidence": { "type": "integer", "format": "int32" },
+          "needsReview": { "type": "boolean" }
+        }
+      },
+      "SupplementaryDocumentView": {
+        "type": "object",
+        "properties": {
+          "documentId": { "$ref": "#/components/schemas/DocumentId" },
+          "displayName": { "type": "string" },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TrainingDto": {
+        "type": "object",
+        "properties": {
+          "entryId": { "type": "string", "format": "uuid" },
+          "trainingProgramCode": { "type": "string" },
+          "title": { "type": "string" },
+          "issuer": { "type": "string" },
+          "date": { "type": "string", "format": "date" }
+        }
+      },
+      "ProfileCompletenessDto": {
+        "type": "object",
+        "properties": {
+          "percent": { "type": "integer", "format": "int32" },
+          "nextMissingSection": { "type": "string" },
+          "nudgesDismissed": { "type": "boolean" }
+        }
+      },
+      "AccountDeletionAdminResponse": {
+        "type": "object",
+        "properties": {
+          "jobSeekerId": { "type": "string", "format": "uuid" },
+          "state": { "type": "string" },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "deadlineAt": { "type": "string", "format": "date-time" },
+          "legalDeadlineAt": { "type": "string", "format": "date-time" },
+          "acknowledgedContexts": { "type": "array", "items": { "type": "string" } },
+          "missingContexts": { "type": "array", "items": { "type": "string" } },
+          "retryCount": { "type": "integer", "format": "int32" },
+          "lastRetryAt": { "type": "string", "format": "date-time" },
+          "escalatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PageResponseAccountDeletionAdminResponse": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/AccountDeletionAdminResponse" } },
+          "page": { "type": "integer", "format": "int32" },
+          "size": { "type": "integer", "format": "int32" },
+          "totalItems": { "type": "integer", "format": "int64" }
+        }
+      }
+    }
+  }
+}

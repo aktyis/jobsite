@@ -1,0 +1,117 @@
+<ul hlmSidebarMenu>
+  <li hlmSidebarMenuItem>
+    <button
+      type="button"
+      hlmSidebarMenuButton
+      size="lg"
+      align="end"
+      [closeMobileSidebarOnClick]="false"
+      [hlmDropdownMenuTrigger]="menu"
+      [side]="_menuSide()"
+    >
+      <hlm-avatar class="rounded-lg">
+        <span class="bg-primary rounded-lg text-white" hlmAvatarFallback>{{ user().name | initials }}</span>
+      </hlm-avatar>
+      <div class="grid flex-1 text-start text-sm leading-tight">
+        <span class="truncate font-medium">{{ user().name }}</span>
+        <span class="truncate text-xs">{{ 'nav.roles.' + user().role | transloco }}</span>
+      </div>
+      <ng-icon name="lucideChevronsUpDown" class="ms-auto text-base" />
+    </button>
+  </li>
+</ul>
+
+<ng-template #menu>
+  <hlm-dropdown-menu class="min-w-56 rounded-lg">
+    <hlm-dropdown-menu-label>
+      <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
+        <hlm-avatar class="rounded-lg">
+          <span class="bg-primary rounded-lg text-white" hlmAvatarFallback>{{ user().name | initials }}</span>
+        </hlm-avatar>
+        <div class="grid flex-1 text-start text-sm leading-tight">
+          <span class="truncate font-medium">{{ user().name }}</span>
+          <span class="truncate text-xs">{{ user().email }}</span>
+        </div>
+      </div>
+    </hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-separator />
+    <hlm-dropdown-menu-group>
+      <a hlmDropdownMenuItem [routerLink]="homeUrl()">
+        <ng-icon name="lucideLayoutDashboard" />
+        {{ 'navUser.myArea' | transloco }}
+      </a>
+
+      <!-- Theme Selector -->
+      <ng-container *transloco="let t; prefix: 'navUser'">
+        <button type="button" hlmDropdownMenuItem side="right" align="start" [hlmDropdownMenuTrigger]="themeTpl">
+          <ng-icon name="lucidePalette" />
+          <span> {{ t('theme') }} </span>
+          <hlm-dropdown-menu-item-sub-indicator />
+        </button>
+
+        <ng-template #themeTpl>
+          <hlm-dropdown-menu-sub *transloco="let t">
+            @let theme = currentTheme();
+
+            <button
+              type="button"
+              hlmDropdownMenuCheckbox
+              [checked]="theme === 'light'"
+              [keepOpen]="false"
+              (click)="setTheme('light')"
+            >
+              <div class="flex items-center gap-2">
+                <ng-icon name="lucideSun" />
+                <span> {{ t('theme.light') }} </span>
+              </div>
+              <hlm-dropdown-menu-checkbox-indicator />
+            </button>
+
+            <button
+              type="button"
+              hlmDropdownMenuCheckbox
+              [checked]="theme === 'dark'"
+              [keepOpen]="false"
+              (click)="setTheme('dark')"
+            >
+              <div class="flex items-center gap-2">
+                <ng-icon name="lucideMoon" />
+                <span> {{ t('theme.dark') }} </span>
+              </div>
+              <hlm-dropdown-menu-checkbox-indicator />
+            </button>
+          </hlm-dropdown-menu-sub>
+        </ng-template>
+      </ng-container>
+
+      <!-- Language Selector -->
+      <button type="button" hlmDropdownMenuItem side="right" align="start" [hlmDropdownMenuTrigger]="languageTpl">
+        <ng-icon name="lucideGlobe" />
+        <span *transloco="let t; prefix: 'navUser'"> {{ t('language') }} </span>
+        <hlm-dropdown-menu-item-sub-indicator />
+      </button>
+
+      <ng-template #languageTpl>
+        <hlm-dropdown-menu-sub>
+          @for (lang of availableLanguages(); track lang.code) {
+            <button
+              type="button"
+              hlmDropdownMenuCheckbox
+              [checked]="currentLang() === lang.code"
+              [keepOpen]="false"
+              (click)="setLang(lang.code)"
+            >
+              <span>{{ lang.label }}</span>
+              <hlm-dropdown-menu-checkbox-indicator />
+            </button>
+          }
+        </hlm-dropdown-menu-sub>
+      </ng-template>
+    </hlm-dropdown-menu-group>
+    <hlm-dropdown-menu-separator />
+    <button type="button" hlmDropdownMenuItem (click)="onLogout()">
+      <ng-icon name="lucideLogOut" />
+      {{ 'navUser.logout' | transloco }}
+    </button>
+  </hlm-dropdown-menu>
+</ng-template>
