@@ -360,9 +360,9 @@
       "folder": "notification",
       "type": "Generic",
       "wave": 7,
-      "status": "BUILT_NOT_INTEGRATED",
+      "status": "DONE",
       "slices": [],
-      "note": "code merged to main 2026-12-23; mutation 702/784 = 89%; host wiring and system tests pending (integration step)"
+      "note": "code + host integration merged 2026-12-23; mutation 89%; system tests T-SYS-100..109; pool 36 (rounds pinned 10); awaiting G-W7"
     }
   ],
   "waves": [
