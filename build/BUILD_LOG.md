@@ -345,3 +345,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-14 designer fixed B1 + SHOULDs (b8c5a16); delta audit dispatched to ac161fd9615481ffa
 - 2026-12-23 BC-14 delta audit REQUEST_CHANGES D1 (I09 inclusive date bounds not in package; 5d3e90c); designer asked to move bounds +-30s
 - 2026-12-23 BC-14 D1 fixed (fbe5fb2, bounds +-30s, diff verified by me: 2 lines); locked; merging to main; builder next
+- 2026-12-23 BC-14 tests locked + merged (4ac0c2a, tests.lock union, 905 files verified); builder dispatched in bc14-back-office
