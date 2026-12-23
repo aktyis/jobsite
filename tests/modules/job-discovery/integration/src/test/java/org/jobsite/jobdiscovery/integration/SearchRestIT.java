@@ -47,6 +47,7 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
     assertThat(payload.path("resultCount").asInt()).isEqualTo(1);
     assertThat(payload.path("criteria").path("keywords").asText()).isEqualTo("accountant");
 
+    long anonymousBefore = outboxCount("JobSearched", "anonymous");
     assertThat(guestSearch(null, "accountant").getStatus()).isEqualTo(200);
     MockHttpServletResponse malformed =
         call(
@@ -55,7 +56,7 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
                 .header("X-Guest-Session-Id", "not-a-uuid"),
             null);
     assertThat(malformed.getStatus()).isEqualTo(200);
-    assertThat(outboxCount("JobSearched", "anonymous")).isEqualTo(2);
+    assertThat(outboxCount("JobSearched", "anonymous")).isEqualTo(anonymousBefore + 2);
     assertThat(latestOutboxPayload("JobSearched", "anonymous").hasNonNull("guestSessionId"))
         .isFalse();
   }
@@ -115,6 +116,7 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
     publish(posting(job).title("Accountant"));
     JobPostingId paused = publish(posting(newJob()).status("PAUSED"));
     UUID guest = UUID.randomUUID();
+    long viewedBefore = outboxCount("JobViewed");
 
     MockHttpServletResponse r =
         call(
@@ -134,7 +136,7 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
         call(get(LISTINGS + "/" + UUID.randomUUID()), null), 404, "JOB_DISCOVERY_JOB_NOT_FOUND");
     assertProblem(
         call(get(LISTINGS + "/" + paused.value()), null), 404, "JOB_DISCOVERY_JOB_NOT_FOUND");
-    assertThat(outboxCount("JobViewed")).isEqualTo(1);
+    assertThat(outboxCount("JobViewed")).isEqualTo(viewedBefore + 1);
   }
 
   @Test
@@ -167,15 +169,16 @@ class SearchRestIT extends JobDiscoveryIntegrationTest {
           + " failure is not propagated")
   void eventFailureDoesNotFailTheSearch() throws Exception {
     publish(posting(newJob()).title("Accountant"));
-    Runnable undo = failOutboxInsert("JobSearched", null);
+    UUID guest = UUID.randomUUID();
+    Runnable undo = failOutboxInsert("JobSearched", guest.toString());
     try {
-      MockHttpServletResponse r = guestSearch(UUID.randomUUID(), "accountant");
+      MockHttpServletResponse r = guestSearch(guest, "accountant");
 
       assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
       assertThat(body(r).path("items")).hasSize(1);
     } finally {
       undo.run();
     }
-    assertThat(outboxCount("JobSearched")).isZero();
+    assertThat(outboxCount("JobSearched", guest.toString())).isZero();
   }
 }

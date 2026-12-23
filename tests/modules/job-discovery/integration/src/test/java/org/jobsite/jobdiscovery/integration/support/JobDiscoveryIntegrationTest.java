@@ -55,9 +55,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Base of the BC-12 integration tests (Foundations §10.5): one shared context ({@link
  * JobDiscoveryTestApplication}, profile {@code it}, stub security with {@code X-Stub-User}), Flyway
  * schema {@code job_discovery} on the singleton PostgreSQL container, the real OpenSearch container
- * behind the real adapters, MockMvc with the real filter chain. The index reconciler is off, the
- * kernel inbox and outbox pollers run every 50 ms. These property names are part of the contract
- * with the builder (trace BC-12, TS-15).
+ * behind the real adapters (the two sync-call budgets are PT0.2S for the whole shared context: the
+ * prompt fakes answer at once, only a latch makes them exceed it), MockMvc with the real filter
+ * chain. The index reconciler is off, the kernel inbox and outbox pollers run every 50 ms. These
+ * property names are part of the contract with the builder (trace BC-12, TS-15).
  *
  * <p>Isolation: every test starts from empty business tables and empty indices (documents deleted
  * through the HTTP API with {@code refresh=true}; the index and its alias are never dropped, they
@@ -74,7 +75,9 @@ import org.springframework.transaction.support.TransactionTemplate;
       "jobsite.messaging.relay-poll-interval=50ms",
       "jobsite.messaging.inbox-poll-interval=50ms",
       "jobsite.job-discovery.index-reconciler.enabled=false",
-      "jobsite.job-discovery.opensearch.init-fatal=false"
+      "jobsite.job-discovery.opensearch.init-fatal=false",
+      "jobsite.job-discovery.matching.timeout=PT0.2S",
+      "jobsite.job-discovery.query-understanding.timeout=PT0.2S"
     })
 @AutoConfigureMockMvc
 @ActiveProfiles("it")
