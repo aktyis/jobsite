@@ -172,7 +172,8 @@
     {
       "id": "P5",
       "name": "Release candidate",
-      "status": "TODO"
+      "status": "DONE",
+      "gate": "RC accepted by human 2026-12-23"
     }
   ],
   "modules": [
@@ -489,6 +490,12 @@
       "by": "human",
       "date": "2026-12-23",
       "record": "build/reviews/wave-7.report.md; human approved with defaults (member loop, audit log legal check, send-tx split, retention to Phase 5)"
+    },
+    "RC": {
+      "status": "PASSED",
+      "by": "human",
+      "date": "2026-12-23",
+      "record": "build/reviews/release-candidate.report.md; tag suggestion v1.0.0-rc1 on d80d390 (not created)"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
