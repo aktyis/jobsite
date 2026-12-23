@@ -144,17 +144,32 @@ class BackOfficeSystemTest extends JobPostingFixtures {
         .update();
     await(Duration.ofSeconds(20))
         .until(() ->
-            "PUBLISHED"
-                .equals(
-                    jdbc.sql("SELECT status FROM partner_integration.outbox WHERE event_id = :e")
-                        .param("e", onboarded)
-                        .query(String.class)
-                        .single()));
-    assertThat(
-            count(
-                "SELECT count(*) FROM back_office.onboarded_partner WHERE partner_id = ?",
-                partnerId))
-        .isOne();
+            jdbc.sql(
+                        "SELECT count(*) FROM partner_integration.outbox WHERE event_id = :e"
+                            + " AND status = 'PUBLISHED' AND published_at IS NOT NULL")
+                    .param("e", onboarded)
+                    .query(Long.class)
+                    .single()
+                == 1);
+    // the second delivery has reached the inbox: still one inbox row, PROCESSED, one read-model row
+    org.awaitility.Awaitility.await()
+        .during(Duration.ofSeconds(1))
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> {
+          assertThat(
+                  count(
+                      "SELECT count(*) FROM back_office.inbox WHERE event_id = ? AND handler_name = ?",
+                      onboarded,
+                      OnPartnerOnboarded.NAME))
+              .isOne();
+          assertThat(inboxStatus("back_office", onboarded, OnPartnerOnboarded.NAME))
+              .isEqualTo("PROCESSED");
+          assertThat(
+                  count(
+                      "SELECT count(*) FROM back_office.onboarded_partner WHERE partner_id = ?",
+                      partnerId))
+              .isOne();
+        });
   }
 
   // ---------------------------------------------------------------- moderation
@@ -222,7 +237,7 @@ class BackOfficeSystemTest extends JobPostingFixtures {
                 "reasonCode", "POLICY_VIOLATION",
                 "reason", "again"),
             admin);
-    assertThat(again.getStatusCode().is2xxSuccessful()).as(again.getBody()).isFalse();
+    assertThat(again.getStatusCode().value()).as(again.getBody()).isEqualTo(409);
     List<JsonNode> all = auditOf(posting.toString(), "SUSPEND_JOB_POSTING");
     assertThat(all).hasSize(2);
     assertThat(all.stream().map(n -> n.path("outcome").asText()))
@@ -275,12 +290,12 @@ class BackOfficeSystemTest extends JobPostingFixtures {
       assertThat(disabled.get(0).path("outcome").asText()).isEqualTo("ACCEPTED");
     }
     ResponseEntity<String> login = logIn(recruiter.email(), PASSWORD);
-    assertThat(login.getStatusCode().is2xxSuccessful()).as(login.getBody()).isFalse();
+    assertThat(login.getStatusCode().value()).as(login.getBody()).isEqualTo(403);
 
     // a second ban: BC-05 refuses, nothing else changes, the refusal is audited
     ResponseEntity<String> twice =
         postJson(ADMIN + "/employers/" + employerId + "/ban", Map.of("reason", "again"), admin);
-    assertThat(twice.getStatusCode().value()).as(twice.getBody()).isNotEqualTo(500);
+    assertThat(twice.getStatusCode().value()).as(twice.getBody()).isEqualTo(409);
     List<JsonNode> bans = auditOf(employerId.toString(), "BAN_EMPLOYER");
     assertThat(bans).hasSize(2);
     assertThat(bans.stream().map(n -> n.path("outcome").asText()))
@@ -304,8 +319,11 @@ class BackOfficeSystemTest extends JobPostingFixtures {
     String key = "identity-access.access-log-retention-days";
     String admin = adminHeader();
     String original = settingValue(key);
-    String changed = String.valueOf(Integer.parseInt(original) + 1);
+    // direction away from the 3650 upper bound of the range, so the new value is always valid
+    String changed =
+        String.valueOf(Integer.parseInt(original) + (Integer.parseInt(original) >= 3650 ? -1 : 1));
     UUID correlation = UUID.randomUUID();
+    boolean passed = false;
     try {
       ResponseEntity<String> put =
           sendJson(
@@ -374,7 +392,7 @@ class BackOfficeSystemTest extends JobPostingFixtures {
               "%" + key + "%");
       ResponseEntity<String> bad =
           putJson(ADMIN + "/system-settings/" + key, Map.of("value", "1", "reason", "x"), admin);
-      assertThat(bad.getStatusCode().is4xxClientError()).as(bad.getBody()).isTrue();
+      assertThat(bad.getStatusCode().value()).as(bad.getBody()).isEqualTo(400);
       assertThat(settingValue(key)).isEqualTo(changed);
       assertThat(auditCount(key)).isEqualTo(auditBefore);
       assertThat(
@@ -383,13 +401,19 @@ class BackOfficeSystemTest extends JobPostingFixtures {
                       + " AND payload::text LIKE ?",
                   "%" + key + "%"))
           .isEqualTo(eventsBefore);
+      passed = true;
     } finally {
+      // always restore the global setting; a failed restore only fails the test when nothing else
+      // did
       ResponseEntity<String> restored =
           putJson(
               ADMIN + "/system-settings/" + key,
               Map.of("value", original, "reason", "restore"),
               admin);
-      assertThat(restored.getStatusCode().value()).as(restored.getBody()).isEqualTo(200);
+      if (passed) {
+        assertThat(restored.getStatusCode().value()).as(restored.getBody()).isEqualTo(200);
+        assertThat(settingValue(key)).isEqualTo(original);
+      }
     }
   }
 
@@ -433,7 +457,7 @@ class BackOfficeSystemTest extends JobPostingFixtures {
             .isEqualTo(403);
       }
       int noMfa = status(method, path, adminNoMfa);
-      assertThat(noMfa).as("%s %s ADMIN without MFA", route[0], path).isIn(401, 403);
+      assertThat(noMfa).as("%s %s ADMIN without MFA", route[0], path).isEqualTo(403);
     }
     assertThat(
             count(
@@ -468,7 +492,7 @@ class BackOfficeSystemTest extends JobPostingFixtures {
     ResponseEntity<String> refused =
         postJson(
             ADMIN + "/employers/" + target + "/ban", Map.of("reason", "ghost employer"), admin);
-    assertThat(refused.getStatusCode().value()).as(refused.getBody()).isNotEqualTo(500);
+    assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(404);
     List<JsonNode> entries = auditOf(target.toString(), "BAN_EMPLOYER");
     assertThat(entries).hasSize(1);
     String id = entries.get(0).path("id").asText();
