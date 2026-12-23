@@ -72,6 +72,16 @@ public final class SendDeliveryHandler implements CommandHandler<SendDelivery, D
     }
     process(delivery);
     d.deliveries().save(delivery);
+    LOG.log(
+        System.Logger.Level.DEBUG,
+        "delivery processed: deliveryId="
+            + delivery.id()
+            + " channel="
+            + delivery.channel()
+            + " status="
+            + delivery.status()
+            + " attempts="
+            + delivery.attempts());
     if (delivery.type() == NotificationType.ACCOUNT_DELETION_COMPLETED
         && delivery.status() != DeliveryStatus.PENDING) {
       snapshots.erase(new JobSeekerId(delivery.recipientId().value()));

@@ -1,0 +1,30 @@
+# Channel policy of BC-15 (package section 5.4, erratum 2026-12-23): one row per notification type.
+# email / sms / inApp: ALLOWED_ON (allowed, on by default), ALLOWED_OFF (allowed, off by default),
+# NOT_ALLOWED. SMS may be allowed only where essential is true. mandatory defaults to false.
+# Changing a value is a configuration change, no migration.
+
+SEEKER_WELCOME: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+ONBOARDING_NUDGE: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+ACCOUNT_DELETION_CONFIRMATION: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: NOT_ALLOWED, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: true }
+SEEKER_DEACTIVATED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+SEEKER_REACTIVATED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+CV_REVIEW_REQUESTED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+CV_PARSING_FAILED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+NEW_MATCH: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: DIGEST, essential: false, mandatory: false }
+SHORTLIST_READY: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+WEEKLY_RECOMMENDATIONS: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+EMPLOYER_WELCOME: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+EMPLOYER_VERIFIED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+EMPLOYER_VERIFICATION_PENDING: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+EMPLOYER_VERIFICATION_REJECTED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: true }
+EMPLOYER_VERIFICATION_REVOKED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: true }
+EMPLOYER_DEACTIVATED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+EMPLOYER_REACTIVATED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+JOB_EXPIRED_RENEWAL_OFFER: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+JOB_SUSPENDED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: true }
+SAVED_SEARCH_ALERT: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+APPLICATION_CONFIRMATION: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+NEW_APPLICATION: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+APPLICATION_STATUS_CHANGED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: ALLOWED_ON, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: false }
+ACCOUNT_LOCKED_ALERT: { email: ALLOWED_ON, sms: ALLOWED_ON, inApp: NOT_ALLOWED, defaultEmailFrequency: IMMEDIATE, essential: true, mandatory: true }
+ACCOUNT_DELETION_COMPLETED: { email: ALLOWED_ON, sms: NOT_ALLOWED, inApp: NOT_ALLOWED, defaultEmailFrequency: IMMEDIATE, essential: false, mandatory: true }

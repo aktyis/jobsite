@@ -68,6 +68,9 @@ public final class DeletionSnapshots {
       snapshot.attachRequestDelivery(request.id());
       d.deletions().save(snapshot);
     }
+    LOG.log(
+        System.Logger.Level.INFO,
+        "deletion contact snapshot captured, request mail queued: seekerId=" + seeker.value());
     return Result.success();
   }
 
@@ -95,6 +98,9 @@ public final class DeletionSnapshots {
       snapshot.complete(last.id(), now);
       d.deletions().save(snapshot);
     }
+    LOG.log(
+        System.Logger.Level.INFO,
+        "account deletion completed, final mail queued: seekerId=" + seeker.value());
     return Result.success();
   }
 
