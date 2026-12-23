@@ -5,9 +5,15 @@ spring:
   datasource:
     hikari:
       # Connection budget (questions.md §L P1-REV-POOL, RoundLimiter): reserve = max(2, pool/3) for
-      # HTTP requests, messaging rounds = (pool - reserve) / 2, each round <= 2 connections.
-      # 30 -> 10 reserved + 10 concurrent relay/inbox rounds across all modules.
-      maximum-pool-size: 30
+      # HTTP requests, messaging rounds <= 2 connections each. Wave 7 (BC-15 integration): BC-15 runs
+      # five connection holders outside the RoundLimiter (delivery worker, digest scheduler, sweeper,
+      # up to 2 SSE renderer threads; the BC-15 send handler holds its one connection during the
+      # gateway call, at most gateway.timeout). Together with the daemon workers of BC-05, BC-07,
+      # BC-08, BC-11, BC-12, BC-13 and BC-14 they compete with the HTTP reserve, so the pool grows
+      # 30 -> 36: reserve = 12, rounds pinned at 10 (jobsite.messaging.max-concurrent-rounds, the value
+      # the pool of 30 gave) = 20 connections, leaving 4 spare + 12 reserve = 16 for HTTP and workers.
+      # Worst case BC-15 takes all 5 of its connections: HTTP keeps >= 11 (was 10 before BC-15).
+      maximum-pool-size: 36
   flyway:
     enabled: false # one Flyway run per module schema instead (Foundations §7.4)
   jpa:
@@ -48,6 +54,7 @@ jobsite:
   security:
     mode: oidc # fail closed; local/docker/it set stub explicitly (questions.md §L P1-REV-SEC)
   messaging:
+    max-concurrent-rounds: 10 # explicit: see the pool comment above
     relay-poll-interval: 200ms
     inbox-poll-interval: 200ms
     max-attempts: 10
@@ -147,6 +154,45 @@ jobsite:
     verification-age-check-interval: PT15M
     verification-age:
       enabled: true
+  # BC-15 notification (arch review (h), package 5.4; the keys NotificationProperties binds).
+  # delivery.* is the delivery worker (claims <= batch due rows with a lease, one connection),
+  # digest.* the daily digest (UTC cron, <= max-batches batches of <= batch recipients), sweeper.*
+  # the deletion-snapshot sweeper (UTC cron). gateway.timeout bounds one provider call; the lease
+  # must stay longer than it. channel-policy is the per-type channel table (classpath default).
+  # unsubscribe.hmac-secret has no default: startup fails outside the local, docker and it profiles
+  # (set JOBSITE_NOTIFICATION_HMAC_SECRET); in those profiles a blank value generates a random
+  # secret per start, so unsubscribe links of older e-mails stop working after a restart (dev only).
+  notification:
+    max-per-user-per-day: 20
+    retry:
+      max-attempts: 5
+    deletion-snapshot-max-days: 30
+    default-language: AR
+    channel-policy: classpath:notification/channel-policy.yml
+    delivery:
+      enabled: true
+      poll: PT2S
+      batch: 50
+      lease: PT15M
+    digest:
+      enabled: true
+      cron: "0 0 5 * * *"
+      batch: 200
+      max-batches: 50
+    sweeper:
+      enabled: true
+      cron: "0 30 5 * * *"
+    gateway:
+      timeout: PT10S
+    sms:
+      sender-id: JobSite
+    unsubscribe:
+      base-url: ${JOBSITE_NOTIFICATION_UNSUBSCRIBE_BASE_URL:http://localhost:3000}
+      hmac-secret: ${JOBSITE_NOTIFICATION_HMAC_SECRET:}
+    sse:
+      timeout: PT30M
+      max-connections-per-user: 5
+      heartbeat: PT25S
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
   # (Foundations §7.3). The HMAC secret has no default here: startup fails until it is set
   # (JOBSITE_DOCUMENT_HMAC_SECRET); the developer profiles set a dev-only value.
@@ -173,6 +219,9 @@ jobsite:
     content-reader: ${JOBSITE_CONTENT_READER:stub}
     # BC-05 (TD D9): no government registry is connected in Phase 1; every check is UNAVAILABLE.
     government-registry: stub
+    # BC-15 (arch review (h)): the guarded logging stub is the only gateway in Phase 1, no provider
+    # and no outbound network; any other value fails at startup.
+    notification-gateway: stub
   storage:
     root: ${JOBSITE_STORAGE_ROOT:./data/documents}
   document-language:

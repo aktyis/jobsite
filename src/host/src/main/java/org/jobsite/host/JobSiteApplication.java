@@ -24,6 +24,8 @@ import org.jobsite.jobseekerprofile.api.JobSeekerProfileApiConfiguration;
 import org.jobsite.jobseekerprofile.infrastructure.config.JobSeekerProfileModuleConfiguration;
 import org.jobsite.matching.api.MatchingApiConfiguration;
 import org.jobsite.matching.infrastructure.config.MatchingModuleConfiguration;
+import org.jobsite.notification.api.NotificationApiConfiguration;
+import org.jobsite.notification.infrastructure.config.NotificationModuleConfiguration;
 import org.jobsite.partnerintegration.api.PartnerIntegrationApiConfiguration;
 import org.jobsite.partnerintegration.infrastructure.config.PartnerIntegrationModuleConfiguration;
 import org.jobsite.taxonomy.api.TaxonomyApiConfiguration;
@@ -65,7 +67,9 @@ import org.springframework.context.annotation.Import;
   JobDiscoveryModuleConfiguration.class,
   JobDiscoveryApiConfiguration.class,
   BackOfficeModuleConfiguration.class,
-  BackOfficeApiConfiguration.class
+  BackOfficeApiConfiguration.class,
+  NotificationModuleConfiguration.class,
+  NotificationApiConfiguration.class
 })
 public class JobSiteApplication {
 

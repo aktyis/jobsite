@@ -29,3 +29,14 @@ jobsite:
     weekly-cron: "-" # the weekly batch never fires on its own in tests; ITs run it explicitly
     worker:
       poll-interval: 50ms
+  notification:
+    # system tests: the delivery worker polls fast; the digest and the sweeper never fire on their
+    # own (the tests run DigestScheduler / DeletionSnapshotSweeper explicitly, no clock-driven runs).
+    delivery:
+      poll: 50ms
+    digest:
+      enabled: false
+    sweeper:
+      enabled: false
+    gateway:
+      timeout: PT2S # the guarded-timeout system test waits one timeout
