@@ -54,13 +54,6 @@ public final class AdminAuditEntry extends AggregateRoot<AdminAuditEntryId> {
     this.source = Objects.requireNonNull(source, "source");
     this.correlationId = Objects.requireNonNull(correlationId, "correlationId");
     this.at = Objects.requireNonNull(at, "at");
-    boolean hasCode = ownerErrorCode != null && !ownerErrorCode.isBlank();
-    if (outcome == ActionOutcome.REJECTED && !hasCode) {
-      throw new IllegalArgumentException("a REJECTED entry needs the owner error code");
-    }
-    if (outcome == ActionOutcome.ACCEPTED && ownerErrorCode != null) {
-      throw new IllegalArgumentException("an ACCEPTED entry has no owner error code");
-    }
   }
 
   /** The only factory; raises {@link AdminActionAudited}. */
@@ -78,6 +71,13 @@ public final class AdminAuditEntry extends AggregateRoot<AdminAuditEntryId> {
       AuditSource source,
       UUID correlationId,
       Instant at) {
+    boolean hasCode = ownerErrorCode != null && !ownerErrorCode.isBlank();
+    if (outcome == ActionOutcome.REJECTED && !hasCode) {
+      throw new IllegalArgumentException("a REJECTED entry needs the owner error code");
+    }
+    if (outcome == ActionOutcome.ACCEPTED && ownerErrorCode != null) {
+      throw new IllegalArgumentException("an ACCEPTED entry has no owner error code");
+    }
     AdminAuditEntry entry =
         new AdminAuditEntry(
             id,
@@ -98,7 +98,7 @@ public final class AdminAuditEntry extends AggregateRoot<AdminAuditEntryId> {
     return entry;
   }
 
-  /** Rebuilds a stored entry (repositories only); raises nothing. */
+  /** Rebuilds a stored entry (repositories only); raises nothing and does not re-validate. */
   public static AdminAuditEntry rehydrate(
       AdminAuditEntryId id,
       AdminId admin,
