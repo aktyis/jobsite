@@ -20,6 +20,7 @@ import org.jobsite.notification.domain.model.DeliveryReceipt;
 import org.jobsite.notification.domain.model.OutboundMessage;
 import org.jobsite.notification.domain.port.NotificationGateway;
 import org.jobsite.notification.infrastructure.adapter.GuardedNotificationGateway;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 
@@ -27,49 +28,55 @@ import org.springframework.http.ResponseEntity;
  * Helpers of the BC-15 system tests (wave 7): delivery and in-app rows by recipient, and a scripted
  * seam in front of the real logging stub gateway. The host has no delivery-gateway test bean (the
  * locked {@code SystemTestConfiguration} is not changed), so {@link #gateway()} replaces the {@code
- * delegate} of the real {@link GuardedNotificationGateway} once, by reflection: the guard, the
- * timeout and the worker stay real, and a recipient with no script still reaches the real stub.
- * Scripts are keyed by recipient id, so tests of other recipients are never affected.
+ * delegate} of the real {@link GuardedNotificationGateway} once, by reflection (per test, restored
+ * afterwards): the guard, the timeout and the worker stay real, and a recipient with no script
+ * still reaches the real stub. Scripts are keyed by recipient id, so tests of other recipients are
+ * never affected.
  */
 public abstract class NotificationFixtures extends JobPostingFixtures {
 
   @Autowired private NotificationGateway notificationGateway;
 
-  private static volatile ScriptedGateway installed;
+  /** Per test instance: the original delegate under the guard and the seam that replaced it. */
+  private NotificationGateway originalDelegate;
 
-  /** The scripted seam in front of the stub gateway (installed on first use). */
+  private ScriptedGateway installed;
+
+  /** The scripted seam in front of the stub gateway, installed for the running test only. */
   protected ScriptedGateway gateway() {
-    ScriptedGateway g = installed;
-    if (g == null) {
-      synchronized (NotificationFixtures.class) {
-        if (installed == null) {
-          installed = install(notificationGateway);
-        }
-        g = installed;
+    if (installed == null) {
+      assertThat(notificationGateway).isInstanceOf(GuardedNotificationGateway.class);
+      try {
+        Field delegate = GuardedNotificationGateway.class.getDeclaredField("delegate");
+        delegate.setAccessible(true);
+        originalDelegate = (NotificationGateway) delegate.get(notificationGateway);
+        assertThat(originalDelegate.getClass().getSimpleName())
+            .as("the only gateway of Phase 1")
+            .isEqualTo("LoggingStubNotificationGateway");
+        installed = new ScriptedGateway(originalDelegate);
+        delegate.set(notificationGateway, installed);
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
       }
     }
-    return g;
+    return installed;
   }
 
-  private static ScriptedGateway install(NotificationGateway guard) {
-    assertThat(guard).isInstanceOf(GuardedNotificationGateway.class);
-    try {
+  /** Puts the real stub back under the guard, so the seam never outlives its test. */
+  @AfterEach
+  void restoreGateway() throws ReflectiveOperationException {
+    if (installed != null) {
       Field delegate = GuardedNotificationGateway.class.getDeclaredField("delegate");
       delegate.setAccessible(true);
-      NotificationGateway original = (NotificationGateway) delegate.get(guard);
-      assertThat(original.getClass().getSimpleName())
-          .as("the only gateway of Phase 1")
-          .isEqualTo("LoggingStubNotificationGateway");
-      ScriptedGateway scripted = new ScriptedGateway(original);
-      delegate.set(guard, scripted);
-      return scripted;
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException(e);
+      delegate.set(notificationGateway, originalDelegate);
+      installed = null;
+      originalDelegate = null;
     }
   }
 
   /** How a scripted recipient's messages are answered. */
   public enum Mode {
+    RECORD,
     UNAVAILABLE,
     HANG
   }
@@ -114,6 +121,7 @@ public abstract class NotificationFixtures extends JobPostingFixtures {
       }
       if (mode == Mode.HANG) {
         try {
+          // never released: the guard's cancel(true) interrupts the call after its timeout
           never.await(5, TimeUnit.MINUTES);
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
@@ -133,6 +141,15 @@ public abstract class NotificationFixtures extends JobPostingFixtures {
             + " WHERE recipient_id = ? AND notification_type = ? ORDER BY channel, created_at",
         recipient,
         type);
+  }
+
+  /**
+   * The only delivery of the type; an AssertionError (retried by Awaitility) while it is missing.
+   */
+  protected Map<String, Object> firstDelivery(UUID recipient, String type) {
+    List<Map<String, Object>> all = deliveries(recipient, type);
+    assertThat(all).as("deliveries of %s for %s", type, recipient).isNotEmpty();
+    return all.get(0);
   }
 
   protected String deliveryStatus(UUID recipient, String type, String channel) {

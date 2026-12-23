@@ -131,7 +131,7 @@ class NotificationSystemTest extends NotificationFixtures {
     assertThat(deliveries(seekerId, "APPLICATION_CONFIRMATION")).hasSize(1);
     assertThat(deliveries(owner, "NEW_APPLICATION")).hasSize(1);
 
-    Map<String, Object> mail = deliveries(seekerId, "APPLICATION_CONFIRMATION").get(0);
+    Map<String, Object> mail = firstDelivery(seekerId, "APPLICATION_CONFIRMATION");
     assertThat((String) mail.get("masked_address"))
         .isNotBlank()
         .doesNotContain(seeker.email())
@@ -160,7 +160,7 @@ class NotificationSystemTest extends NotificationFixtures {
 
   @Test
   @DisplayName(
-      "T-SYS-102 the six mandatory types are never suppressed by an opt-out: #43 AccountLocked (e-mail and, because the alert is essential, SMS ACCOUNT_LOCKED_ALERT; no in-app by policy), #28 JobSuspended (e-mail and in-app to the owner), #49 EmployerVerificationRejected and #50 EmployerVerificationRevoked (e-mail and in-app to the owner) are delivered although the recipient switched the type off; the preferences view reports them mandatory; a non-mandatory type switched off is suppressed")
+      "T-SYS-102 the six mandatory types are never suppressed by an opt-out: #43 AccountLocked (e-mail and, because the alert is essential, SMS ACCOUNT_LOCKED_ALERT; no in-app by policy), #28 JobSuspended (e-mail and in-app to the owner), #49 EmployerVerificationRejected and #50 EmployerVerificationRevoked (e-mail and in-app to the owner) are delivered although a stored preference switches the type off (the API itself refuses every switch-off of the six types with 400 NOTIFICATION_MANDATORY_NOT_OPTIONAL and leaves them enabled); the preferences view reports them mandatory; a non-mandatory type switched off is suppressed")
   void mandatoryTypesAreNeverSuppressed() throws Exception {
     // the preferences view: the six mandatory types are flagged, and cannot be switched off
     Login locked = givenMailableSeeker();
@@ -173,24 +173,14 @@ class NotificationSystemTest extends NotificationFixtures {
     }
     assertThat(flagged).containsExactlyInAnyOrderElementsOf(MANDATORY);
 
-    // #43: the seeker tries to switch the alert off, then is locked by wrong passwords
-    ResponseEntity<String> optOut =
-        putJson(
-            PREFERENCES,
-            Map.of(
-                "types",
-                List.of(
-                    Map.of(
-                        "type",
-                        "ACCOUNT_LOCKED_ALERT",
-                        "emailEnabled",
-                        false,
-                        "inAppEnabled",
-                        false,
-                        "emailFrequency",
-                        "IMMEDIATE"))),
-            seekerHeader(locked));
-    assertThat(optOut.getStatusCode().value()).as(optOut.getBody()).isBetween(200, 499);
+    // the API refuses every switch-off of a mandatory type (400
+    // NOTIFICATION_MANDATORY_NOT_OPTIONAL)
+    for (String type : MANDATORY) {
+      refuseOptOut(seekerHeader(locked), type);
+    }
+    // and the engine override is exercised end to end: stale rows that switch the types off (as an
+    // older policy could have stored them) are ignored, the mails and items are still produced
+    staleOptOut(locked.id().value(), "ACCOUNT_LOCKED_ALERT");
     UUID lockedId = locked.id().value();
     int status = 0;
     for (int i = 0; i < 12 && status != 423; i++) {
@@ -205,7 +195,7 @@ class NotificationSystemTest extends NotificationFixtures {
     // #28 JobSuspended, #49 and #50 to the employer owner who switched the types off
     Codes codes = givenPublishedTaxonomy();
     Employer suspended = givenMailableEmployer();
-    optOutOfAll(suspended.stub(), "JOB_SUSPENDED");
+    staleOptOut(suspended.owner(), "JOB_SUSPENDED");
     UUID job =
         givenActivePosting(suspended, postingBody(codes, "Suspended Notice", codes.skillA()));
     Result<Void> r =
@@ -216,7 +206,7 @@ class NotificationSystemTest extends NotificationFixtures {
     awaitInApp(suspended.owner(), "JOB_SUSPENDED");
 
     Employer rejected = givenMailableEmployer();
-    optOutOfAll(rejected.stub(), "EMPLOYER_VERIFICATION_REJECTED");
+    staleOptOut(rejected.owner(), "EMPLOYER_VERIFICATION_REJECTED");
     awaitQueue(rejected.employerId());
     ResponseEntity<String> reject =
         postJson(
@@ -228,7 +218,7 @@ class NotificationSystemTest extends NotificationFixtures {
     awaitInApp(rejected.owner(), "EMPLOYER_VERIFICATION_REJECTED");
 
     Employer revoked = givenMailableEmployer();
-    optOutOfAll(revoked.stub(), "EMPLOYER_VERIFICATION_REVOKED");
+    staleOptOut(revoked.owner(), "EMPLOYER_VERIFICATION_REVOKED");
     awaitQueue(revoked.employerId());
     assertThat(
             postJson(
@@ -318,8 +308,8 @@ class NotificationSystemTest extends NotificationFixtures {
                                 "IMMEDIATE"))),
                     h)
                 .getStatusCode()
-                .is4xxClientError())
-        .isTrue();
+                .value())
+        .isEqualTo(400);
     assertThat(putJson(PREFERENCES, Map.of("types", List.of()), null).getStatusCode().value())
         .isEqualTo(401);
 
@@ -343,10 +333,14 @@ class NotificationSystemTest extends NotificationFixtures {
             "/api/v1/notification-unsubscribes",
             Map.of("token", tokenOf("ACCOUNT_LOCKED_ALERT", seeker)),
             null);
-    assertThat(mandatory.getStatusCode().is4xxClientError()).as(mandatory.getBody()).isTrue();
+    assertThat(mandatory.getStatusCode().value()).as(mandatory.getBody()).isEqualTo(400);
+    assertThat(body(mandatory).path("code").asText())
+        .isEqualTo("NOTIFICATION_MANDATORY_NOT_OPTIONAL");
     ResponseEntity<String> forged =
         postJson("/api/v1/notification-unsubscribes", Map.of("token", token + "x"), null);
-    assertThat(forged.getStatusCode().is4xxClientError()).as(forged.getBody()).isTrue();
+    assertThat(forged.getStatusCode().value()).as(forged.getBody()).isEqualTo(400);
+    assertThat(body(forged).path("code").asText())
+        .isEqualTo("NOTIFICATION_INVALID_UNSUBSCRIBE_TOKEN");
     assertThat(
             count(
                 "SELECT count(*) FROM notification.notification_preference WHERE user_account_id = ?"
@@ -401,8 +395,17 @@ class NotificationSystemTest extends NotificationFixtures {
     String second = ids.get(1);
     long unreadBefore =
         body(get(NOTIFICATIONS + "/unread-count", seekerHeader(seeker))).path("count").asLong();
-    assertThat(unreadBefore).isGreaterThanOrEqualTo(2);
-    assertThat(ids).as("the other user's item is not listed").noneMatch(s -> s.isEmpty());
+    // exact: every unread item of this fresh user is in the unread list (welcome item included)
+    assertThat(unreadBefore).isEqualTo(mine.path("items").size());
+    String otherItem =
+        jdbc.sql(
+                "SELECT id::text FROM notification.in_app_notification WHERE recipient_id = :r"
+                    + " AND notification_type = 'APPLICATION_CONFIRMATION'")
+            .param("r", otherId)
+            .query(String.class)
+            .single();
+    assertThat(ids).as("the other user's item is not listed").doesNotContain(otherItem);
+    assertThat(texts(mine.path("items"), "id")).doesNotContain(otherItem);
 
     // another user: read and delete answer 404 (or 403) and change nothing
     for (HttpMethod m : List.of(HttpMethod.POST, HttpMethod.DELETE)) {
@@ -410,7 +413,7 @@ class NotificationSystemTest extends NotificationFixtures {
       ResponseEntity<String> r = sendJson(m, path, null, seekerHeader(other), null);
       assertThat(r.getStatusCode().value())
           .as("%s by another user: %s", m, r.getBody())
-          .isIn(403, 404);
+          .isEqualTo(404);
       assertThat(sendJson(m, path, null, null, null).getStatusCode().value())
           .as("anonymous %s", m)
           .isEqualTo(401);
@@ -445,7 +448,7 @@ class NotificationSystemTest extends NotificationFixtures {
         .isOne();
     ResponseEntity<String> all = postJson(NOTIFICATIONS + "/read-all", null, seekerHeader(seeker));
     assertThat(all.getStatusCode().value()).as(all.getBody()).isEqualTo(200);
-    assertThat(body(all).path("count").asLong()).isGreaterThanOrEqualTo(1);
+    assertThat(body(all).path("count").asLong()).isEqualTo(unreadBefore - 1);
     assertThat(
             body(get(NOTIFICATIONS + "/unread-count", seekerHeader(seeker))).path("count").asLong())
         .isZero();
@@ -580,7 +583,7 @@ class NotificationSystemTest extends NotificationFixtures {
         int n = attempt;
         await(Duration.ofSeconds(30))
             .untilAsserted(() -> {
-              Map<String, Object> d = deliveries(id, "APPLICATION_CONFIRMATION").get(0);
+              Map<String, Object> d = firstDelivery(id, "APPLICATION_CONFIRMATION");
               assertThat(((Number) d.get("attempts")).intValue()).isEqualTo(n);
               assertThat(d.get("status")).isEqualTo("PENDING");
               assertThat(d.get("last_error_code")).isEqualTo("NOTIFICATION_GATEWAY_UNAVAILABLE");
@@ -589,11 +592,11 @@ class NotificationSystemTest extends NotificationFixtures {
       }
       await(Duration.ofSeconds(30))
           .untilAsserted(() -> {
-            Map<String, Object> d = deliveries(id, "APPLICATION_CONFIRMATION").get(0);
+            Map<String, Object> d = firstDelivery(id, "APPLICATION_CONFIRMATION");
             assertThat(d.get("status")).isEqualTo("FAILED");
             assertThat(((Number) d.get("attempts")).intValue()).isEqualTo(5);
           });
-      UUID deliveryId = (UUID) deliveries(id, "APPLICATION_CONFIRMATION").get(0).get("id");
+      UUID deliveryId = (UUID) firstDelivery(id, "APPLICATION_CONFIRMATION").get("id");
       List<Map<String, Object>> failed =
           rows(
               "SELECT event_id, payload::text AS payload FROM notification.outbox"
@@ -628,7 +631,7 @@ class NotificationSystemTest extends NotificationFixtures {
           .isEqualTo(201);
       await(Duration.ofSeconds(30))
           .untilAsserted(() -> {
-            Map<String, Object> d = deliveries(id, "APPLICATION_CONFIRMATION").get(0);
+            Map<String, Object> d = firstDelivery(id, "APPLICATION_CONFIRMATION");
             assertThat(((Number) d.get("attempts")).intValue()).isOne();
             assertThat(d.get("status")).isEqualTo("PENDING");
             assertThat(d.get("last_error_code")).isEqualTo("NOTIFICATION_GATEWAY_UNAVAILABLE");
@@ -641,32 +644,97 @@ class NotificationSystemTest extends NotificationFixtures {
     }
   }
 
+  @Test
+  @DisplayName(
+      "T-SYS-110 INV-BC15-06 an account whose e-mail is not verified gets the in-app item but the e-mail delivery is SKIPPED NOTIFICATION_EMAIL_NOT_VERIFIED without any provider call, and a mandatory e-mail (ACCOUNT_LOCKED_ALERT) is skipped the same way while its essential SMS (verified mobile) is delivered")
+  void unverifiedEmailIsSkipped() throws Exception {
+    Codes codes = givenPublishedTaxonomy();
+    Employer acme = givenMailableEmployer();
+    UUID job = givenActivePosting(acme, postingBody(codes, "Unverified Notice", codes.skillA()));
+    Login seeker = givenActiveSeeker(); // deliberately no verifyEmail
+    UUID id = seeker.id().value();
+    gateway().script(id, Mode.RECORD);
+
+    assertThat(
+            postJson(APPLICATIONS, Map.of("jobPostingId", job), seekerHeader(seeker))
+                .getStatusCode()
+                .value())
+        .isEqualTo(201);
+    awaitInApp(id, "APPLICATION_CONFIRMATION");
+    await(Duration.ofSeconds(30))
+        .untilAsserted(() ->
+            assertThat(deliveryStatus(id, "APPLICATION_CONFIRMATION", "EMAIL"))
+                .isEqualTo("SKIPPED"));
+    Map<String, Object> mail = firstDelivery(id, "APPLICATION_CONFIRMATION");
+    assertThat(mail.get("last_error_code")).isEqualTo("NOTIFICATION_EMAIL_NOT_VERIFIED");
+    assertThat(mail.get("masked_address")).isNull();
+
+    int status = 0;
+    for (int i = 0; i < 12 && status != 423; i++) {
+      status = logIn(seeker.email(), "Wrong-" + PASSWORD).getStatusCode().value();
+    }
+    assertThat(status).isEqualTo(423);
+    awaitDelivered(id, "ACCOUNT_LOCKED_ALERT", "SMS");
+    assertThat(deliveryStatus(id, "ACCOUNT_LOCKED_ALERT", "EMAIL")).isEqualTo("SKIPPED");
+    assertThat(firstDelivery(id, "ACCOUNT_LOCKED_ALERT").get("last_error_code"))
+        .isEqualTo("NOTIFICATION_EMAIL_NOT_VERIFIED");
+    assertThat(gateway().callThreads(id))
+        .as("only the SMS reached the provider, the skipped e-mails did not")
+        .hasSize(1);
+  }
+
   // ---------------------------------------------------------------- helpers
 
+  /** A non-mandatory type is switched off over REST (200). */
   private void optOutOfAll(String stubUser, String type) {
-    ResponseEntity<String> r =
-        putJson(
-            PREFERENCES,
-            Map.of(
-                "types",
-                List.of(
-                    Map.of(
-                        "type",
-                        type,
-                        "emailEnabled",
-                        false,
-                        "inAppEnabled",
-                        false,
-                        "emailFrequency",
-                        "IMMEDIATE"))),
-            stubUser);
-    if (MANDATORY.contains(type)) {
-      // the API may refuse or ignore the switch-off of a mandatory type; either way it must not
-      // stick
-      assertThat(r.getStatusCode().value()).as(r.getBody()).isBetween(200, 499);
-    } else {
-      assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
-    }
+    ResponseEntity<String> r = putOptOut(stubUser, type);
+    assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
+  }
+
+  /** The switch-off of a mandatory type is refused with 400 and the type stays enabled. */
+  private void refuseOptOut(String stubUser, String type) throws Exception {
+    ResponseEntity<String> r = putOptOut(stubUser, type);
+    assertThat(r.getStatusCode().value()).as("%s: %s", type, r.getBody()).isEqualTo(400);
+    assertThat(body(r).path("code").asText())
+        .as(type)
+        .isEqualTo("NOTIFICATION_MANDATORY_NOT_OPTIONAL");
+    JsonNode view = typeOf(body(get(PREFERENCES, stubUser)), type);
+    assertThat(view.path("mandatory").asBoolean()).isTrue();
+    assertThat(view.path("emailEnabled").asBoolean()).as("%s stays enabled", type).isTrue();
+  }
+
+  private ResponseEntity<String> putOptOut(String stubUser, String type) {
+    return putJson(
+        PREFERENCES,
+        Map.of(
+            "types",
+            List.of(
+                Map.of(
+                    "type",
+                    type,
+                    "emailEnabled",
+                    false,
+                    "inAppEnabled",
+                    false,
+                    "emailFrequency",
+                    "IMMEDIATE"))),
+        stubUser);
+  }
+
+  /** Seeds a stored preference that switches the type off, as the API would never accept now. */
+  private void staleOptOut(UUID user, String type) {
+    jdbc.sql(
+            "INSERT INTO notification.notification_preferences (user_account_id, sms_opted_in,"
+                + " version) VALUES (:u, false, 0) ON CONFLICT DO NOTHING")
+        .param("u", user)
+        .update();
+    jdbc.sql(
+            "INSERT INTO notification.notification_preference (user_account_id,"
+                + " notification_type, email_enabled, in_app_enabled, email_frequency, updated_at)"
+                + " VALUES (:u, :t, false, false, 'IMMEDIATE', now())")
+        .param("u", user)
+        .param("t", type)
+        .update();
   }
 
   private void awaitQueue(UUID employerId) {

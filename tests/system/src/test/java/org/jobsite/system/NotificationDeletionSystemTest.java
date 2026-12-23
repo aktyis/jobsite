@@ -81,6 +81,27 @@ class NotificationDeletionSystemTest extends NotificationFixtures {
     assertThat(notificationRows(seekerId)).as("rows before the request").isGreaterThanOrEqualTo(3);
     String token = tokens.issue(seeker.id(), NotificationType.APPLICATION_STATUS_CHANGED);
 
+    // Positive control: the same event shape for a LIVE seeker produces an in-app item and a digest
+    // item
+    Login live = givenMailableSeeker();
+    UUID liveId = live.id().value();
+    publish(
+        new PublishAsMatching(
+            new MatchGenerated(
+                UUID.randomUUID().toString(),
+                JobSeekerId.forUserAccount(live.id()),
+                new JobPostingId(job),
+                88)),
+        UUID.randomUUID());
+    await(Duration.ofSeconds(30)).until(() -> inAppCount(liveId, "NEW_MATCH") == 1);
+    await(Duration.ofSeconds(30))
+        .until(() ->
+            count(
+                    "SELECT count(*) FROM notification.digest_item WHERE recipient_id = ?"
+                        + " AND notification_type = 'NEW_MATCH'",
+                    liveId)
+                == 1);
+
     // When the seeker confirms the deletion
     UUID correlation = UUID.randomUUID();
     requestDeletion(seeker, correlation);
@@ -126,6 +147,7 @@ class NotificationDeletionSystemTest extends NotificationFixtures {
             assertThat(notificationInbox(lateEvent, OnMatchGenerated.NAME)).isEqualTo("PROCESSED"));
     assertThat(notificationRows(seekerId)).as("tombstone: nothing created").isZero();
     assertThat(deliveries(seekerId, "NEW_MATCH")).isEmpty();
+    assertThat(inAppCount(seekerId, "NEW_MATCH")).isZero();
 
     // the unsubscribe link of an older mail of the deleted seeker writes no preference row
     assertThat(
@@ -135,7 +157,9 @@ class NotificationDeletionSystemTest extends NotificationFixtures {
         .isEqualTo(204);
     assertThat(notificationRows(seekerId)).as("no preference row for a deleted seeker").isZero();
 
-    // A redelivered #8 changes nothing: one request mail, still DELIVERED, purge repeated
+    // A redelivered #8 changes nothing: the relay publishes it a second time (status PENDING, then
+    // PUBLISHED again),
+    // BC-15's inbox keeps its one row, and still exactly one request mail exists, DELIVERED
     jdbc.sql(
             "UPDATE job_seeker_profile.outbox SET status = 'PENDING', next_attempt_at = NULL,"
                 + " published_at = NULL WHERE event_id = :e")
@@ -143,16 +167,24 @@ class NotificationDeletionSystemTest extends NotificationFixtures {
         .update();
     await(Duration.ofSeconds(20))
         .until(() ->
-            "PUBLISHED"
-                .equals(
-                    jdbc.sql("SELECT status FROM job_seeker_profile.outbox WHERE event_id = :e")
-                        .param("e", requested)
-                        .query(String.class)
-                        .single()));
-    assertThat(count("SELECT count(*) FROM notification.inbox WHERE event_id = ?", requested))
-        .as("deduplicated by the inbox")
-        .isOne();
-    assertThat(deliveries(seekerId, "ACCOUNT_DELETION_CONFIRMATION")).hasSize(1);
+            jdbc.sql(
+                        "SELECT count(*) FROM job_seeker_profile.outbox WHERE event_id = :e"
+                            + " AND status = 'PUBLISHED' AND published_at IS NOT NULL")
+                    .param("e", requested)
+                    .query(Long.class)
+                    .single()
+                == 1);
+    org.awaitility.Awaitility.await()
+        .during(Duration.ofSeconds(1))
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> {
+          assertThat(count("SELECT count(*) FROM notification.inbox WHERE event_id = ?", requested))
+              .as("deduplicated by the inbox")
+              .isOne();
+          assertThat(deliveries(seekerId, "ACCOUNT_DELETION_CONFIRMATION")).hasSize(1);
+          assertThat(deliveryStatus(seekerId, "ACCOUNT_DELETION_CONFIRMATION", "EMAIL"))
+              .isEqualTo("DELIVERED");
+        });
 
     // The saga does not wait for BC-15: six acks, IAM after the grace, still exactly seven
     await(Duration.ofSeconds(20)).until(() -> ackContexts(seekerId).size() == 6);
@@ -217,7 +249,7 @@ class NotificationDeletionSystemTest extends NotificationFixtures {
       Instant requestedAt = Times.toInstant(process(seekerId).get("requested_at"));
       await(Duration.ofSeconds(30))
           .untilAsserted(() -> {
-            Map<String, Object> d = deliveries(seekerId, "ACCOUNT_DELETION_CONFIRMATION").get(0);
+            Map<String, Object> d = firstDelivery(seekerId, "ACCOUNT_DELETION_CONFIRMATION");
             assertThat(d.get("status")).isEqualTo("PENDING");
             assertThat(((Number) d.get("attempts")).intValue()).isGreaterThanOrEqualTo(1);
           });
