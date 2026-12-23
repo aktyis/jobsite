@@ -1,8 +1,7 @@
 package org.jobsite.notification.application.command;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -172,8 +171,7 @@ public final class NotificationDispatcher {
   }
 
   private long sentToday(UserAccountId recipient, Instant now) {
-    LocalDate day = now.atZone(ZoneOffset.UTC).toLocalDate();
-    Instant start = day.atStartOfDay(ZoneOffset.UTC).toInstant();
+    Instant start = now.truncatedTo(ChronoUnit.DAYS);
     List<Delivery> today = new ArrayList<>(d.deliveries().findByRecipientSince(recipient, start));
     return today.stream()
         .filter(x -> x.sourceEventId() != null)

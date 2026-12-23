@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Preferences, SMS opt-in and the public unsubscribe link (package section 12). */
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/")
 public class NotificationPreferenceController {
 
   private static final String AUTH = "isAuthenticated()";
@@ -50,14 +50,14 @@ public class NotificationPreferenceController {
     this.currentUser = Objects.requireNonNull(currentUser, "currentUser");
   }
 
-  @GetMapping("/notification-preferences/me")
+  @GetMapping("notification-preferences/me")
   @PreAuthorize(AUTH)
   public ResponseEntity<?> get() {
     return ResultResponses.ok(
         queries.ask(new GetNotificationPreferences(currentUser.actor())), v -> v);
   }
 
-  @PutMapping("/notification-preferences/me")
+  @PutMapping("notification-preferences/me")
   @PreAuthorize(AUTH)
   public ResponseEntity<?> update(@RequestBody(required = false) UpdatePreferencesRequest body) {
     if (body == null || body.types() == null) {
@@ -80,7 +80,7 @@ public class NotificationPreferenceController {
         commands.send(new UpdateNotificationPreferences(currentUser.actor(), changes)), v -> v);
   }
 
-  @PutMapping("/notification-preferences/me/sms-opt-in")
+  @PutMapping("notification-preferences/me/sms-opt-in")
   @PreAuthorize(AUTH)
   public ResponseEntity<Void> smsOptIn(@RequestBody(required = false) SmsOptInRequest body) {
     if (body == null || body.optIn() == null) {
@@ -90,7 +90,7 @@ public class NotificationPreferenceController {
         commands.send(new ChangeSmsOptIn(currentUser.actor(), body.optIn())));
   }
 
-  @PostMapping("/notification-unsubscribes")
+  @PostMapping("notification-unsubscribes")
   @PublicEndpoint
   public ResponseEntity<Void> unsubscribe(@RequestBody(required = false) UnsubscribeRequest body) {
     if (body == null || body.token() == null || body.token().isBlank()) {

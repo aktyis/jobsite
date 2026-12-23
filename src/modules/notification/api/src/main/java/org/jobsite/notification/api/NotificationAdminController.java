@@ -47,7 +47,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Administration of templates and the delivery log (package section 12; ADMIN with MFA). */
 @RestController
-@RequestMapping("/api/v1/admin")
+@RequestMapping("/api/v1/admin/")
 public class NotificationAdminController {
 
   private static final String ADMIN = "hasRole('ADMIN')";
@@ -63,7 +63,7 @@ public class NotificationAdminController {
     this.currentUser = Objects.requireNonNull(currentUser, "currentUser");
   }
 
-  @GetMapping("/notification-templates")
+  @GetMapping("notification-templates")
   @PreAuthorize(ADMIN)
   public ResponseEntity<?> list() {
     return ResultResponses.ok(
@@ -71,7 +71,7 @@ public class NotificationAdminController {
         views -> views.stream().map(NotificationAdminController::response).toList());
   }
 
-  @GetMapping("/notification-templates/{templateKey}")
+  @GetMapping("notification-templates/{templateKey}")
   @PreAuthorize(ADMIN)
   public ResponseEntity<?> detail(@PathVariable String templateKey) {
     Result<List<TemplateView>> result =
@@ -85,7 +85,7 @@ public class NotificationAdminController {
                 views.stream().map(NotificationAdminController::response).toList()));
   }
 
-  @PutMapping("/notification-templates/{templateKey}/{channel}/{language}")
+  @PutMapping("notification-templates/{templateKey}/{channel}/{language}")
   @PreAuthorize(ADMIN)
   public ResponseEntity<?> update(
       @PathVariable String templateKey,
@@ -107,7 +107,7 @@ public class NotificationAdminController {
         NotificationAdminController::response);
   }
 
-  @PostMapping("/notification-templates/{templateKey}/{channel}/{language}/preview")
+  @PostMapping("notification-templates/{templateKey}/{channel}/{language}/preview")
   @PreAuthorize(ADMIN)
   public ResponseEntity<?> preview(
       @PathVariable String templateKey,
@@ -121,7 +121,7 @@ public class NotificationAdminController {
         m -> new RenderedMessageResponse(m.subject(), m.body()));
   }
 
-  @GetMapping("/notification-deliveries")
+  @GetMapping("notification-deliveries")
   @PreAuthorize(ADMIN)
   public ResponseEntity<?> deliveries(
       @RequestParam(required = false) UUID recipientId,
