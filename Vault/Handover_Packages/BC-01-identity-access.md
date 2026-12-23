@@ -14,6 +14,10 @@
 | Status | **REVISED (G-W1 errata, 2026-12-08)** |
 | Date | 2026-11-28 (draft), 2026-11-30 (revision), 2026-12-03 (G2 errata), 2026-12-08 (G-W1 errata) |
 
+**Revision log (2026-12-23, Phase 5 erratum P3-PH5-A)**
+
+Status: REVISED. `IdentityProvider` is split: it keeps the four provisioning methods (`createUserAccount`, `deleteUnactivatedAccount`, `grantEmployerRole`, `revokeEmployerRole`, used by BC-04 and BC-05). The seven admin methods (`triggerPasswordReset`, `unlockAccount`, `disableUserAccount`, `enableUserAccount`, `assignRole`, `revokeRole`, `recentAccessHistory`) move unchanged to the new `@StaffOnly` interface `IdentityAdministration` (R26), used only by BC-14. Behaviour, transactions, error codes and audit are unchanged. Wherever this package text says `IdentityProvider.<admin method>` (AC-BC01-25, AC-BC01-26, BC01-Q07, section 9.3), read `IdentityAdministration.<admin method>`.
+
 **Revision log (2026-12-08, G-W1 errata)**
 - MFA re-enrollment needs proof of the current factor (G-W1-BC01-REENROLL, resolves P3-BC01-S5). `EnrollMfaCommand` gains `String currentCode`; `POST /users/me/mfa-enrollments` takes `MfaEnrollmentStartRequest(currentCode)`. When `mfaEnabled` is true the current TOTP code is required and verified (with replay protection) before a pending secret is created. A missing, wrong or replayed code fails `IDENTITY_ACCESS_MFA_CODE_INVALID` (400). A wrong or replayed code counts toward lockout as on `VerifyMfaCode`. The confirmed factor stays unchanged and `MFA_FAILED` is logged. A first enrollment (`mfaEnabled` false) needs no code. The first-login enrollment flow and the admin recovery path (BC-14 → `IdentityProvider`, e.g. `unlockAccount`, `triggerPasswordReset`, `disableUserAccount`) are unchanged; a user who lost the authenticator goes through admin recovery, not self-service. New INV-BC01-22, AC-BC01-43, tests T-BC01-A39, T-BC01-I14. The command record and the REST DTO are module-local (`application`, `api/dto`), so this needs no change to `contracts.api` (`IdentityProvider` has no MFA method).
 - `LogIn` and `VerifyMfaCode` return `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE` (kind `UNAVAILABLE`, HTTP 503) when the IdP is down. An outage never counts toward lockout (INV-BC01-07 wording; P3-BC01-MUT-T2b). New AC-BC01-44, test T-BC01-A40.
@@ -106,7 +110,7 @@ No "vector" wording is used.
 | BC-04 Job Seeker Profile | IAM upstream | Customer/Supplier (sync `IdentityProvider.createUserAccount`, `deleteUnactivatedAccount`) + event #45 | JSP registers seeker → IAM creates account; IAM → `UserAccountActivated` → JSP `ActivateJobSeeker` |
 | BC-04 Job Seeker Profile | IAM downstream | Conformist (consumes #8; publishes BC-04's #46 record) | `AccountDeletionRequested` → disable login now → after grace: purge → `SeekerDataPurged(IAM)` → JSP saga |
 | BC-05 Employer | IAM upstream | Customer/Supplier (sync `createUserAccount`, `deleteUnactivatedAccount`, `grantEmployerRole`, `revokeEmployerRole`) + event #45 | EMP registers employer → IAM account; #45 → EMP `ActivateEmployerAccount`; `AddMember`/`RemoveMember` → role grant/revoke |
-| BC-14 Back-Office | IAM upstream | Customer/Supplier (sync admin operations on `IdentityProvider`) | BO routes `ResetPassword`, `UnlockAccount`, disable/enable per member on ban/reinstate (TD §13.1, G-XQ-11) and writes its own `AdminAuditEntry` |
+| BC-14 Back-Office | IAM upstream | Customer/Supplier (sync admin operations on `IdentityAdministration`) | BO routes `ResetPassword`, `UnlockAccount`, disable/enable per member on ban/reinstate (TD §13.1, G-XQ-11) and writes its own `AdminAuditEntry` |
 | BC-14 Back-Office | IAM downstream | Conformist (#39) | `SystemSettingChanged` for `identity-access.*` keys (Event Map #39) |
 | BC-15 Notification | IAM upstream | OHS (sync `ContactLookup`) + event #43 | Contact data by `UserAccountId` (still available during the deletion grace period); `AccountLocked` → security alert (SMS + email, Q-DOM-04) |
 | BC-10 Activity Tracking | IAM upstream | Published events | #43, #45 → log |
@@ -142,7 +146,8 @@ Generic module: there is no rich domain model. §5 lists the local records the p
 
 | Port | Side | Location | Implemented by |
 |---|---|---|---|
-| `IdentityProvider` | public API (used by JSP, EMP, BO) | `contracts/api` | `application` (facade over policies + `ExternalIdentityProvider`) |
+| `IdentityProvider` | public API (provisioning: `createUserAccount`, `deleteUnactivatedAccount`, `grantEmployerRole`, `revokeEmployerRole`; used by JSP, EMP) | `contracts/api` | `application` (facade over policies + `ExternalIdentityProvider`) |
+| `IdentityAdministration` | staff-only public API (`@StaffOnly`, R26; admin operations `triggerPasswordReset`, `unlockAccount`, `disableUserAccount`, `enableUserAccount`, `assignRole`, `revokeRole`, `recentAccessHistory`; used by BO) | `contracts/api` | `application` (`IdentityAdministrationService`) |
 | `ContactLookup` | public API (used by BC-15) | `contracts/api` | `application/query/ContactLookupService` |
 | `ExternalIdentityProvider` | outbound (ACL) | `domain/port` | `infrastructure/adapter/KeycloakExternalIdentityProvider` (runtime), `LocalExternalIdentityProvider` (dev/test, bcrypt + module-signed JWT; this is the Phase 1 "`StubIdentityProvider`" of Foundations §7.3) |
 | `IdentityMessageSender` | outbound (ACL) | `domain/port` | `SmsGatewayMessageSender` (codes) + `SmtpMessageSender` (email link); `LoggingMessageSender` stub (profiles `local`, `docker`, `it` only; logs the code at INFO as in Foundations §7.3, refused at startup in other profiles) |
