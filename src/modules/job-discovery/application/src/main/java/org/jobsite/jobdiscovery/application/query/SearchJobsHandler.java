@@ -11,7 +11,6 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Language;
-import org.jobsite.jobdiscovery.application.JobDiscoverySettings;
 import org.jobsite.jobdiscovery.domain.model.ExpandedQuery;
 import org.jobsite.jobdiscovery.domain.model.IndexHit;
 import org.jobsite.jobdiscovery.domain.model.IndexSearchResult;
@@ -50,7 +49,8 @@ public final class SearchJobsHandler
   private final JobSearchQueryBuilder builder;
   private final NoResultSuggester suggester;
   private final MatchRanker ranker;
-  private final JobDiscoverySettings settings;
+  private final int topN;
+  private final int maxPageSize;
 
   public SearchJobsHandler(
       JobListingIndex listings,
@@ -60,7 +60,8 @@ public final class SearchJobsHandler
       JobSearchQueryBuilder builder,
       NoResultSuggester suggester,
       MatchRanker ranker,
-      JobDiscoverySettings settings) {
+      int topN,
+      int maxPageSize) {
     this.listings = Objects.requireNonNull(listings, "listings");
     this.understanding = Objects.requireNonNull(understanding, "understanding");
     this.matching = new MatchLookup(matching);
@@ -68,7 +69,8 @@ public final class SearchJobsHandler
     this.builder = Objects.requireNonNull(builder, "builder");
     this.suggester = Objects.requireNonNull(suggester, "suggester");
     this.ranker = Objects.requireNonNull(ranker, "ranker");
-    this.settings = Objects.requireNonNull(settings, "settings");
+    this.topN = topN;
+    this.maxPageSize = maxPageSize;
   }
 
   @Override
@@ -78,10 +80,10 @@ public final class SearchJobsHandler
 
   @Override
   public Result<JobSearchResult> handle(SearchJobs q) {
-    if (!q.page().isValid(settings.maxPageSize())) {
+    if (!q.page().isValid(maxPageSize)) {
       return Result.failure(
           JobDiscoveryErrors.invalidCriteria(
-              "The page must be 0 or more and the size from 1 to " + settings.maxPageSize() + "."));
+              "The page must be 0 or more and the size from 1 to " + maxPageSize + "."));
     }
     Result<SearchCriteria> validated = validator.validate(q.criteria());
     if (!validated.isSuccess()) {
@@ -95,8 +97,7 @@ public final class SearchJobsHandler
     int size = q.page().size();
     int offset = q.page().offset();
     IndexSearchSpec spec =
-        builder.build(
-            criteria, expanded, q.sort(), ranked ? 0 : offset, ranked ? settings.topN() : size);
+        builder.build(criteria, expanded, q.sort(), ranked ? 0 : offset, ranked ? topN : size);
     Result<IndexSearchResult> found = listings.search(spec);
     if (!found.isSuccess()) {
       return Result.failure(JobDiscoveryErrors.searchUnavailable());
