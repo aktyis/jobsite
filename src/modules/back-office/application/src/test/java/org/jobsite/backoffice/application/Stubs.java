@@ -103,4 +103,34 @@ final class Stubs {
   static Duration retry() {
     return Duration.ofMinutes(5);
   }
+
+  static BackOfficeDependencies depsForMembers(
+      AdminAuditEntryRepository audit,
+      AdminFollowUpRepository followUps,
+      EmployerAdminPort employers,
+      IdentityAdminPort identity,
+      RecordingEventPublisher events) {
+    Map<String, Function<Object[], Object>> none = Map.of();
+    return new BackOfficeDependencies(
+        audit,
+        stub(SystemSettingRepository.class, none),
+        stub(ModerationCaseRepository.class, none),
+        stub(VerificationQueueRepository.class, none),
+        stub(OnboardedPartnerRepository.class, none),
+        stub(JobSeekerAdminPort.class, none),
+        employers,
+        stub(VerificationOfficerPort.class, none),
+        stub(JobPostingModerationPort.class, none),
+        stub(JobPostingStatisticsPort.class, none),
+        stub(MatchingPolicyPort.class, none),
+        stub(TaxonomyAdministrationPort.class, none),
+        identity,
+        stub(PartnerAdministrationPort.class, none),
+        stub(ActivityReportPort.class, none),
+        new MutableClock(NOW),
+        new SequentialIdGenerator(),
+        events,
+        followUps,
+        stub(AdminActionLock.class, none));
+  }
 }

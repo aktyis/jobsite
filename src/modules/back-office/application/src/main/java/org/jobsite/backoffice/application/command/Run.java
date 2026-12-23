@@ -52,6 +52,16 @@ public final class Run {
     return result;
   }
 
+  /**
+   * Runs the step whatever happened before: the per-member IAM steps of an employer command are
+   * independent of each other (Phase 5 B1), so one rejected member must not skip the rest.
+   */
+  public <T> AdminActionResult<T> stepIndependent(Step<T> step) {
+    AdminActionResult<T> result = executor.run(correlationId, admin, step);
+    steps.add(result);
+    return result;
+  }
+
   /** Audits an owner result the handler obtained itself (the target is known only afterwards). */
   public <T> AdminActionResult<T> record(Step<T> step, Result<T> owner) {
     AdminActionResult<T> result = executor.record(correlationId, admin, step, owner);
