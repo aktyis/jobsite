@@ -1,11 +1,13 @@
 package org.jobsite.jobposting.contracts.api;
 
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 import org.jobsite.jobposting.contracts.events.JobSuspensionReason;
 
 /** Moderation commands for BC-14 only (package §9.3). */
+@StaffOnly
 public interface JobPostingModerationApi {
 
   /**

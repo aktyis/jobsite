@@ -4,10 +4,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.jobsite.buildingblocks.contracts.Page;
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 
 /** Admin reads for BC-14 only (XR-17, G-XQ-10; package §9.3). BC-14 enforces roles. */
+@StaffOnly
 public interface JobPostingAdminReader {
 
   /**

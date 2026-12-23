@@ -2,9 +2,11 @@ package org.jobsite.jobseekerprofile.contracts.api;
 
 import java.util.Optional;
 import org.jobsite.buildingblocks.contracts.Page;
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 
 /** Read API of BC-14 Back-Office over seeker accounts (package §9.3). */
+@StaffOnly
 public interface JobSeekerAdminReader {
 
   /** The account summary, or empty for an unknown seeker. */

@@ -58,7 +58,7 @@ public final class ScriptedOwners {
         };
       }
       Object[] actual = args == null ? new Object[0] : args;
-      calls.add(new Call(owner.getSimpleName(), method.getName(), List.of(actual)));
+      calls.add(new Call(owner.getSimpleName(), method.getName(), java.util.Arrays.asList(actual)));
       Function<Object[], Object> script =
           scripts.get(owner.getSimpleName() + "." + method.getName());
       if (script != null) {

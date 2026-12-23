@@ -1,5 +1,6 @@
 package org.jobsite.partnerintegration.contracts.api;
 
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
@@ -8,6 +9,7 @@ import org.jobsite.buildingblocks.sharedkernel.PartnerId;
  * Partner administration commands, used by BC-14 Back-Office only (admin commands go through BO, TD
  * §2 rule 8). Each runs through {@code CommandBus.send} (K-47).
  */
+@StaffOnly
 public interface PartnerAdministrationApi {
 
   /**

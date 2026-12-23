@@ -3,9 +3,11 @@ package org.jobsite.partnerintegration.contracts.api;
 import java.util.Optional;
 import java.util.Set;
 import org.jobsite.buildingblocks.contracts.Page;
+import org.jobsite.buildingblocks.contracts.StaffOnly;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 
 /** Partner directory for the BC-14 admin panel (XR-30, XR-50). */
+@StaffOnly
 public interface PartnerDirectoryReader {
 
   /** One partner, or empty if unknown. */
