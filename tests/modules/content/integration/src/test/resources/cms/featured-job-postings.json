@@ -1,0 +1,96 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000a",
+        "displayOrder": 2,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    },
+    {
+      "id": 502,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000b",
+        "displayOrder": 1,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    },
+    {
+      "id": 503,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000c",
+        "displayOrder": 0,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": null
+      }
+    },
+    {
+      "id": 504,
+      "attributes": {
+        "jobPostingId": "not-a-uuid",
+        "displayOrder": 0,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    },
+    {
+      "id": 505,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000d",
+        "displayOrder": 0,
+        "featuredFrom": "2019-01-01T00:00:00.000Z",
+        "featuredUntil": "2020-01-01T00:00:00.000Z",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    },
+    {
+      "id": 506,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000e",
+        "displayOrder": 0,
+        "featuredFrom": "2099-01-01T00:00:00.000Z",
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    },
+    {
+      "id": 507,
+      "attributes": {
+        "jobPostingId": "00000000-0000-4000-b000-00000000000a",
+        "displayOrder": 3,
+        "featuredFrom": null,
+        "featuredUntil": null,
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z"
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 7
+    }
+  }
+}

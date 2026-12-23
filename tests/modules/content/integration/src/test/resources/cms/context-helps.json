@@ -1,0 +1,108 @@
+{
+  "data": [
+    {
+      "id": 601,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": null,
+        "title": "Posting a job",
+        "body": "Fill in every required field.",
+        "helpArticleRef": "304",
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1601,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1601,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": null,
+        "title": "نشر وظيفة",
+        "body": "املأ كل الحقول المطلوبة.",
+        "helpArticleRef": "304",
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 601,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 602,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": "salaryRange",
+        "title": "Salary range",
+        "body": "Give a monthly gross range in ILS.",
+        "helpArticleRef": null,
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1602,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1602,
+      "attributes": {
+        "pageKey": "job-posting-form",
+        "fieldKey": "salaryRange",
+        "title": "نطاق الراتب",
+        "body": "أدخل نطاق الراتب الشهري.",
+        "helpArticleRef": null,
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 602,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 4
+    }
+  }
+}

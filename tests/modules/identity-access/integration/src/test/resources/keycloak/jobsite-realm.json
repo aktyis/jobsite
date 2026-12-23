@@ -1,0 +1,32 @@
+{
+  "realm": "jobsite",
+  "enabled": true,
+  "bruteForceProtected": false,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyCodeReusable": true,
+  "clients": [
+    {
+      "clientId": "jobsite-iam",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "it-secret",
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-jobsite-iam",
+      "enabled": true,
+      "serviceAccountClientId": "jobsite-iam",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users", "impersonation"]
+      }
+    }
+  ]
+}

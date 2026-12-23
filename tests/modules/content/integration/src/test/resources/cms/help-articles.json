@@ -1,0 +1,154 @@
+{
+  "data": [
+    {
+      "id": 301,
+      "attributes": {
+        "slug": "faq-registration-otp",
+        "kind": "FAQ",
+        "topic": "registration",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "title": "I did not receive the OTP code",
+        "body": "<p>Wait one minute, then request a new code.</p>",
+        "media": [
+          {
+            "id": 2,
+            "type": "VIDEO",
+            "url": "https://cdn.jobsite.example/media/otp.mp4",
+            "altText": "OTP video",
+            "captionsUrl": "https://cdn.jobsite.example/media/otp.vtt",
+            "transcript": null
+          }
+        ],
+        "retired": false,
+        "locale": "en",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-11-28T09:00:00.000Z",
+        "publishedAt": "2026-11-20T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1301,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1301,
+      "attributes": {
+        "slug": "faq-registration-otp",
+        "kind": "FAQ",
+        "topic": "registration",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "title": "لم يصلني رمز التحقق",
+        "body": "<p>انتظر دقيقة ثم اطلب رمزا جديدا.</p>",
+        "media": [
+          {
+            "id": 2,
+            "type": "VIDEO",
+            "url": "https://cdn.jobsite.example/media/otp.mp4",
+            "altText": "OTP video",
+            "captionsUrl": "https://cdn.jobsite.example/media/otp.vtt",
+            "transcript": null
+          }
+        ],
+        "retired": false,
+        "locale": "ar",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-11-28T09:00:00.000Z",
+        "publishedAt": "2026-11-20T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 301,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 302,
+      "attributes": {
+        "slug": "old-cv-upload-guide",
+        "kind": "HELP",
+        "topic": "profile",
+        "audienceRoles": [
+          "JOB_SEEKER"
+        ],
+        "title": "Old CV upload guide (retired)",
+        "body": "<p>Superseded.</p>",
+        "media": [],
+        "retired": true,
+        "locale": "en",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-11-30T08:00:00.000Z",
+        "publishedAt": "2025-01-10T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 303,
+      "attributes": {
+        "slug": "draft-help-article",
+        "kind": "CONTRACT_TYPE",
+        "topic": "contracts",
+        "audienceRoles": [
+          "ALL"
+        ],
+        "title": "Draft contract guide",
+        "body": "<p>Not ready.</p>",
+        "media": [],
+        "retired": false,
+        "locale": "en",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-12-01T08:00:00.000Z",
+        "publishedAt": null,
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 304,
+      "attributes": {
+        "slug": "partner-onboarding-guide",
+        "kind": "HELP",
+        "topic": "partners",
+        "audienceRoles": [
+          "PARTNER"
+        ],
+        "title": "Partner onboarding guide",
+        "body": "<p>Steps for partners.</p>",
+        "media": [],
+        "retired": false,
+        "locale": "en",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-11-16T08:00:00.000Z",
+        "publishedAt": "2026-11-15T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 5
+    }
+  }
+}

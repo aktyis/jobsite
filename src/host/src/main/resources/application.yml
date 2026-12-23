@@ -1,0 +1,296 @@
+# Base configuration (Foundations §7.2). Profiles: local, docker, it.
+spring:
+  application:
+    name: jobsite
+  datasource:
+    hikari:
+      # Connection budget (questions.md §L P1-REV-POOL, RoundLimiter): reserve = max(2, pool/3) for
+      # HTTP requests, messaging rounds <= 2 connections each. Wave 7 (BC-15 integration): BC-15 runs
+      # five connection holders outside the RoundLimiter (delivery worker, digest scheduler, sweeper,
+      # up to 2 SSE renderer threads; the BC-15 send handler holds its one connection during the
+      # gateway call, at most gateway.timeout). Together with the daemon workers of BC-05, BC-07,
+      # BC-08, BC-11, BC-12, BC-13 and BC-14 they compete with the HTTP reserve, so the pool grows
+      # 30 -> 36: reserve = 12, rounds pinned at 10 (jobsite.messaging.max-concurrent-rounds, the value
+      # the pool of 30 gave) = 20 connections, leaving 4 spare + 12 reserve = 16 for HTTP and workers.
+      # Worst case BC-15 takes all 5 of its connections: HTTP keeps >= 11 (was 10 before BC-15).
+      maximum-pool-size: 36
+  flyway:
+    enabled: false # one Flyway run per module schema instead (Foundations §7.4)
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      # Transport ceiling only (Foundations §7.2). Above the 5 MB BC-02 CSV limit so an oversize
+      # import reaches the module and answers 413 TAXONOMY_CSV_TOO_LARGE (BC-02 tests review S-2);
+      # per-purpose upload limits stay with BC-03 uploadPolicy. 10 MB covers the BC-08 partner
+      # import file limit jobsite.partner.import.max-bytes (Q-BC08-P04), so BC-08 answers 413
+      # PARTNER_INTEGRATION_FILE_TOO_LARGE itself.
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+management:
+  # questions.md §N Q-SAGA-02: actuator (incl. the inbox dead-letter tool, ADMIN + MFA) runs on its
+  # own management port, never on the public application port. Do not publish this port publicly.
+  # The developer profiles (local, docker, it) put it back on server.port; any other profile set
+  # without a separate port is refused at startup (InboxEndpointGuard).
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,inbox
+  endpoint:
+    health:
+      probes:
+        enabled: true # /actuator/health/liveness, /actuator/health/readiness
+
+jobsite:
+  security:
+    mode: oidc # fail closed; local/docker/it set stub explicitly (questions.md §L P1-REV-SEC)
+  messaging:
+    max-concurrent-rounds: 10 # explicit: see the pool comment above
+    relay-poll-interval: 200ms
+    inbox-poll-interval: 200ms
+    max-attempts: 10
+    # questions.md P3-OUTBOX-PII (G-W2): MessageRetentionJob deletes PUBLISHED outbox rows and
+    # scrubs the payloads of PROCESSED/REJECTED inbox rows after these periods (business clock).
+    # The 14 days are PENDING legal/privacy confirmation. PROCESSED inbox rows are still deleted
+    # whole after kernel.inbox-retention-days (30, G1-RET).
+    retention:
+      outbox-days: 14
+      inbox-payload-days: 14
+      interval: 1h
+      batch-size: 1000
+  # BC-10 activity-tracking (package §11, P3-BC10-DEFAULTS). UTC cron expressions, "-" disables.
+  # Default retention for non-business records is jobsite.retention.activity-days (365 in code);
+  # per-type overrides (ISO-8601) go under retention.<ACTIVITY_TYPE>, signal weights under
+  # signal-weights.<SIGNAL_TYPE>. Business records are never purged by retention.
+  activity:
+    purge-cron: "0 0 2 * * *"
+    partition-cron: "0 0 1 * * *" # monthly partitions; also runs once at start-up
+    purge-batch-size: 5000
+    partitions-ahead: 2
+  # BC-11 matching (package section 9.1, slice plan rule 15). The key names are the ones
+  # MatchingProperties binds (the plan text jobsite.matching.weekly.cron / worker.delay is outdated,
+  # arch review N1). weekly-cron is a Spring cron in weekly-zone, "-" disables the weekly batch.
+  # worker.* drains the recalculation queue (one thread per node, claims use FOR UPDATE SKIP
+  # LOCKED); with both threads running the Hikari budget above (pool 30, 10 reserved for HTTP,
+  # rounds of <= 2 connections) is unchanged: the worker and the weekly batch each hold one
+  # connection per chunk transaction. default-visibility is PUBLIC or PRIVATE (fails closed).
+  matching:
+    default-visibility: PUBLIC
+    recalculation-chunk-size: 200
+    worker:
+      enabled: true
+      poll-interval: PT0.2S
+      lease: PT2M
+      max-attempts: 5
+    weekly-cron: "0 0 6 * * MON"
+    weekly-zone: Asia/Hebron
+    weekly-batch: 200
+  # BC-13 application-tracking (slice plan rule 14): the keys ApplicationTrackingProperties binds.
+  # closure.* is the worker that closes the open applications of a suspended/expired job (#26, #28),
+  # one application per transaction; resume-link-ttl is the lifetime of the employer's CV link.
+  application-tracking:
+    closure:
+      enabled: true
+      delay: PT1S
+      batch: 100
+    resume-link-ttl: PT5M
+  # BC-12 job-discovery (arch review 4.2): the keys JobDiscoveryProperties binds. OpenSearch is a
+  # hard runtime dependency for search, listing and the purge of seekers with saved searches (P06);
+  # the index initializer is non-fatal (init-fatal=false) and retries lazily, so the host starts
+  # without it. The Hikari budget above covers the #22 handler (one connection while it calls
+  # OpenSearch and the BC-02/03/05/07 readers) and the #8 purge (one connection while it calls
+  # OpenSearch); alerts.max-per-job bounds the fan-out of one published job.
+  job-discovery:
+    search:
+      top-n: 200
+      max-page-size: 50
+    filter-cache:
+      ttl: PT15M
+    alerts:
+      max-per-job: 1000
+    matching:
+      timeout: PT0.8S
+    query-understanding:
+      timeout: PT0.5S
+    opensearch:
+      init-fatal: false
+      request-timeout: PT10S
+      search-timeout: PT3S
+    index-reconciler:
+      enabled: true
+      interval: PT10M
+  # Connection of the BC-12 REST client. username/password (basic) or api-key (ApiKey) and a
+  # truststore for https are optional; leave them empty for the plain-HTTP dev cluster.
+  opensearch:
+    url: http://localhost:9200
+    username: ${JOBSITE_OPENSEARCH_USERNAME:}
+    password: ${JOBSITE_OPENSEARCH_PASSWORD:}
+    api-key: ${JOBSITE_OPENSEARCH_API_KEY:}
+    truststore:
+      path: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PATH:}
+      password: ${JOBSITE_OPENSEARCH_TRUSTSTORE_PASSWORD:}
+  # BC-14 back-office (arch review (g) 2/3; the keys BackOfficeProperties binds, defaults in code).
+  # follow-up.* is the IAM follow-up retrier (one connection plus one nested send per item),
+  # verification-age.* the queue age monitor (one connection); both are daemon scheduler threads,
+  # so the Hikari budget above (pool 30, 10 reserved for HTTP) is unchanged. A back-office request
+  # holds one connection plus one per nested owner send (sequential, at most 2). Set both enabled
+  # flags to false only in a profile that drives the workers directly.
+  back-office:
+    follow-up:
+      enabled: true
+      retry-interval: PT5M
+      give-up-after: PT24H
+      batch: 50
+    verification-sla-working-days: 5
+    verification-age-check-interval: PT15M
+    verification-age:
+      enabled: true
+  # BC-15 notification (arch review (h), package 5.4; the keys NotificationProperties binds).
+  # delivery.* is the delivery worker (claims <= batch due rows with a lease, one connection),
+  # digest.* the daily digest (UTC cron, <= max-batches batches of <= batch recipients), sweeper.*
+  # the deletion-snapshot sweeper (UTC cron). gateway.timeout bounds one provider call; the lease
+  # must stay longer than it. channel-policy is the per-type channel table (classpath default).
+  # unsubscribe.hmac-secret has no default: startup fails outside the local, docker and it profiles
+  # (set JOBSITE_NOTIFICATION_HMAC_SECRET); in those profiles a blank value generates a random
+  # secret per start, so unsubscribe links of older e-mails stop working after a restart (dev only).
+  notification:
+    max-per-user-per-day: 20
+    retry:
+      max-attempts: 5
+    deletion-snapshot-max-days: 30
+    default-language: AR
+    channel-policy: classpath:notification/channel-policy.yml
+    delivery:
+      enabled: true
+      poll: PT2S
+      batch: 50
+      lease: PT15M
+    digest:
+      enabled: true
+      cron: "0 0 5 * * *"
+      batch: 200
+      max-batches: 50
+    sweeper:
+      enabled: true
+      cron: "0 30 5 * * *"
+    gateway:
+      timeout: PT10S
+    sms:
+      sender-id: JobSite
+    unsubscribe:
+      base-url: ${JOBSITE_NOTIFICATION_UNSUBSCRIBE_BASE_URL:http://localhost:3000}
+      hmac-secret: ${JOBSITE_NOTIFICATION_HMAC_SECRET:}
+    sse:
+      timeout: PT30M
+      max-connections-per-user: 5
+      heartbeat: PT25S
+  # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs
+  # (Foundations §7.3). The HMAC secret has no default here: startup fails until it is set
+  # (JOBSITE_DOCUMENT_HMAC_SECRET); the developer profiles set a dev-only value.
+  # BC-01 identity-access (package §11). Outside local/docker/it: Keycloak; the resource server
+  # needs spring.security.oauth2.resourceserver.jwt.issuer-uri (JOBSITE_OIDC_ISSUER_URI).
+  identity-access:
+    public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
+    bootstrap-admin:
+      email: ${JOBSITE_BOOTSTRAP_ADMIN_EMAIL:}
+      mobile: ${JOBSITE_BOOTSTRAP_ADMIN_MOBILE:}
+    keycloak:
+      base-url: ${JOBSITE_KEYCLOAK_URL:}
+      realm: ${JOBSITE_KEYCLOAK_REALM:jobsite}
+      client-id: ${JOBSITE_KEYCLOAK_CLIENT_ID:jobsite-iam}
+      client-secret: ${JOBSITE_KEYCLOAK_CLIENT_SECRET:}
+  adapters:
+    identity-provider: keycloak
+    message-sender: logging
+    blob-storage: filesystem
+    text-extraction: tika-tesseract
+    machine-translation: stub
+    # BC-06 content (Foundations §7.3): the stub serves the bundled seed content;
+    # go-live sets cms (JOBSITE_CONTENT_READER) plus the cms.* values below.
+    content-reader: ${JOBSITE_CONTENT_READER:stub}
+    # BC-05 (TD D9): no government registry is connected in Phase 1; every check is UNAVAILABLE.
+    government-registry: stub
+    # BC-15 (arch review (h)): the guarded logging stub is the only gateway in Phase 1, no provider
+    # and no outbound network; any other value fails at startup.
+    notification-gateway: stub
+  storage:
+    root: ${JOBSITE_STORAGE_ROOT:./data/documents}
+  document-language:
+    public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
+    signed-url:
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:}
+  # BC-06 content (package §11, slice plan rule 7). The prod profile refuses a localhost
+  # public-base-url; with content-reader=cms the CMS URL, token and webhook secret (>= 16 bytes)
+  # come from the environment.
+  # BC-05 employer (package §9.1, §11; Saga §3.1). The claim lease must outlast one claimed
+  # request's checks (the worker skips requests whose lease ran out, review S2). registry-timeout
+  # bounds each registry check; a real adapter must use connect/read timeouts no longer than it.
+  employer:
+    verification:
+      auto-check-delay: PT5S
+      auto-check-batch: 20
+      reconcile-interval: PT5M
+      registry-timeout: PT3S
+      claim-lease: PT60S
+    signed-url-ttl: PT5M
+    contact-url: /contact
+    recovery-url: /account/recovery
+  content:
+    public-base-url: ${JOBSITE_PUBLIC_BASE_URL:http://localhost:8080}
+    cache-ttl: 60s
+    cache-max-stale: 24h
+    cache-max-size: 64MB
+    featured-jobs:
+      max: 20
+    embed-allowed-hosts: www.youtube.com,www.youtube-nocookie.com
+    cms:
+      base-url: ${JOBSITE_CMS_BASE_URL:}
+      api-token: ${JOBSITE_CMS_API_TOKEN:}
+      webhook-secret: ${JOBSITE_CMS_WEBHOOK_SECRET:}
+      connect-timeout: 2s
+      read-timeout: 3s
+  # BC-07 job-posting (package §13). zone: the business time zone of deadlines and the hourly expiry
+  # job (cron "-" disables it). Workers are fixed-delay: the employer-deactivation pause worker
+  # (SAGA-DC-1 step 2) and the retired-code flag worker (#36).
+  jobposting:
+    zone: Asia/Hebron
+    expiry:
+      cron: "0 0 * * * *"
+      batch: 100
+    employer-pause:
+      delay: PT1S
+      batch: 50
+    retired-code-flag:
+      delay: PT1M
+      batch: 50
+  # BC-08 partner-integration (slice plan rule 10; Q-BC08-P04). The import worker thread starts with
+  # the host (ImportRunScheduler); stuck-after is the lease after which a RUNNING run is reclaimed.
+  # max-bytes stays below servlet.multipart.max-file-size (10MB).
+  partner:
+    import:
+      stuck-after: PT30M
+      worker-delay: PT10S
+      max-bytes: 10485760
+      max-rows: 5000
+  # BC-09 cv-job-analysis (package section 13). Phase 1 accepted limit (code review S3, arch review
+  # S1): OnResumeUploaded holds the seeker advisory lock and one pooled connection while BC-03
+  # extracts text (OCR up to 60 s), so other events of the same seeker (#4, #5, #8, #48) wait for
+  # it. The inbox claim for that handler must therefore outlast 60 s plus the parse; the integrator
+  # confirms it cannot expire mid-handler. Phase 5: extract before the transaction, lock for the write.
+  cv-job-analysis:
+    low-confidence-threshold-default: 70
+    renormalization:
+      enabled: true
+      batch: 50
+      delay: PT1M
+    query:
+      translator-timeout: PT0.2S

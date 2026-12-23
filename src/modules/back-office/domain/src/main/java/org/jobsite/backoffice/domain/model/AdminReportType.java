@@ -1,0 +1,16 @@
+package org.jobsite.backoffice.domain.model;
+
+/** The fixed administrative reports. */
+public enum AdminReportType {
+  POSTINGS_BY_GOVERNORATE,
+  POSTINGS_BY_REGION,
+  POSTINGS_BY_OCCUPATION,
+  POSTINGS_BY_CONTRACT_TYPE,
+  POSTINGS_BY_SOURCE,
+  POSTINGS_BY_SECTOR,
+  POSTINGS_BY_INDUSTRY,
+  REGISTRATIONS,
+  TOP_SEARCHES,
+  JOB_INTERACTIONS,
+  SYSTEM_METRICS
+}

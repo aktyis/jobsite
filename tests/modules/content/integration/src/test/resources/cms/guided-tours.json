@@ -1,0 +1,139 @@
+{
+  "data": [
+    {
+      "id": 701,
+      "attributes": {
+        "tourKey": "seeker-first-steps",
+        "role": "JOB_SEEKER",
+        "steps": [
+          {
+            "id": 1,
+            "order": 2,
+            "targetKey": "search-bar",
+            "title": "Search",
+            "body": "Find jobs."
+          },
+          {
+            "id": 2,
+            "order": 1,
+            "targetKey": "profile-menu",
+            "title": "Profile",
+            "body": "Complete your profile."
+          },
+          {
+            "id": 3,
+            "order": 3,
+            "targetKey": "alerts",
+            "title": "Alerts",
+            "body": "Get job alerts."
+          }
+        ],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 1701,
+              "attributes": {
+                "locale": "ar"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1701,
+      "attributes": {
+        "tourKey": "seeker-first-steps",
+        "role": "JOB_SEEKER",
+        "steps": [
+          {
+            "id": 1,
+            "order": 1,
+            "targetKey": "profile-menu",
+            "title": "الملف",
+            "body": "أكمل ملفك."
+          }
+        ],
+        "locale": "ar",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": [
+            {
+              "id": 701,
+              "attributes": {
+                "locale": "en"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 702,
+      "attributes": {
+        "tourKey": "employer-first-steps",
+        "role": "EMPLOYER",
+        "steps": [
+          {
+            "id": 1,
+            "order": 2,
+            "targetKey": "post-job",
+            "title": "Post",
+            "body": "Post a job."
+          },
+          {
+            "id": 2,
+            "order": 1,
+            "targetKey": "company-profile",
+            "title": "Company",
+            "body": "Complete the company profile."
+          }
+        ],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    },
+    {
+      "id": 703,
+      "attributes": {
+        "tourKey": "help-center-tour",
+        "role": "ALL",
+        "steps": [
+          {
+            "id": 1,
+            "order": 1,
+            "targetKey": "help-icon",
+            "title": "Help",
+            "body": "Open help anywhere."
+          }
+        ],
+        "locale": "en",
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z",
+        "publishedAt": "2026-11-01T08:00:00.000Z",
+        "localizations": {
+          "data": []
+        }
+      }
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 100,
+      "pageCount": 1,
+      "total": 4
+    }
+  }
+}

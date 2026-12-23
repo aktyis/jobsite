@@ -1,0 +1,2 @@
+# CRLF rows with an LF inside a quoted field (T-BC08-I06): keep the bytes as committed (review N-4)
+*.csv -text

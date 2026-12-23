@@ -1,0 +1,97 @@
+# JobSite local environment (Foundations §7.1).
+#   ./gradlew :host:bootJar && docker compose up -d --build   -> postgres, opensearch, app
+#   docker compose --profile full up -d                        -> adds keycloak and minio (not used in Phase 1)
+#   docker compose up -d postgres opensearch                   -> infra only; run the host with ./gradlew :host:bootRun (profile local)
+# Host ports are overridable when 5432/9200/8080 are taken: POSTGRES_PORT, OPENSEARCH_PORT, APP_PORT
+# (profile full: MINIO_PORT, MINIO_CONSOLE_PORT)
+# (e.g. POSTGRES_PORT=55432 APP_PORT=18080 docker compose up -d; gate.sh smoke honours APP_PORT).
+name: jobsite
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jobsite
+      POSTGRES_USER: jobsite
+      POSTGRES_PASSWORD: jobsite # local only
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobsite -d jobsite"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  opensearch:
+    image: opensearchproject/opensearch:2
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "${OPENSEARCH_PORT:-9200}:9200"
+    volumes:
+      - osdata:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: src/host/Dockerfile
+    image: jobsite-host:local
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      # dev-only signing secret for local compose; real deployments inject their own (BC-03 S6).
+      JOBSITE_DOCUMENT_HMAC_SECRET: ${JOBSITE_DOCUMENT_HMAC_SECRET:-dev-only-document-hmac-secret-change-me}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \"200\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    profiles: ["full"]
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin # local only
+    ports:
+      - "8180:8080"
+
+  minio:
+    # minio/minio is no longer pullable from Docker Hub (checked 2026-12-03); the Chainguard build works.
+    # Testcontainers: DockerImageName.parse("cgr.dev/chainguard/minio").asCompatibleSubstituteFor("minio/minio").
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    profiles: ["full"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: jobsite
+      MINIO_ROOT_PASSWORD: jobsite-local # local only, min 8 chars
+      # Static KMS key so SSE-S3 works (Q-BC03-PL-03, INV-06). Format <key-name>:<base64 32 bytes>. Local only.
+      MINIO_KMS_SECRET_KEY: jobsite-key:${MINIO_KMS_KEY_B64:-pVusMOabVt+4Ts9l0QBwAR4ndtdpSHH0LYtgXtyVX6c=}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  osdata:
+  miniodata:

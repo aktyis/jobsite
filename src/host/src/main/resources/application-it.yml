@@ -1,0 +1,42 @@
+# Integration and system tests: datasource from Testcontainers (@ServiceConnection).
+jobsite:
+  security:
+    mode: stub
+  adapters:
+    identity-provider: stub
+  identity-access:
+    bootstrap-admin:
+      email: ${JOBSITE_BOOTSTRAP_ADMIN_EMAIL:admin@jobsite.local}
+      mobile: ${JOBSITE_BOOTSTRAP_ADMIN_MOBILE:+970599000001}
+  messaging:
+    relay-poll-interval: 50ms
+    inbox-poll-interval: 50ms
+  document-language:
+    signed-url:
+      hmac-secret: ${JOBSITE_DOCUMENT_HMAC_SECRET:dev-only-document-hmac-secret-change-me}
+  application-tracking:
+    closure:
+      enabled: true
+      delay: 50ms # system tests wait for the closure worker
+  job-discovery:
+    index-reconciler:
+      enabled: false # the reconciler never fires on its own in tests (the module ITs do the same)
+    matching:
+      timeout: PT2S # a cold JVM in a system test must not degrade the ranking by timeout
+    query-understanding:
+      timeout: PT2S
+  matching:
+    weekly-cron: "-" # the weekly batch never fires on its own in tests; ITs run it explicitly
+    worker:
+      poll-interval: 50ms
+  notification:
+    # system tests: the delivery worker polls fast; the digest and the sweeper never fire on their
+    # own (the tests run DigestScheduler / DeletionSnapshotSweeper explicitly, no clock-driven runs).
+    delivery:
+      poll: 50ms
+    digest:
+      enabled: false
+    sweeper:
+      enabled: false
+    gateway:
+      timeout: PT2S # the guarded-timeout system test waits one timeout
