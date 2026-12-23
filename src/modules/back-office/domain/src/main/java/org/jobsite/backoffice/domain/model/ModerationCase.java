@@ -117,11 +117,20 @@ public final class ModerationCase extends AggregateRoot<ModerationCaseId> {
 
   /** REMOVE ran the suspend step first. */
   public void recordSuspendStep(AdminAuditEntryId suspendEntry) {
+    if (decision != ModerationDecision.REMOVE) {
+      throw new IllegalStateException("only a REMOVE case has a suspend step");
+    }
+    if (suspendAuditEntryId != null) {
+      throw new IllegalStateException("the suspend step is already recorded");
+    }
     this.suspendAuditEntryId = Objects.requireNonNull(suspendEntry, "suspendEntry");
   }
 
   /** The outcome of the last step and the audit entry of the decision itself. */
   public void recordOutcome(ActionOutcome result, String errorCode, AdminAuditEntryId entry) {
+    if (outcome != null) {
+      throw new IllegalStateException("the outcome is already recorded");
+    }
     this.outcome = Objects.requireNonNull(result, "result");
     this.ownerErrorCode = result == ActionOutcome.REJECTED ? errorCode : null;
     this.auditEntryId = Objects.requireNonNull(entry, "entry");
