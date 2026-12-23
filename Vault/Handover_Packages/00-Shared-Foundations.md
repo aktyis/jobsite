@@ -9,6 +9,19 @@
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
 
+### Revision log (2026-12-23, BC-12 erratum)
+
+Status: REVISED. Scope: §1.1, §1.3, §6.2 (BC-12 architect review B1; human decision at BC-12 review, 2026-12-23). Text only; section numbers unchanged.
+
+- **§6.2 item 2:** three named multi-aggregate exceptions for BC-12: alert state change on #9/#48 (one seeker), seeker purge on #8 (one seeker), alert fan-out of one published job on #22 (one job, at most `jobsite.job-discovery.alerts.max-per-job`, default 1000).
+- **§1.1 / §1.3:** the OpenSearch adapter is a thin `java.net.http` + Jackson REST client; `opensearch-java` and `httpclient5` rows removed. Follow-up: remove the two unused catalog entries from `gradle/libs.versions.toml`.
+
+### Revision log (2026-12-23, BC-13 erratum)
+
+Status: REVISED. Scope: §6.2 (BC-13 architect review B1). Text only; section numbers unchanged.
+
+- **§6.2 item 2:** new named multi-aggregate exception "BC-13 application-tracking: seeker purge on #8 (all applications of the seeker, their `profile_snapshot` rows, the seeker's `applicant_visibility` row and the `purged_seeker` tombstone)", bound: one seeker. `ApplicationClosureWorker` closes one application per transaction and #9/#48 write one `applicant_visibility` row, so neither needs an exception.
+
 ### Revision log (2026-12-23, BC-11 erratum)
 
 Status: REVISED. Scope: §6.2 (`build/plan/BC-11.slices.md` rule 6c, Q-BC11-P12; exception accepted at G0 §I BC-11 C-1). Text only; section numbers unchanged.
@@ -76,7 +89,7 @@ Decided at G0 preflight on 2026-11-28 (`build/questions.md` §F, Q-STACK-01…11
 | Migrations | **Flyway**, one Flyway run per module schema (§7.4) |
 | Persistence | Spring Data JPA (Hibernate 6) for aggregates, with separate JPA entity classes in `infrastructure.persistence`; `JdbcClient` for outbox/inbox |
 | Messaging | **In-process transactional outbox relay + inbox** (§6). A broker (Kafka/RabbitMQ) can replace the transport later behind the `MessageTransport` port without changing modules |
-| Search | **OpenSearch** (BC-12 Job Discovery only), via `opensearch-java` client |
+| Search | **OpenSearch** (BC-12 Job Discovery only), via a thin `java.net.http` + Jackson REST client (`OpenSearchHttp`, BC-12 infrastructure; no vendor client library) |
 | Architecture tests | **ArchUnit** (JUnit 5) in `tests/architecture` |
 | Unit/acceptance tests | **JUnit 5** + AssertJ |
 | Integration tests | **Testcontainers PostgreSQL** (+ OpenSearch container for BC-12) |
@@ -157,8 +170,6 @@ All versions are "latest stable" at the time step 1.1 runs; Spring-managed artif
 | `flyway-postgresql` | `org.flywaydb:flyway-database-postgresql` | infrastructure |
 | `postgresql` | `org.postgresql:postgresql` (runtime) | infrastructure, host |
 | `springdoc-openapi` | `org.springdoc:springdoc-openapi-starter-webmvc-ui` | host |
-| `opensearch-java` | `org.opensearch.client:opensearch-java` | job-discovery-infrastructure |
-| `httpclient5` | `org.apache.httpcomponents.client5:httpclient5` | job-discovery-infrastructure |
 | `tika-core` / `tika-parsers` | `org.apache.tika:tika-core`, `org.apache.tika:tika-parsers-standard-package` | document-language-infrastructure (`TextExtractor` adapter) |
 | `commons-csv` | `org.apache.commons:commons-csv` | partner-integration-infrastructure (`PartnerJobFeed` CSV adapter, Q-DOM-02) |
 | *(OCR, no Java artifact)* | Tesseract with `ara` + `eng` language data, installed as OS packages in the runtime image; driven through Tika's `TesseractOCRParser` (in `tika-parsers`) | document-language-infrastructure (`TikaTesseractExtractionEngine`, Q-BC03-PL-03/04) |
@@ -753,6 +764,10 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | BC-11 matching | Recalculation chunk (match rows of one seeker or one job) | ≤ 200 aggregates per transaction |
    | BC-11 matching | Seeker purge on #8 (matches, shortlist entries, talent-pool entries of the seeker) | one seeker |
    | BC-11 matching | Recommendations of one seeker (weekly issue, at most 10; open recommendations of one seeker-job pair on #40 / dismiss) | one seeker |
+   | BC-13 application-tracking | Seeker purge on #8 (all applications of the seeker, their `profile_snapshot` rows, the seeker's `applicant_visibility` row and the `purged_seeker` tombstone) | one seeker |
+   | BC-12 job-discovery | Alert state change on #9 / #48 (`SeekerAlertState` and all `SavedSearch` rows of the seeker; the flag on the saved search is a copy, G-XQ-19) | one seeker |
+   | BC-12 job-discovery | Seeker purge on #8 (interested list, saved searches, saved-search matches, alert state, the `purged_seeker` tombstone) | one seeker |
+   | BC-12 job-discovery | Alert fan-out of one published job on #22 (`saved_search_match` rows and #33 outbox rows) | one job, at most `jobsite.job-discovery.alerts.max-per-job` (default 1000) |
 
    Any other multi-aggregate write is a review finding (BLOCKING). A new exception needs a question in `build/questions.md`.
 3. **Table** (created in every schema by kernel migration `db/kernel/V0_1__outbox_inbox.sql`):

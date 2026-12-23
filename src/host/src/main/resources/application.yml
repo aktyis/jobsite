@@ -87,6 +87,15 @@ jobsite:
     weekly-cron: "0 0 6 * * MON"
     weekly-zone: Asia/Hebron
     weekly-batch: 200
+  # BC-13 application-tracking (slice plan rule 14): the keys ApplicationTrackingProperties binds.
+  # closure.* is the worker that closes the open applications of a suspended/expired job (#26, #28),
+  # one application per transaction; resume-link-ttl is the lifetime of the employer's CV link.
+  application-tracking:
+    closure:
+      enabled: true
+      delay: PT1S
+      batch: 100
+    resume-link-ttl: PT5M
   opensearch:
     url: http://localhost:9200
   # BC-03 document-language (plan rule 5). Runtime default: local file store + HMAC signed URLs

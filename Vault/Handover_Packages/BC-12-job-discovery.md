@@ -13,6 +13,14 @@
 | Status | **REVISED (G2 errata, 2026-12-03)** |
 | Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 
+**Revision log (2026-12-23, BC-12 erratum, architect review)**
+- **App. C-4 closed:** the three multi-aggregate exceptions (alert state on #9/#48, seeker purge on #8, alert fan-out on #22) are now named in Foundations §6.2.
+- **§8.1 `SearchCriteriaPayload`:** `contractTypes`, `skills`, `trainings`, `sectors` are `Set<String>` (as the frozen contract); `locations` stays `List<CriteriaLocationPayload>`.
+- **§9.1:** handler names are `On<Event>` (one class per event type, `name() = "job-discovery.On<Event>"`); #25-#28 are four classes sharing a plain collaborator.
+- **INV-BC12-12 / §10 `PurgeSeekerData`:** the percolator documents are deleted inside the purge transaction only when the seeker is not tombstoned and owns at least one saved search, and once more after commit (best effort). An index outage for a seeker with saved searches is `UNAVAILABLE` (inbox retry, not a business `Failure`); for any other seeker the purge never touches the index and always acknowledges (R-SAGA-2).
+- **§11.2:** PostgreSQL is the source of truth, the percolator index is a pre-filter. A missing or stale document can lose or add one alert until the reconciler repairs it (`index-reconciler.interval`); alerts are never back-filled. No rebuild or backfill in Phase 1 (`JobPostingReader` has no enumeration, DEF-W6-JD-01); this supersedes "full rebuild = re-read via `JobPostingReader`". The OpenSearch adapter is a `java.net.http` REST client; auth/TLS settings are not supported yet.
+- **#29 `JobSearched`:** carries the seeker's free-text keywords; named exception to P3-OUTBOX-PII (c) (human decision 2026-12-23, see `build/questions.md` P3-BC12-PII), covered by the 14-day outbox retention.
+
 **Revision log (2026-12-03, G2 errata)**
 
 - **Purge guard (Saga Catalog §2.5, slice SAGA-AD-7):** `PurgeSeekerData` writes `purged_seeker(job_seeker_id)`; seeker-keyed handlers (#7, #9, #48) return `Success` without effect for a tombstoned seeker; seeker commands (`ToggleSavedJob`, `SaveSearch`, `UpdateSavedSearch`) return `JOB_DISCOVERY_NOT_FOUND`; `MatchSavedSearches` skips saved searches of tombstoned owners (percolator docs are removed only after commit). The purge never returns a business `Failure` and re-acks every new #8 (new INV-BC12-15, §8.2, §10, §11, AC-BC12-40, tests T-BC12-A31…A33, I12; T-SAGA-AccountDeletion-15, -22).
