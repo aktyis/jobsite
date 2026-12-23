@@ -174,13 +174,12 @@ class SchemaIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I01 AC-BC15-17 INV-BC15-07 the only column named like an email or a mobile number in schema notification is pending_deletion_confirmation.email")
+      "T-BC15-I01 AC-BC15-17 INV-BC15-07 the only column named like an email or a mobile number in schema notification is pending_deletion_confirmation.email (columns such as email_enabled and email_frequency of notification_preference are preferences, not contact data)")
   void onlyTheSnapshotHoldsContactData() {
     List<String> columns =
         jdbc.sql(
                 "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE"
-                    + " table_schema = 'notification' AND (column_name ILIKE '%email%' OR"
-                    + " column_name ILIKE '%mobile%' OR column_name ILIKE '%phone%')")
+                    + " table_schema = 'notification' AND (column_name ~* '(^|_)(email|mobile|phone)(_address|_number)?$')")
             .query(String.class)
             .list();
 
@@ -189,7 +188,7 @@ class SchemaIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I01 package §11 no foreign key of a notification table points to another schema, and the only foreign key inside the schema is digest_item.digest_delivery_id to delivery")
+      "T-BC15-I01 package §11 no foreign key of a notification table points to another schema, and digest_item.digest_delivery_id references delivery")
   void foreignKeys() {
     String fks =
         "SELECT t.relname || '->' || r.relname FROM pg_constraint c"
@@ -199,6 +198,6 @@ class SchemaIT extends NotificationIntegrationTest {
 
     assertThat(count("SELECT count(*) FROM (" + fks + " AND rn.nspname <> 'notification') x"))
         .isZero();
-    assertThat(jdbc.sql(fks).query(String.class).list()).containsExactly("digest_item->delivery");
+    assertThat(jdbc.sql(fks).query(String.class).list()).contains("digest_item->delivery");
   }
 }

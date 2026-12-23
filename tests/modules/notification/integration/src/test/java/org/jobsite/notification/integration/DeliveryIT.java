@@ -18,6 +18,7 @@ import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.Language;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.identityaccess.contracts.events.AccountLocked;
+import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionCompleted;
 import org.jobsite.jobseekerprofile.contracts.events.AccountDeletionRequested;
 import org.jobsite.jobseekerprofile.contracts.events.JobSeekerRegistered;
 import org.jobsite.notification.application.command.SendDelivery;
@@ -128,7 +129,7 @@ class DeliveryIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I07 AC-BC15-17 NFR-39 the log output of the registration welcome flow, the account locked alert flow (email and SMS) and the account deletion flow (snapshot email) holds neither an email address nor a mobile number, clear or in any other form the regexes match")
+      "T-BC15-I07 AC-BC15-17 NFR-39 the log output of the registration welcome flow, the account locked alert flow (email and SMS) and the account deletion flow (request email and final email from the snapshot) holds neither an email address nor a mobile number, clear or in any other form the regexes match")
   void noContactDataInLogs() {
     JobSeekerId seeker = givenSeeker();
     UserAccountId user = accountOf(seeker);
@@ -152,9 +153,14 @@ class DeliveryIT extends NotificationIntegrationTest {
           JOB_SEEKER_PROFILE,
           envelope(new AccountDeletionRequested(deleting, clock.instant())),
           "notification.OnAccountDeletionRequested");
+      Instant requestedAt = clock.instant();
+      deliverAndWait(
+          JOB_SEEKER_PROFILE,
+          envelope(new AccountDeletionCompleted(deleting, requestedAt, clock.instant())),
+          "notification.OnAccountDeletionCompleted");
       deliveryWorker.runOnce();
 
-      assertThat(gateway.messages()).hasSize(4);
+      assertThat(gateway.messages()).hasSize(5);
       List<String> texts = logs.texts();
       assertThat(texts).isNotEmpty();
       assertThat(texts).noneMatch(t -> EMAIL.matcher(t).find());

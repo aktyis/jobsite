@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.jobsite.buildingblocks.contracts.Page;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.notification.domain.model.Delivery;
 import org.jobsite.notification.domain.model.DeliveryFilter;
@@ -88,23 +87,27 @@ public final class InMemoryDeliveryRepository extends MapStore<UUID, Delivery>
     return mine.size();
   }
 
+  private List<Delivery> matching(DeliveryFilter filter) {
+    return rows.values().stream()
+        .filter(d -> filter.recipient() == null || d.recipientId().equals(filter.recipient()))
+        .filter(d -> filter.type() == null || d.type() == filter.type())
+        .filter(d -> filter.channel() == null || d.channel() == filter.channel())
+        .filter(d -> filter.status() == null || d.status() == filter.status())
+        .filter(d -> filter.from() == null || !d.createdAt().isBefore(filter.from()))
+        .filter(d -> filter.to() == null || !d.createdAt().isAfter(filter.to()))
+        .sorted(
+            Comparator.comparing(Delivery::createdAt).thenComparing(d -> d.id().value()).reversed())
+        .toList();
+  }
+
   @Override
-  public Page<Delivery> search(DeliveryFilter filter, int page, int size) {
-    List<Delivery> hits =
-        rows.values().stream()
-            .filter(d -> filter.recipient() == null || d.recipientId().equals(filter.recipient()))
-            .filter(d -> filter.type() == null || d.type() == filter.type())
-            .filter(d -> filter.channel() == null || d.channel() == filter.channel())
-            .filter(d -> filter.status() == null || d.status() == filter.status())
-            .filter(d -> filter.from() == null || !d.createdAt().isBefore(filter.from()))
-            .filter(d -> filter.to() == null || !d.createdAt().isAfter(filter.to()))
-            .sorted(
-                Comparator.comparing(Delivery::createdAt)
-                    .thenComparing(d -> d.id().value())
-                    .reversed())
-            .toList();
-    List<Delivery> items = hits.stream().skip((long) page * size).limit(size).toList();
-    return new Page<>(items, page, size, hits.size());
+  public List<Delivery> search(DeliveryFilter filter, int page, int size) {
+    return matching(filter).stream().skip((long) page * size).limit(size).toList();
+  }
+
+  @Override
+  public long count(DeliveryFilter filter) {
+    return matching(filter).size();
   }
 
   // ---- test access

@@ -72,7 +72,7 @@ class DispatchIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-I02 AC-BC15-01 two different envelopes of one fact (same match, new eventId) are two inbox rows, but the module's own uniqueness is on the source event, so each creates its own item; the first envelope stays at one item")
+      "T-BC15-I02 AC-BC15-01 two MatchGenerated envelopes with different eventIds (two matches of one seeker and job) are two inbox rows and, because the module's uniqueness is on the source event, two in-app items")
   void sourceEventIsTheDedupeKey() {
     JobSeekerId seeker = givenSeeker();
     UserAccountId user = accountOf(seeker);

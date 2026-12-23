@@ -90,7 +90,7 @@ class WiringIT extends NotificationIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC15-U16 AC-BC15-02 AC-BC15-09 AC-BC15-15 the ChannelPolicy the context loaded from the production channel-policy.yml equals package §5.4 with the erratum of 2026-12-23: one row per catalog type (25); EMAIL ALLOWED_ON everywhere; SMS ALLOWED_ON only for ACCOUNT_LOCKED_ALERT (essential); IN_APP NOT_ALLOWED only for the account locked alert and the two deletion types; mandatory exactly for the six types; default frequency DIGEST only for NEW_MATCH")
+      "T-BC15-U16 AC-BC15-02 AC-BC15-09 AC-BC15-15 the ChannelPolicy the context loaded from the production channel-policy.yml equals package §5.4 with the erratum of 2026-12-23: one row per catalog type (25); EMAIL ALLOWED_ON everywhere; SMS ALLOWED_ON only for ACCOUNT_LOCKED_ALERT (essential); IN_APP NOT_ALLOWED only for the account locked alert and the two deletion types; mandatory exactly for the six types; default frequency DIGEST for NEW_MATCH and IMMEDIATE for every type but SAVED_SEARCH_ALERT (payload decides)")
   void productionPolicy() {
     assertThat(channelPolicy.rows()).hasSize(25);
     assertThat(channelPolicy.rows().keySet()).isEqualTo(EnumSet.allOf(NotificationType.class));
