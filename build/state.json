@@ -350,8 +350,9 @@
       "folder": "back-office",
       "type": "Supporting",
       "wave": 7,
-      "status": "TODO",
-      "slices": []
+      "status": "BUILT_NOT_INTEGRATED",
+      "slices": [],
+      "note": "code merged to main 2026-12-23; mutation 476/530 = 89%; seven @StaffOnly marked; host wiring, stand-in removal and system tests pending (integration step)"
     },
     {
       "bc": "BC-15",
