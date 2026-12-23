@@ -274,6 +274,8 @@ class ApplicantVisibilityIT extends ApplicationTrackingIntegrationTest {
         ON_REACTIVATED);
 
     assertThat(ids(list(recruiter, null, null))).containsExactly(id.value());
+    // package 5.2: SUBMITTED has no edge to SHORTLISTED, so the employer opens it first
+    open(id, recruiter);
     change(id, ApplicationStatus.SHORTLISTED, recruiter);
     assertThat(
             count(
