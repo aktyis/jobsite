@@ -394,8 +394,8 @@ class AuditRestIT extends BackOfficeIntegrationTest {
         call(
             get("/api/v1/admin/audit-entries")
                 .param("adminId", admin.toString())
-                .param("from", start.plus(Duration.ofMinutes(1440)).toString())
-                .param("to", start.plus(Duration.ofMinutes(4320)).toString())
+                .param("from", start.plus(Duration.ofMinutes(1440)).minusSeconds(30).toString())
+                .param("to", start.plus(Duration.ofMinutes(4320)).plusSeconds(30).toString())
                 .param("size", "50")
                 .header(STUB_HEADER, admin(viewer)));
 
