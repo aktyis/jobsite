@@ -334,3 +334,8 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-15 package erratum applied late (3ea2e77; first attempt failed silently on heading, caught and redone); BC-15 test-designer a828ba4c6a876e580 told to merge main. BC-14 planner still running
 - 2026-12-23 12:31 status: BC-14 planner active (plan file written, report pending), BC-15 test-designer active (3 files), logs 12:29-12:30
 - 2026-12-23 BC-14 plan done (9 slices, 31 ACs, A44(+A45-47)/I12(+I13,14)/U12). Human decided P3-BC14-PII (#38 reason null). Foundations 6.2 BC-14 row applied; defaults accepted P3-BC14-DEFAULTS. BC-14 test-designer next
+- 2026-12-23 12:42 status: BC-14 (ab8816d3632d88d2b, bc14-tests) and BC-15 (a828ba4c6a876e580, bc15-tests, 3 files) test-designers active, logs 12:39-12:41
+- 2026-12-23 BC-15 red tests committed (e74ca3e: 92 acceptance methods in 7 classes, 42 IT methods in 8 classes; arch/red/build PASS + scratch-stub check per designer); test-auditor dispatched. BC-14 designer still writing (5 files)
+- 2026-12-23 BC-15 test audit REQUEST_CHANGES (B1 callsFor count includes setup call; 7 SHOULD, 6 NIT; a842c3c); designer a828ba4c6a876e580 asked to fix; delta audit then lock
+- 2026-12-23 BC-15 designer fixed B1 + SHOULDs (e8477ac); delta audit dispatched to a844a9eb01bed0d24
+- 2026-12-23 BC-15 delta audit APPROVE (2254116), locked, merging to main; builder next
