@@ -11,7 +11,7 @@ class NotificationSettingsTest {
 
   private static NotificationSettings with(
       int max, int retry, int days, int batch, Duration lease, int digest, Language lang) {
-    return new NotificationSettings(max, retry, days, batch, lease, digest, "JobSite", lang);
+    return new NotificationSettings(max, retry, days, batch, lease, digest, 1, "JobSite", lang);
   }
 
   @Test
@@ -21,8 +21,9 @@ class NotificationSettingsTest {
     assertThat(d.retryMaxAttempts()).isEqualTo(5);
     assertThat(d.deletionSnapshotMaxDays()).isEqualTo(30);
     assertThat(d.deliveryBatch()).isEqualTo(50);
-    assertThat(d.lease()).isEqualTo(Duration.ofMinutes(2));
+    assertThat(d.lease()).isEqualTo(Duration.ofMinutes(15));
     assertThat(d.digestBatch()).isEqualTo(200);
+    assertThat(d.maxDigestBatches()).isEqualTo(50);
     assertThat(d.smsSenderId()).isEqualTo("JobSite");
     assertThat(d.defaultLanguage()).isEqualTo(Language.AR);
   }

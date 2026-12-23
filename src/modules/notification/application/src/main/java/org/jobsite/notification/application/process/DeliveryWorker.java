@@ -8,6 +8,7 @@ import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.IdGenerator;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.notification.application.command.NotificationSettings;
+import org.jobsite.notification.application.command.RecordDeliveryFailure;
 import org.jobsite.notification.application.command.SendDelivery;
 import org.jobsite.notification.domain.model.DeliveryId;
 import org.jobsite.notification.domain.repository.DeliveryRepository;
@@ -60,7 +61,19 @@ public final class DeliveryWorker {
                 + id
                 + " error="
                 + e.getClass().getSimpleName());
+        recordFailure(id);
       }
+    }
+  }
+
+  /** The send rolled back after a possible gateway call: count the attempt in a new transaction. */
+  private void recordFailure(DeliveryId id) {
+    try {
+      commands.send(new RecordDeliveryFailure(id), MessageContext.system(ids.newUuid(), null));
+    } catch (RuntimeException e) {
+      LOG.log(
+          System.Logger.Level.WARNING,
+          "delivery failure not recorded, the lease will expire: deliveryId=" + id);
     }
   }
 }

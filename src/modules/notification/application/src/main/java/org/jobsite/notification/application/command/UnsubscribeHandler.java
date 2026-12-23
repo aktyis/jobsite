@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jobsite.buildingblocks.application.CommandHandler;
 import org.jobsite.buildingblocks.domain.Result;
+import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.notification.domain.model.NotificationErrors;
 import org.jobsite.notification.domain.model.NotificationPreferences;
 import org.jobsite.notification.domain.model.UnsubscribeClaim;
@@ -29,6 +30,12 @@ public final class UnsubscribeHandler implements CommandHandler<Unsubscribe, Voi
       return Result.failure(NotificationErrors.invalidToken());
     }
     d.lock().lock(claim.get().userAccountId());
+    if (d.deletions()
+        .findById(JobSeekerId.forUserAccount(claim.get().userAccountId()))
+        .isPresent()) {
+      // P07 tombstone: a deleted seeker gets no preference rows; the link is accepted silently.
+      return Result.success();
+    }
     NotificationPreferences prefs =
         d.preferences()
             .find(claim.get().userAccountId())

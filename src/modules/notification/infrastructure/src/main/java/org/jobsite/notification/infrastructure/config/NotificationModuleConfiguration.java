@@ -163,7 +163,8 @@ public class NotificationModuleConfiguration {
         p.deletionSnapshotMaxDays(),
         p.delivery().batch(),
         p.delivery().lease(),
-        200,
+        p.digest().batch(),
+        p.digest().maxBatches(),
         p.sms().senderId(),
         p.defaultLanguage());
   }

@@ -28,6 +28,7 @@ public final class NotificationErrors {
   public static final String EMAIL_NOT_VERIFIED = "NOTIFICATION_EMAIL_NOT_VERIFIED";
   public static final String MOBILE_NOT_VERIFIED = "NOTIFICATION_MOBILE_NOT_VERIFIED";
   public static final String GATEWAY_UNAVAILABLE = "NOTIFICATION_GATEWAY_UNAVAILABLE";
+  public static final String PROCESSING_ERROR = "NOTIFICATION_PROCESSING_ERROR";
   public static final String ADDRESS_REJECTED = "NOTIFICATION_ADDRESS_REJECTED";
   public static final String RECIPIENT_PURGED = "NOTIFICATION_RECIPIENT_PURGED";
 

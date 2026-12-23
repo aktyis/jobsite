@@ -11,4 +11,5 @@ dependencies {
   implementation(project(":job-discovery-contracts"))
   implementation(project(":application-tracking-contracts"))
   testImplementation(project(":building-blocks-testing"))
+  testImplementation("org.mockito:mockito-core")
 }

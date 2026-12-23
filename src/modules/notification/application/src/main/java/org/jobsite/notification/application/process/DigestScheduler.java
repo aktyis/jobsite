@@ -1,7 +1,9 @@
 package org.jobsite.notification.application.process;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.jobsite.buildingblocks.application.CommandBus;
 import org.jobsite.buildingblocks.application.MessageContext;
 import org.jobsite.buildingblocks.domain.IdGenerator;
@@ -33,31 +35,53 @@ public final class DigestScheduler {
   }
 
   /**
-   * One run: every recipient with items, in batches, until none is left (or a batch is all
-   * failures).
+   * One run: batches of recipients with undigested items until none is left, at most {@code
+   * maxDigestBatches} batches. A recipient whose digest failed is not retried within the run, and a
+   * batch that holds only such recipients ends the run.
    */
   public void runOnce() {
-    List<UserAccountId> recipients = items.claimPendingRecipients(settings.digestBatch());
-    for (UserAccountId recipient : recipients) {
-      try {
-        Result<?> result =
-            commands.send(new SendDigest(recipient), MessageContext.system(ids.newUuid(), null));
-        if (result.isFailure()) {
-          LOG.log(
-              System.Logger.Level.WARNING,
-              "digest not created: recipientId="
-                  + recipient.value()
-                  + " code="
-                  + result.error().code());
+    Set<UserAccountId> failed = new HashSet<>();
+    for (int batch = 0; batch < settings.maxDigestBatches(); batch++) {
+      List<UserAccountId> recipients = items.claimPendingRecipients(settings.digestBatch());
+      boolean progress = false;
+      for (UserAccountId recipient : recipients) {
+        if (failed.contains(recipient)) {
+          continue;
         }
-      } catch (RuntimeException e) {
+        if (send(recipient)) {
+          progress = true;
+        } else {
+          failed.add(recipient);
+        }
+      }
+      if (!progress) {
+        return;
+      }
+    }
+  }
+
+  private boolean send(UserAccountId recipient) {
+    try {
+      Result<?> result =
+          commands.send(new SendDigest(recipient), MessageContext.system(ids.newUuid(), null));
+      if (result.isFailure()) {
         LOG.log(
             System.Logger.Level.WARNING,
-            "digest retried at the next run: recipientId="
+            "digest not created: recipientId="
                 + recipient.value()
-                + " error="
-                + e.getClass().getSimpleName());
+                + " code="
+                + result.error().code());
+        return false;
       }
+      return true;
+    } catch (RuntimeException e) {
+      LOG.log(
+          System.Logger.Level.WARNING,
+          "digest retried at the next run: recipientId="
+              + recipient.value()
+              + " error="
+              + e.getClass().getSimpleName());
+      return false;
     }
   }
 }

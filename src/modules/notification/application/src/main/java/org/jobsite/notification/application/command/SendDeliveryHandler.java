@@ -37,8 +37,14 @@ import org.jobsite.notification.domain.service.TemplateRenderer;
 
 /**
  * UC1 SendDelivery (package section 7): contact by source, verification checks, render, one gateway
- * call, then the outcome on the row. A rejected address or a bad template fails at once; a gateway
- * or lookup outage is retried with the backoff of {@link DeliveryRetryPolicy}.
+ * call, then the outcome on the row.
+ *
+ * <p>P03 (accepted for the stub gateway only): this handler runs inside the command bus
+ * transaction, so a DB connection is held while the gateway is called. Before a real provider is
+ * wired the call must move out of the transaction (claim, send, record outcome in separate steps);
+ * the guarded gateway timeout bounds the hold until then. Deferral: P3-BC15-DEFER-P03. A rejected
+ * address or a bad template fails at once; a gateway or lookup outage is retried with the backoff
+ * of {@link DeliveryRetryPolicy}.
  */
 public final class SendDeliveryHandler implements CommandHandler<SendDelivery, DeliveryStatus> {
 
@@ -173,9 +179,11 @@ public final class SendDeliveryHandler implements CommandHandler<SendDelivery, D
 
   private void fail(Delivery delivery, String code, String masked, Instant now) {
     delivery.markFailed(code, now, masked);
-    d.events()
-        .publish(
-            new NotificationDeliveryFailed(delivery.id().value(), delivery.channel().name(), code));
+    d.events().publish(failedEvent(delivery, code));
+  }
+
+  static NotificationDeliveryFailed failedEvent(Delivery delivery, String code) {
+    return new NotificationDeliveryFailed(delivery.id().value(), delivery.channel().name(), code);
   }
 
   // ------------------------------------------------------------------ contact

@@ -18,6 +18,7 @@ import org.jobsite.notification.application.command.MarkAllNotificationsReadHand
 import org.jobsite.notification.application.command.MarkNotificationReadHandler;
 import org.jobsite.notification.application.command.NotificationDispatcher;
 import org.jobsite.notification.application.command.NotificationSettings;
+import org.jobsite.notification.application.command.RecordDeliveryFailureHandler;
 import org.jobsite.notification.application.command.SendDeliveryHandler;
 import org.jobsite.notification.application.command.SendDigestHandler;
 import org.jobsite.notification.application.command.UnsubscribeHandler;
@@ -85,6 +86,7 @@ public final class NotificationApplicationModule {
     List<CommandHandler<?, ?>> commands =
         List.of(
             new SendDeliveryHandler(c, snapshots),
+            new RecordDeliveryFailureHandler(c),
             new SendDigestHandler(c),
             new EraseDeletionSnapshotHandler(snapshots),
             new ChangeSmsOptInHandler(c),

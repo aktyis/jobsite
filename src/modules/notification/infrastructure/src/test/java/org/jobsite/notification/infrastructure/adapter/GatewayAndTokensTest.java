@@ -80,6 +80,40 @@ class GatewayAndTokensTest {
   }
 
   @Test
+  void guardIsBoundedAndStopsOnDestroy() throws Exception {
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    NotificationGateway blocking =
+        m -> {
+          try {
+            release.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          return Result.success(new DeliveryReceipt("p", ReceiptStatus.SENT));
+        };
+    var guard = new GuardedNotificationGateway(blocking, Duration.ofMillis(1500));
+    var pool =
+        java.util.concurrent.Executors.newFixedThreadPool(
+            GuardedNotificationGateway.MAX_CONCURRENT_CALLS + 4);
+    java.util.List<java.util.concurrent.Future<Result<DeliveryReceipt>>> calls =
+        new java.util.ArrayList<>();
+    for (int i = 0; i < GuardedNotificationGateway.MAX_CONCURRENT_CALLS + 4; i++) {
+      calls.add(pool.submit(() -> guard.send(message())));
+    }
+    long unavailable = 0;
+    for (var f : calls) {
+      if (f.get().isFailure()) {
+        unavailable++;
+      }
+    }
+    assertThat(unavailable).isEqualTo(GuardedNotificationGateway.MAX_CONCURRENT_CALLS + 4);
+    release.countDown();
+    pool.shutdownNow();
+    guard.destroy();
+    assertThat(guard.send(message()).error().kind()).isEqualTo(ErrorKind.UNAVAILABLE);
+  }
+
+  @Test
   void tokensRoundTripAndRejectTampering() {
     var tokens = new HmacUnsubscribeTokens("s3cret", "https://x.example/");
     UserAccountId user = new UserAccountId(UUID.randomUUID());

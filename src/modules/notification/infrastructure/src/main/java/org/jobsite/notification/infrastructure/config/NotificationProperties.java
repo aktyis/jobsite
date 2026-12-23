@@ -26,7 +26,7 @@ public record NotificationProperties(
 
   public NotificationProperties {
     delivery = delivery == null ? new Delivery(null, null, null, null) : delivery;
-    digest = digest == null ? new Digest(null, null) : digest;
+    digest = digest == null ? new Digest(null, null, null, null) : digest;
     sweeper = sweeper == null ? new Sweeper(null, null) : sweeper;
     retry = retry == null ? new Retry(null) : retry;
     maxPerUserPerDay = maxPerUserPerDay == null ? 20 : maxPerUserPerDay;
@@ -48,13 +48,15 @@ public record NotificationProperties(
       enabled = enabled == null || enabled;
       poll = poll == null ? Duration.ofSeconds(2) : poll;
       batch = batch == null ? 50 : batch;
-      lease = lease == null ? Duration.ofMinutes(2) : lease;
+      lease = lease == null ? Duration.ofMinutes(15) : lease;
     }
   }
 
   /** The digest scheduler (cron in UTC). */
-  public record Digest(Boolean enabled, String cron) {
+  public record Digest(Boolean enabled, String cron, Integer batch, Integer maxBatches) {
     public Digest {
+      batch = batch == null ? 200 : batch;
+      maxBatches = maxBatches == null ? 50 : maxBatches;
       enabled = enabled == null || enabled;
       cron = cron == null || cron.isBlank() ? "0 0 5 * * *" : cron;
     }

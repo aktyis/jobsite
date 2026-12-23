@@ -8,6 +8,7 @@ import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.JobSeekerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.notification.domain.model.Channel;
+import org.jobsite.notification.domain.model.ContactSource;
 import org.jobsite.notification.domain.model.DeletionConfirmation;
 import org.jobsite.notification.domain.model.Delivery;
 import org.jobsite.notification.domain.model.DeliveryStatus;
@@ -122,7 +123,8 @@ public final class DeletionSnapshots {
 
   /**
    * Purge of the user's preferences, in-app items and digest items; PENDING deliveries other than
-   * {@code keep} are skipped.
+   * {@code keep} are skipped. Deliveries that read the deletion snapshot (the mandatory "request
+   * received" and final mails) are never skipped: a re-published #8 must not drop them.
    */
   void purge(UserAccountId user, Delivery keep) {
     d.preferences().delete(user);
@@ -131,7 +133,7 @@ public final class DeletionSnapshots {
     Instant now = d.clock().instant();
     for (Delivery delivery : d.deliveries().findByRecipient(user)) {
       if (delivery.status() == DeliveryStatus.PENDING
-          && delivery.channel() != null
+          && delivery.contactSource() != ContactSource.DELETION_SNAPSHOT
           && (keep == null || !delivery.id().equals(keep.id()))) {
         delivery.markSkipped(NotificationErrors.RECIPIENT_PURGED, now);
         d.deliveries().save(delivery);
