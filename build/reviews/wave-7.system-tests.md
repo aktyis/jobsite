@@ -130,3 +130,71 @@ Checked `RoundLimiter` and the configuration. pool 36, `reserve = max(2, 36/3) =
 - Unique fixtures: every test creates its own employer, seeker, posting, partner (UUID tags); queries filter by own id. The `LIKE '%key%'` counts in T-SYS-97 use before/after deltas. No absolute accumulating counts except as noted in S6.
 - Not order dependent except the clock (S7a). `T-SYS-109` ran first in the failing run and `T-SYS-108` is independent of it.
 - Decisions: P3-BC14-PII (#38 reason null) checked in T-SYS-93, 95, 97 against the real audit id, with a non-null input note in T-SYS-95/97 (meaningful). Six mandatory types: flagged list asserted exactly at `:174`; delivery proof, see B2. P07 tombstone: S1. B2 purge keeps the pending request mail: T-SYS-109, good, blocked only by B1.
+
+---
+
+# Delta audit (HEAD cc0e9bb, diff 8997c29..HEAD for `src` and `tests`)
+
+| Field | Value |
+|---|---|
+| Method | Read-only: `git diff 8997c29..HEAD -- src tests`, the BC-14, BC-15, BC-01, BC-05, BC-07 packages and Foundations section 9.1 error-kind table. I did not re-run any gate in this pass (the coordinator reports locked, arch, system 62, all PASS and 5 green runs of `NotificationDeletionSystemTest` in a clean worktree). |
+| **Verdict** | **APPROVE** (0 BLOCKING, 1 SHOULD, 3 NIT) |
+
+## B1 (snapshot erased under a pending mail): fixed in every ordering
+
+Change: `SendDeliveryHandler` now takes the per-seeker advisory lock for every `DELETION_SNAPSHOT` delivery before reading its status (re-reads after the lock), and after any non-PENDING outcome calls `DeletionSnapshots.eraseWhenNoMailNeedsIt`. That method locks again (re-entrant), returns unless the snapshot is completed (final mail exists), and erases only when no delivery with `contactSource = DELETION_SNAPSHOT` is still PENDING.
+
+Orderings walked through:
+- Final mail finishes first, request still PENDING: no erase; the request mail later finishes, sees the final mail terminal, erases. Unit tests `finalMailDeliveredWhileTheRequestMailIsPending...` and `requestMailDeliveredAfterTheFinalMailErases...`.
+- Request mail finishes before the final mail exists: snapshot not completed, return; the final mail's own completion erases. `requestMailFinishingBeforeTheFinalMailExists...`.
+- Final mail retried (PENDING): it is itself a pending snapshot mail, no erase. `aRetriedFinalMailKeepsTheSnapshot`.
+- Either mail ends FAILED or SKIPPED: terminal counts as "not needed", so the snapshot is not kept forever.
+- Both mails in one worker pass, or two nodes: serialised by the lock; the second sees the first's committed status (read committed, lock released at commit, `pg_advisory_xact_lock` in `JdbcRecipientLock`). The delivery is saved before the check in the same transaction, so the check sees its own outcome.
+
+Deadlock review: `claimDue` is one atomic `UPDATE ... FOR UPDATE SKIP LOCKED` statement in its own transaction, so no claim row lock is held while a send waits for the advisory lock. Lock order is always advisory lock first, then rows, in the saga steps (`onRequested`, `onCompleted`, purge), in `SendDigestHandler` and now in snapshot sends. A non-snapshot send takes row locks only and never asks for the advisory lock afterwards, so there is no cycle; at worst it delays a purge by one gateway timeout. There is one advisory lock per transaction, so no lock-ordering problem between two seekers. Cost to note (not a defect): a snapshot send holds the lock and the connection through the gateway call (up to the PT10S guard), the already accepted P3-BC15-DEFER-SEND-TX.
+
+30-day sweeper: `DeletionSnapshotSweeper` still calls `EraseDeletionSnapshotHandler`, which calls `erase` unconditionally, so it remains the upper bound (also for a snapshot that never completed). By then request retries (5 attempts, 1h21m of backoff) are terminal, so a pending mail cannot be dropped by it in practice.
+
+Residual: the new tests are mock-based interleavings, not a real two-thread test. The real race is covered end to end by T-SYS-109 and the five green runs reported. Acceptable.
+
+## B2 (mandatory opt-out): fixed, nothing weakened
+
+- `refuseOptOut` asserts exactly 400 `NOTIFICATION_MANDATORY_NOT_OPTIONAL` for each of the six types, then reads the preferences back and asserts `mandatory` true and `emailEnabled` still true. Matches package UC2 and AC-BC15-09.
+- The engine override is tested separately: `staleOptOut` seeds a stored switched-off preference by SQL for the type and recipient, then the real event path must still deliver (ACCOUNT_LOCKED_ALERT e-mail and SMS, in-app for the other four). That is the missing mutation case (override removed now fails). The SQL is labelled in the helper and the DisplayName. The non-mandatory control still uses the REST opt-out with an exact 200.
+
+## SHOULD items
+
+- S1 tombstone control: fixed. A live seeker gets the same `MatchGenerated` and the test awaits one NEW_MATCH in-app item and one digest item before the deleted-seeker case; the tombstone case adds `inAppCount == 0`.
+- S2 dedupe: fixed. It waits for a PUBLISHED row with `published_at` set (the reset clears it, so this is the second publish), then holds `during(1s)` an Awaitility assertion of one inbox row, PROCESSED, one read-model row (T-SYS-94) / one request mail still DELIVERED (T-SYS-108). Not a sleep. Residual softness: the one-second window cannot prove a negative forever, acceptable.
+- S3 exact codes: fixed for the statuses below; see the BC-14 table check.
+- S4 gateway seam: the delegate is now captured and put back in `@AfterEach` per test and no longer a static, so nothing leaks into other classes and a second context is harmless. Reflection remains (a `notificationGatewayDelegate` bean would remove it and needs a human unlock of `SystemTestConfiguration`); not required.
+- S5 unverified e-mail: T-SYS-110 added, no SQL shortcut: in-app item exists, e-mail SKIPPED `NOTIFICATION_EMAIL_NOT_VERIFIED`, `masked_address` null, and a mandatory ACCOUNT_LOCKED_ALERT e-mail skipped the same way while its SMS is DELIVERED; `Mode.RECORD` proves only one provider call (the SMS). Real for-the-right-reason test.
+- S6 T-SYS-104: fixed. `unreadBefore` equals the size of the unread list, the other user's actual item id is looked up and asserted absent, other user's read/delete is exactly 404, mark-all count equals `unreadBefore - 1`.
+- S7a clock: unchanged by design (documented pattern). S7b T-SYS-97: direction flips at the 3650 bound, restore always runs in `finally`, its assertions run only when the body passed (so a restore failure cannot mask the first error) and then also verify the original value. Fine.
+- N2 recruiter-versus-owner wording in T-SYS-96 was not changed (the login check still names the recruiter): still a NIT.
+
+No assertion was weakened; every changed assertion is stricter (exact status, exact count, extra row checks). `firstDelivery` only makes a missing row an AssertionError that Awaitility retries instead of an `IndexOutOfBounds`.
+
+## Engineer's exact statuses versus the packages (not only observed values)
+
+| Test | Asserted | Package basis | Match |
+|---|---|---|---|
+| T-SYS-95 second suspend | 409 | BC-14 route table: owner codes `409 JOB_POSTING_INVALID_TRANSITION`; Foundations 9.1 `INVALID_STATE` is 409 | yes |
+| T-SYS-96 second ban | 409 | BC-05 `BanEmployer` error `_INVALID_TRANSITION` (state error, 409 by 9.1); BC-14 rule "status of the owner's kind" | yes |
+| T-SYS-96 disabled recruiter logs in | 403 | BC-01 `POST /sessions`: 403 `IDENTITY_ACCESS_ACCOUNT_DISABLED`, INV-BC01-16 | yes |
+| T-SYS-97 value 1 out of range | 400 | BC-14 `UpdateSystemSetting`: `_SETTING_VALUE_INVALID` / `_SETTING_CONSTRAINT_VIOLATION` (400) | yes |
+| T-SYS-98 ADMIN without MFA | 403 | BC-14 INV-BC14-08, AC-BC14-26, I06: 403 `COMMON_MFA_REQUIRED` (the filter returns 403, not 401) | yes |
+| T-SYS-99 ban of an unknown employer | 404 | not listed in the BC-05 `BanEmployer` error row (only `_INVALID_TRANSITION`, `_REASON_REQUIRED`); BC-05 has `EMPLOYER_NOT_FOUND` for other commands, Foundations maps NOT_FOUND to 404, BC-14 route text allows 404 | consistent, but a package gap (N-D1) |
+| T-SYS-103 unsubscribe mandatory / forged | 400 plus codes `NOTIFICATION_MANDATORY_NOT_OPTIONAL` / `NOTIFICATION_INVALID_UNSUBSCRIBE_TOKEN` | BC-15 UC2 and route table (400 `_INVALID_UNSUBSCRIBE_TOKEN`); mandatory code from INV-BC15-03 | yes |
+| T-SYS-104 other user read/delete | 404 | BC-15 UC3 `_NOT_FOUND` (404, also for others' items) | yes |
+
+## Remaining findings
+
+- **S-D1 (SHOULD, small):** the BC-14 statuses above are asserted as numbers only. The package fixes the codes, and a different failure with the same status would still pass (for example a 403 from the role check instead of `COMMON_MFA_REQUIRED`, a 400 from `BACK_OFFICE_REASON_REQUIRED` instead of the setting constraint, a 403 `IDENTITY_ACCESS_ACCOUNT_NOT_ACTIVATED` instead of `..._DISABLED`, a 409 for a different transition). Add `path("code")` assertions for 409/409/403/400/403 (T-SYS-95, 96, 97, 98). Not blocking: the audit side effects next to each assertion pin the cause.
+- **N-D1:** package gap for the 404 of ban/deactivate of an unknown employer: add `EMPLOYER_NOT_FOUND` to the `BanEmployer`/`DeactivateEmployer` error cell at the next Vault sync; the test's 404 is right under Foundations 9.1.
+- **N-D2:** the T-SYS-97 `passed` flag means a failed restore after a failed body leaves the global setting changed silently; log or fail with a suppressed exception.
+- **N-D3:** `staleOptOut` writes two tables by SQL; if BC-15 changes the preference schema the helper breaks loudly (good), keep it next to the DisplayName that explains it.
+
+## Verdict
+
+**APPROVE.** B1 is fixed in all orderings with a deadlock-free lock order and the sweeper bound intact; B2 and S1 to S7 are fixed without weakening any assertion; the BC-14 statuses match the package and the Foundations error-kind table. S-D1 is optional hardening.
