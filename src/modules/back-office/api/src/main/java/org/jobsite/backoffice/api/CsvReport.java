@@ -9,6 +9,9 @@ final class CsvReport {
 
   private static final byte[] BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
+  private static final java.util.regex.Pattern NUMBER =
+      java.util.regex.Pattern.compile("[+-]?\\d+(\\.\\d+)?");
+
   private CsvReport() {}
 
   static byte[] render(ReportTable table) {
@@ -32,9 +35,18 @@ final class CsvReport {
     out.append("\r\n");
   }
 
+  /**
+   * One cell: a leading {@code = + - @ TAB CR} would be run as a formula by a spreadsheet, so a
+   * single quote goes in front (OWASP CSV injection); then RFC 4180 quoting.
+   */
   static String cell(String value) {
     if (value == null) {
       return "";
+    }
+    if (!value.isEmpty()
+        && "=+-@\t\r".indexOf(value.charAt(0)) >= 0
+        && !NUMBER.matcher(value).matches()) {
+      value = "'" + value;
     }
     boolean quote =
         value.indexOf(',') >= 0

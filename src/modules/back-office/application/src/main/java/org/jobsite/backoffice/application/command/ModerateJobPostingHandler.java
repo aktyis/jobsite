@@ -69,7 +69,15 @@ public final class ModerateJobPostingHandler
     }
     var last = run.steps().get(run.steps().size() - 1);
     moderationCase.recordOutcome(last.outcome(), last.ownerErrorCode(), last.auditEntryId());
-    d.moderationCases().save(moderationCase);
+    try {
+      d.moderationCases().save(moderationCase);
+    } catch (RuntimeException e) {
+      if (AdminActionExecutor.isConflict(e)) {
+        return Result.failure(BackOfficeErrors.concurrentModification());
+      }
+      support.executor().failedWrite(last.action(), last.targetId(), run.correlationId(), e);
+      return Result.failure(BackOfficeErrors.auditFailed());
+    }
     return Result.success(new ModerationCaseResult(moderationCase.id(), run.result()));
   }
 

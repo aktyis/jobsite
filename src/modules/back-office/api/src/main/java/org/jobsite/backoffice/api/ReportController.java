@@ -29,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 public class ReportController {
 
+  private static final java.time.format.DateTimeFormatter FILE_STAMP =
+      java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+          .withZone(java.time.ZoneOffset.UTC);
   private static final MediaType CSV = MediaType.parseMediaType("text/csv");
 
   private final CommandBus commands;
@@ -59,7 +62,13 @@ public class ReportController {
           .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
           .header(
               HttpHeaders.CONTENT_DISPOSITION,
-              "attachment; filename=\"" + type.name() + "-" + from + "-" + to + ".csv\"")
+              "attachment; filename=\""
+                  + type.name()
+                  + "-"
+                  + FILE_STAMP.format(from)
+                  + "-"
+                  + FILE_STAMP.format(to)
+                  + ".csv\"")
           .body(CsvReport.render(table));
     }
     return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(Dtos.report(table));

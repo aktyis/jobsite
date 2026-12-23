@@ -87,6 +87,9 @@ public final class UpdateSystemSettingHandler
       d.events().publish(new SystemSettingChanged(c.key().value(), setting.value(), admin));
       support.executor().persist(entry);
     } catch (RuntimeException e) {
+      if (AdminActionExecutor.isConflict(e)) {
+        return Result.failure(BackOfficeErrors.concurrentModification());
+      }
       support.executor().failed(entry, correlationId, e);
       return Result.failure(BackOfficeErrors.auditFailed());
     }

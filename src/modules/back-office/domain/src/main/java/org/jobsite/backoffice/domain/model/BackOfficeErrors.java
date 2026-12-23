@@ -5,6 +5,9 @@ import org.jobsite.buildingblocks.domain.Error;
 /** Error catalogue of BC-14 (package 10 and 12, slice plan rule 9). */
 public final class BackOfficeErrors {
 
+  /** Same code as the kernel mapping of an optimistic-lock conflict (409). */
+  public static final String CONCURRENT_MODIFICATION = "COMMON_CONCURRENT_MODIFICATION";
+
   public static final String MFA_REQUIRED = "COMMON_MFA_REQUIRED";
   public static final String FORBIDDEN = "COMMON_FORBIDDEN";
   public static final String REASON_REQUIRED = "BACK_OFFICE_REASON_REQUIRED";
@@ -89,5 +92,10 @@ public final class BackOfficeErrors {
 
   public static Error settingKeyInvalid() {
     return Error.validation(SETTING_KEY_INVALID, "The setting key is invalid.");
+  }
+
+  public static Error concurrentModification() {
+    return Error.conflict(
+        CONCURRENT_MODIFICATION, "The record was changed by someone else; reload and retry.");
   }
 }

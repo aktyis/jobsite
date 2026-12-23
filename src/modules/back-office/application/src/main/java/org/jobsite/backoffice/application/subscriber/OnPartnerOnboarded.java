@@ -7,7 +7,7 @@ import org.jobsite.buildingblocks.contracts.EventEnvelope;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.partnerintegration.contracts.events.PartnerOnboarded;
 
-/** #8: remembers the partner so an admin can find it and approve it. */
+/** #34: remembers the partner so an admin can find it and approve it. */
 public final class OnPartnerOnboarded implements IntegrationEventHandler<PartnerOnboarded> {
 
   public static final String NAME = "back-office.OnPartnerOnboarded";

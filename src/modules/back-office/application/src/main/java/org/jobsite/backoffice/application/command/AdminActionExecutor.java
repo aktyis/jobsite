@@ -159,16 +159,32 @@ public final class AdminActionExecutor {
   /** Logs the single ERROR line of a failed audit write and returns the exception to throw. */
   public AuditWriteFailedException failed(
       AdminAuditEntry entry, UUID correlationId, RuntimeException cause) {
+    return failedWrite(entry.action(), entry.targetId(), correlationId, cause);
+  }
+
+  /** As {@link #failed} for a write that has no entry at hand (the moderation case row). */
+  public AuditWriteFailedException failedWrite(
+      AdminAction action, String targetId, UUID correlationId, RuntimeException cause) {
     LOG.log(
         Level.ERROR,
         "AUDIT_FAILED action="
-            + entry.action()
+            + action
             + " target="
-            + entry.targetId()
+            + targetId
             + " correlationId="
             + correlationId
             + " error="
             + cause.getClass().getSimpleName());
     return new AuditWriteFailedException(correlationId, cause);
+  }
+
+  /** An optimistic-lock conflict (Spring's exception, matched by name: no Spring here). */
+  public static boolean isConflict(Throwable t) {
+    for (Class<?> c = t.getClass(); c != null; c = c.getSuperclass()) {
+      if (c.getSimpleName().equals("OptimisticLockingFailureException")) {
+        return true;
+      }
+    }
+    return false;
   }
 }

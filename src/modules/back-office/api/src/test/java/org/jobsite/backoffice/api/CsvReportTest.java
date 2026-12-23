@@ -33,4 +33,26 @@ class CsvReportTest {
     assertThat(CsvReport.cell("a\rb")).isEqualTo("\"a\rb\"");
     assertThat(CsvReport.cell("x")).isEqualTo("x");
   }
+
+  @Test
+  @DisplayName("a cell that starts with = + - @ TAB or CR is neutralised with a single quote")
+  void formulaInjection() {
+    assertThat(CsvReport.cell("=HYPERLINK(\"http://x\")"))
+        .isEqualTo("\"'=HYPERLINK(\"\"http://x\"\")\"");
+    assertThat(CsvReport.cell("+cmd")).isEqualTo("'+cmd");
+    assertThat(CsvReport.cell("-cmd")).isEqualTo("'-cmd");
+    assertThat(CsvReport.cell("@SUM(A1)")).isEqualTo("'@SUM(A1)");
+    assertThat(CsvReport.cell("\tcmd")).isEqualTo("'\tcmd");
+    assertThat(CsvReport.cell("\rcmd")).isEqualTo("\"'\rcmd\"");
+  }
+
+  @Test
+  @DisplayName("an ordinary value, an inner symbol and a plain number are unchanged")
+  void ordinaryValuesUnchanged() {
+    assertThat(CsvReport.cell("nurse")).isEqualTo("nurse");
+    assertThat(CsvReport.cell("a=b")).isEqualTo("a=b");
+    assertThat(CsvReport.cell("12")).isEqualTo("12");
+    assertThat(CsvReport.cell("-3")).isEqualTo("-3");
+    assertThat(CsvReport.cell("")).isEmpty();
+  }
 }

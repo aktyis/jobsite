@@ -252,6 +252,9 @@ public final class AdminQueries {
                     q.actor(),
                     AdminArea.ADMIN_ONLY,
                     () -> {
+                      if (q.limit() < 1 || q.limit() > 100) {
+                        return Result.failure(BackOfficeErrors.invalidPage());
+                      }
                       Result<List<PurgeRunRow>> runs =
                           d.activityReports().recentPurgeRuns(q.limit());
                       return runs.isSuccess() ? runs : Upstream.failure(runs);

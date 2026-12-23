@@ -8,7 +8,7 @@ import org.jobsite.backoffice.domain.repository.OnboardedPartnerRepository;
 import org.jobsite.buildingblocks.sharedkernel.PartnerId;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Partners that registered (#8). */
+/** Partners that registered (#34). */
 public final class JdbcOnboardedPartnerRepository implements OnboardedPartnerRepository {
 
   private final JdbcClient jdbc;
@@ -17,7 +17,7 @@ public final class JdbcOnboardedPartnerRepository implements OnboardedPartnerRep
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
   }
 
-  /** {@code ON CONFLICT DO NOTHING}: a redelivered #8 must not abort the inbox transaction. */
+  /** {@code ON CONFLICT DO NOTHING}: a redelivered #34 must not abort the inbox transaction. */
   @Override
   public boolean insertIfAbsent(OnboardedPartnerEntry e) {
     return jdbc.sql(
