@@ -298,3 +298,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 05:35 status: BC-11 builder on fix loop 1 (091c8b5 review fixes, then mutation-gap tests through 4356c4f); active, log 05:34
 - 2026-12-23 BC-11 fix loop 1 done, verified in worktree: locked, arch, gate all PASS; mutation 1227/1390 (88%). Merging build/bc11-matching to main. Deferrals P3-BC11-DEFER.
 - 2026-12-23 BC-11 merged to main (7f7c86b). Human approved P3-W5-UNLOCK. Dispatching wave 5 integration-engineer.
+- 2026-12-23 08:17 status: wave 5 integration-engineer active (7 files in progress, no commit yet)
+- 2026-12-23 wave 5 integration merged to main (36c4410): clean-worktree locked/arch/system PASS (system 35/35), smoke PASS per engineer; auditor APPROVE (PublishAsActivityTracking scope extension noted, DEF-W5-01); wave-5.report.md written; awaiting G-W5
