@@ -16,6 +16,7 @@ import org.jobsite.identityaccess.application.IdentityAccessApplicationModule;
 import org.jobsite.identityaccess.application.IdentityAccessDependencies;
 import org.jobsite.identityaccess.application.process.IdentityPurgeRunner;
 import org.jobsite.identityaccess.contracts.api.ContactLookup;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 import org.jobsite.identityaccess.domain.port.ExternalIdentityProvider;
 import org.jobsite.identityaccess.domain.port.IdentityMessageSender;
@@ -201,6 +202,11 @@ public class IdentityAccessModuleConfiguration {
   @Bean
   IdentityProvider identityProvider(CommandBus commands, QueryBus queries) {
     return IdentityAccessApplicationModule.identityProvider(commands, queries);
+  }
+
+  @Bean
+  IdentityAdministration identityAdministration(CommandBus commands, QueryBus queries) {
+    return IdentityAccessApplicationModule.identityAdministration(commands, queries);
   }
 
   @Bean

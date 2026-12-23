@@ -7,15 +7,15 @@ import org.jobsite.backoffice.domain.port.IdentityAdminPort;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.contracts.api.IdentityProvider;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** BC-01 account administration (package 9.2); the acting admin id is the admin account. */
 public final class IdentityAdminPortAdapter implements IdentityAdminPort {
 
-  private final ObjectProvider<IdentityProvider> identity;
+  private final ObjectProvider<IdentityAdministration> identity;
 
-  public IdentityAdminPortAdapter(ObjectProvider<IdentityProvider> identity) {
+  public IdentityAdminPortAdapter(ObjectProvider<IdentityAdministration> identity) {
     this.identity = Objects.requireNonNull(identity, "identity");
   }
 
