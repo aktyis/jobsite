@@ -59,13 +59,14 @@ public final class OpenApplicationHandler
       d.applications().save(application);
       ApplicationEvents.publish(d.events(), application);
     }
-    String profileJson =
-        d.snapshots()
-            .findByApplication(application.id())
-            .map(ProfileSnapshotBody::profileJson)
-            .orElse(null);
+    Optional<ProfileSnapshotBody> body = d.snapshots().findByApplication(application.id());
+    if (body.isEmpty()) {
+      // purged between the read and here: the application is gone for the employer
+      return Result.failure(ApplicationTrackingErrors.notFound());
+    }
     return Result.success(
-        ApplicationViews.employerDetail(application, profileJson, resumeUrl(application)));
+        ApplicationViews.employerDetail(
+            application, body.get().profileJson(), resumeUrl(application)));
   }
 
   /** The signed CV link, or null: no CV, CV deleted later, store down or any failure. */

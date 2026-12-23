@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public final class JdbcApplicationRepository implements ApplicationRepository {
 
-  private static final String UNIQUE_PAIR = "uq_application_seeker_job";
+  private static final String UNIQUE_VIOLATION = "23505";
 
   private final JdbcClient jdbc;
 
@@ -52,8 +52,11 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
     } else {
       update(a);
     }
+    int stored = a.version() == 0L ? 0 : maxStoredSequence(a.id());
     for (StatusChange c : a.statusHistory()) {
-      insertChange(a.id(), c);
+      if (c.sequence() > stored) {
+        insertChange(a.id(), c);
+      }
     }
     if (a.purged()) {
       jdbc.sql(
@@ -113,11 +116,25 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
           .params(parameters(a))
           .update();
     } catch (DataIntegrityViolationException e) {
-      if (String.valueOf(e.getMessage()).contains(UNIQUE_PAIR)) {
+      if (isUniqueViolation(e)) {
         throw new DuplicateApplicationException(e);
       }
       throw e;
     }
+  }
+
+  /**
+   * True when a cause is a PostgreSQL unique violation (SQLState 23505). The only unique keys of
+   * the insert are the fresh primary key and {@code uq_application_seeker_job}, so the SQLState
+   * identifies the duplicate pair without reading message text.
+   */
+  static boolean isUniqueViolation(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+      if (t instanceof java.sql.SQLException sql && UNIQUE_VIOLATION.equals(sql.getSQLState())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void update(Application a) {
@@ -137,6 +154,16 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
       throw new OptimisticLockingFailureException(
           "application " + a.id().value() + " was changed concurrently");
     }
+  }
+
+  private int maxStoredSequence(ApplicationId id) {
+    return jdbc.sql(
+            "SELECT coalesce(max(sequence), 0) FROM "
+                + T
+                + "application_status_change WHERE application_id = :id")
+        .param("id", id.value())
+        .query(Integer.class)
+        .single();
   }
 
   private void insertChange(ApplicationId id, StatusChange c) {

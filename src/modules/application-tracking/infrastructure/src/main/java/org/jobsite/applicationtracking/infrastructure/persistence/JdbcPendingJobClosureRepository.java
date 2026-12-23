@@ -26,8 +26,7 @@ public final class JdbcPendingJobClosureRepository implements PendingJobClosureR
                 + T
                 + "pending_job_closure (job_posting_id, reason, requested_at)"
                 + " VALUES (:job, :reason, :at)"
-                + " ON CONFLICT (job_posting_id) DO UPDATE SET reason = EXCLUDED.reason,"
-                + " requested_at = EXCLUDED.requested_at")
+                + " ON CONFLICT (job_posting_id) DO NOTHING")
         .param("job", closure.jobPostingId().value())
         .param("reason", closure.reason().name())
         .param("at", Sql.ts(closure.requestedAt()))

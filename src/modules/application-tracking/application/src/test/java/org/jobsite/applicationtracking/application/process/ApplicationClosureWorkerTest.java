@@ -230,4 +230,17 @@ class ApplicationClosureWorkerTest {
   void theBatchMustBePositive() {
     assertThatThrownBy(() -> worker(0)).isInstanceOf(IllegalArgumentException.class);
   }
+
+  /** Stands in for Spring's exception of the same name; the worker matches by simple name. */
+  static class OptimisticLockingFailureException extends RuntimeException {}
+
+  static class DerivedLockLoss extends OptimisticLockingFailureException {}
+
+  @Test
+  void aLostVersionRaceIsRecognisedAndOtherErrorsAreNot() {
+    assertThat(ApplicationClosureWorker.isLostRace(new OptimisticLockingFailureException()))
+        .isTrue();
+    assertThat(ApplicationClosureWorker.isLostRace(new DerivedLockLoss())).isTrue();
+    assertThat(ApplicationClosureWorker.isLostRace(new IllegalStateException())).isFalse();
+  }
 }

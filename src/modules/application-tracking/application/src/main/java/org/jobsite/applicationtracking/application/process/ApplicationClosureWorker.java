@@ -90,11 +90,21 @@ public final class ApplicationClosureWorker {
       }
     } catch (RuntimeException e) {
       LOG.log(
-          System.Logger.Level.WARNING,
+          isLostRace(e) ? System.Logger.Level.DEBUG : System.Logger.Level.WARNING,
           "application closure retried later: applicationId="
               + id.value()
               + " error="
               + e.getClass().getSimpleName());
     }
+  }
+
+  /** Another node won the version check: normal with several nodes, not worth a warning. */
+  static boolean isLostRace(Throwable e) {
+    for (Class<?> c = e.getClass(); c != null; c = c.getSuperclass()) {
+      if (c.getSimpleName().equals("OptimisticLockingFailureException")) {
+        return true;
+      }
+    }
+    return false;
   }
 }

@@ -41,7 +41,8 @@ public final class JdbcApplicantVisibilityRepository implements ApplicantVisibil
                 + "applicant_visibility (job_seeker_id, hidden, changed_at)"
                 + " VALUES (:id, :hidden, :at)"
                 + " ON CONFLICT (job_seeker_id) DO UPDATE SET hidden = EXCLUDED.hidden,"
-                + " changed_at = EXCLUDED.changed_at")
+                + " changed_at = EXCLUDED.changed_at"
+                + " WHERE applicant_visibility.changed_at < EXCLUDED.changed_at")
         .param("id", visibility.jobSeekerId().value())
         .param("hidden", visibility.hidden())
         .param("at", Sql.ts(visibility.changedAt()))

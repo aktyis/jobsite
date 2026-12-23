@@ -3,7 +3,9 @@ package org.jobsite.applicationtracking.infrastructure.adapter;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.jobsite.applicationtracking.domain.model.ApplicationTrackingErrors;
 import org.jobsite.applicationtracking.domain.port.EmployerMembershipPort;
+import org.jobsite.buildingblocks.infrastructure.web.ResultFailureException;
 import org.jobsite.buildingblocks.sharedkernel.EmployerId;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
 import org.jobsite.employer.contracts.api.EmployerMembershipReader;
@@ -16,6 +18,9 @@ import org.springframework.beans.factory.ObjectProvider;
  * resolved at call time.
  */
 public final class EmployerMembershipPortAdapter implements EmployerMembershipPort {
+
+  private static final System.Logger LOG =
+      System.getLogger(EmployerMembershipPortAdapter.class.getName());
 
   private static final Set<String> ROLES = Set.of("OWNER", "RECRUITER");
 
@@ -32,9 +37,16 @@ public final class EmployerMembershipPortAdapter implements EmployerMembershipPo
 
   @Override
   public Optional<EmployerId> employerOf(UserAccountId user) {
-    return upstream
-        .getObject()
-        .findByUserAccountId(user)
+    Optional<EmployerMembershipView> found;
+    try {
+      found = upstream.getObject().findByUserAccountId(user);
+    } catch (RuntimeException e) {
+      LOG.log(
+          System.Logger.Level.WARNING,
+          "employer membership module failed: error=" + e.getClass().getSimpleName());
+      throw new ResultFailureException(ApplicationTrackingErrors.upstreamUnavailable());
+    }
+    return found
         .filter(v -> v.role() != null && ROLES.contains(v.role()))
         .map(EmployerMembershipView::employerId);
   }

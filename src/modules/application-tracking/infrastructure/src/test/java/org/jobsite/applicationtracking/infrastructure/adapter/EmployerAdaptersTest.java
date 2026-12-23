@@ -73,4 +73,20 @@ class EmployerAdaptersTest {
     when(profiles.findPublicProfile(employer)).thenThrow(new IllegalStateException("down"));
     assertThat(names.findName(employer)).isEmpty();
   }
+
+  @Test
+  void aMembershipOutageIsAnUnavailableFailure() {
+    when(members.findByUserAccountId(user)).thenThrow(new IllegalStateException("down"));
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> membership.employerOf(user))
+        .isInstanceOfSatisfying(
+            org.jobsite.buildingblocks.infrastructure.web.ResultFailureException.class,
+            e ->
+                assertThat(e.error().code())
+                    .isEqualTo(
+                        org.jobsite.applicationtracking.domain.model.ApplicationTrackingErrors
+                            .UPSTREAM_UNAVAILABLE));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> membership.isMember(user, employer))
+        .isInstanceOf(org.jobsite.buildingblocks.infrastructure.web.ResultFailureException.class);
+  }
 }
