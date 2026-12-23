@@ -294,7 +294,7 @@ class JobModerationAcceptanceTest {
     assertThat(moderationCase.auditEntryId()).isEqualTo(remove.id());
     assertThat(moderationCase.reasonCode()).isEqualTo(CODE);
     assertThat(h.recorded()).hasSize(2);
-    assertThat(h.jobPostings.statusOf(job)).isEqualTo("REMOVED");
+    assertThat(h.jobPostings.statusOf(job)).isEqualTo("ARCHIVED");
   }
 
   @Test

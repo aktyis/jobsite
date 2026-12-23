@@ -20,8 +20,8 @@ import org.jobsite.buildingblocks.sharedkernel.JobPostingId;
 
 /**
  * BC-07 moderation API and admin readers as seen by BC-14. The fake knows the postings it was given
- * and applies the BC-07 state rules the package cases rely on: {@code suspend} needs ACTIVE, {@code
- * remove} and {@code reinstate} need SUSPENDED, anything else is {@code
+ * and applies the BC-07 state rules the package cases rely on: {@code suspend} needs ACTIVE or
+ * PAUSED (as BC-07), {@code remove} and {@code reinstate} need SUSPENDED, anything else is {@code
  * JOB_POSTING_INVALID_TRANSITION}; an unknown posting is {@code JOB_POSTING_NOT_FOUND}. A scripted
  * failure ({@link #failing}) wins over the state rules.
  */
@@ -57,7 +57,11 @@ public final class FakeJobPostingModerationPort extends FakePort
   }
 
   private Result<Void> transition(
-      String method, JobPostingId id, String required, String target, Object... args) {
+      String method,
+      JobPostingId id,
+      java.util.Set<String> required,
+      String target,
+      Object... args) {
     log.record("jobPostings", method, args);
     Optional<Error> scripted = scriptedFailure(method, id);
     if (scripted.isPresent()) {
@@ -67,7 +71,7 @@ public final class FakeJobPostingModerationPort extends FakePort
     if (current == null) {
       return Result.failure(Error.notFound("JOB_POSTING_NOT_FOUND", "Unknown posting."));
     }
-    if (!current.status().equals(required)) {
+    if (!required.contains(current.status())) {
       return Result.failure(
           Error.invalidState(Codes.JOB_INVALID_TRANSITION, "Transition not allowed."));
     }
@@ -81,17 +85,25 @@ public final class FakeJobPostingModerationPort extends FakePort
   @Override
   public Result<Void> suspend(
       JobPostingId id, AdminId admin, ModerationReasonCode reasonCode, String note) {
-    return transition("suspend", id, "ACTIVE", "SUSPENDED", id, admin, reasonCode, note);
+    return transition(
+        "suspend",
+        id,
+        java.util.Set.of("ACTIVE", "PAUSED"),
+        "SUSPENDED",
+        id,
+        admin,
+        reasonCode,
+        note);
   }
 
   @Override
   public Result<Void> reinstate(JobPostingId id, AdminId admin) {
-    return transition("reinstate", id, "SUSPENDED", "ACTIVE", id, admin);
+    return transition("reinstate", id, java.util.Set.of("SUSPENDED"), "ACTIVE", id, admin);
   }
 
   @Override
   public Result<Void> remove(JobPostingId id, AdminId admin, String reason) {
-    return transition("remove", id, "SUSPENDED", "REMOVED", id, admin, reason);
+    return transition("remove", id, java.util.Set.of("SUSPENDED"), "ARCHIVED", id, admin, reason);
   }
 
   @Override

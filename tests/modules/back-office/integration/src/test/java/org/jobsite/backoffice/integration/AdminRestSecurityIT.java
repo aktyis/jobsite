@@ -2,16 +2,20 @@ package org.jobsite.backoffice.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jobsite.backoffice.integration.support.BackOfficeIntegrationTest;
 import org.jobsite.backoffice.integration.support.ScriptedOwners;
+import org.jobsite.buildingblocks.sharedkernel.AdminId;
 import org.jobsite.jobposting.contracts.api.JobPostingReader;
 import org.jobsite.jobposting.contracts.api.JobPostingView;
+import org.jobsite.matching.contracts.api.MatchingPolicyAdminApi;
+import org.jobsite.matching.contracts.api.MatchingPolicyView;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -224,12 +228,37 @@ class AdminRestSecurityIT extends BackOfficeIntegrationTest {
                 + " VALUES (?, 'seeded', 'PENDING', ?) ON CONFLICT (employer_id) DO UPDATE SET state ="
                 + " 'PENDING', last_officer_id = NULL, last_action_at = NULL")
         .param(1, employer)
-        .param(2, Timestamp.from(Instant.now().minusSeconds(3600)))
+        .param(2, Timestamp.from(clock.instant().minusSeconds(3600)))
         .update();
   }
 
   private List<Endpoint> prepared(UUID employer, UUID job, UUID document) {
     seedQueue(employer);
+    MatchingPolicyView policy =
+        new MatchingPolicyView(
+            3,
+            "ACTIVE",
+            Map.of(
+                "SKILLS",
+                new BigDecimal("0.30"),
+                "EDUCATION",
+                new BigDecimal("0.20"),
+                "TRAINING",
+                new BigDecimal("0.10"),
+                "LOCATION",
+                new BigDecimal("0.10"),
+                "EXPERIENCE",
+                new BigDecimal("0.20"),
+                "SALARY",
+                new BigDecimal("0.10")),
+            60,
+            20,
+            new AdminId(UUID.randomUUID()),
+            clock.instant(),
+            "initial",
+            null);
+    owners.on(MatchingPolicyAdminApi.class, "activePolicy", a -> policy);
+    owners.on(MatchingPolicyAdminApi.class, "history", a -> List.of(policy));
     owners.on(
         JobPostingReader.class,
         "findById",

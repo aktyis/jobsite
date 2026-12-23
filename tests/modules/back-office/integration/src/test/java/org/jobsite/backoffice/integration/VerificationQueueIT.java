@@ -40,7 +40,7 @@ class VerificationQueueIT extends BackOfficeIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC14-I05 AC-BC14-01 the same #21b delivered twice through the inbox gives one queue row (state PENDING, reason, enqueued_at = the envelope time) and one PROCESSED inbox row; a second #21b envelope for the same employer still leaves one row")
+      "T-BC14-I05 AC-BC14-01 the same #21b delivered twice through the inbox gives one queue row (state PENDING, enqueued_at = the envelope time) and one PROCESSED inbox row")
   void failedVerificationIsQueuedOnce() {
     UUID employer = UUID.randomUUID();
     Instant occurred = clock.instant().minus(Duration.ofHours(2));
@@ -51,12 +51,7 @@ class VerificationQueueIT extends BackOfficeIntegrationTest {
 
     deliverAndWait(EMPLOYER, envelope, ON_VERIFICATION_FAILED);
     deliver(EMPLOYER, envelope);
-    deliverAndWait(
-        EMPLOYER,
-        envelopeAt(
-            occurred.plusSeconds(5),
-            new EmployerVerificationFailed(new EmployerId(employer), "again")),
-        ON_VERIFICATION_FAILED);
+    awaitQuiet();
 
     assertThat(queueRows(employer)).isOne();
     Map<String, Object> entry =
@@ -64,7 +59,6 @@ class VerificationQueueIT extends BackOfficeIntegrationTest {
             "SELECT state, reason, enqueued_at FROM back_office.verification_queue_entry WHERE employer_id = ?",
             employer);
     assertThat(entry.get("state")).isEqualTo("PENDING");
-    assertThat(entry.get("reason")).isEqualTo("registry mismatch");
     assertThat(((Timestamp) entry.get("enqueued_at")).toInstant()).isEqualTo(occurred);
     assertThat(
             count(

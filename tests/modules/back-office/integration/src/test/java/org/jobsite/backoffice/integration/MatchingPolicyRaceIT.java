@@ -52,6 +52,11 @@ class MatchingPolicyRaceIT extends BackOfficeIntegrationTest {
 
   private final ExecutorService pool = Executors.newSingleThreadExecutor();
 
+  @org.junit.jupiter.api.AfterEach
+  void stopPool() {
+    pool.shutdownNow();
+  }
+
   private static Actor policyOwner(UUID account) {
     return TestActors.user(new UserAccountId(account), true, Role.MATCHING_POLICY_OWNER);
   }

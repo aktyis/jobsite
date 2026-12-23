@@ -365,53 +365,57 @@ class AdminAccessAcceptanceTest {
     }
   }
 
+  /**
+   * Names of the records of {@code application.command} and {@code application.query} that carry an
+   * {@link Actor}.
+   */
+  private static Set<String> actorCarryingMessages() throws Exception {
+    Set<String> names = new java.util.TreeSet<>();
+    for (String sub : new String[] {"command", "query"}) {
+      String pkg = "org.jobsite.backoffice.application." + sub;
+      var urls = Thread.currentThread().getContextClassLoader().getResources(pkg.replace('.', '/'));
+      while (urls.hasMoreElements()) {
+        java.net.URL url = urls.nextElement();
+        List<String> classNames = new ArrayList<>();
+        if (url.getProtocol().equals("file")) {
+          for (java.io.File f :
+              java.util.Objects.requireNonNull(new java.io.File(url.toURI()).listFiles())) {
+            if (f.getName().endsWith(".class")) {
+              classNames.add(f.getName().substring(0, f.getName().length() - 6));
+            }
+          }
+        } else {
+          java.net.JarURLConnection connection = (java.net.JarURLConnection) url.openConnection();
+          try (java.util.jar.JarFile jar = connection.getJarFile()) {
+            jar.stream()
+                .map(java.util.zip.ZipEntry::getName)
+                .filter(n ->
+                    n.startsWith(pkg.replace('.', '/') + "/")
+                        && n.endsWith(".class")
+                        && n.indexOf('/', pkg.length() + 1) < 0)
+                .forEach(n -> classNames.add(n.substring(pkg.length() + 1, n.length() - 6)));
+          }
+        }
+        for (String simple : classNames) {
+          Class<?> type = Class.forName(pkg + "." + simple);
+          if (type.isRecord()
+              && java.util.Arrays.stream(type.getRecordComponents())
+                  .anyMatch(c -> c.getType() == Actor.class)) {
+            names.add(type.getSimpleName());
+          }
+        }
+      }
+    }
+    return names;
+  }
+
   @Test
   @DisplayName(
-      "T-BC14-A23 the sweep lists every command and query record of the seam; FindSystemSetting and FindSettingsByPrefix are the actor-less reads of the SystemSettingReader facade and are out of the sweep")
-  void theSweepCoversEveryCommandAndQuery() {
-    Set<String> names = new java.util.TreeSet<>();
-    cases.forEach(c -> names.add(c.name()));
-    Set<String> expected =
-        Set.of(
-            "ApproveEmployerVerification",
-            "RejectEmployerVerification",
-            "MarkEmployerContacted",
-            "ReturnToManualReview",
-            "RevokeEmployerVerification",
-            "GetVerificationDocumentUrl",
-            "ListVerificationQueue",
-            "GetVerificationCase",
-            "DeactivateJobSeeker",
-            "ReactivateJobSeeker",
-            "DeactivateEmployer",
-            "BanEmployer",
-            "ReinstateEmployer",
-            "TriggerPasswordReset",
-            "UnlockAccount",
-            "GetAccessHistory",
-            "SearchJobSeekers",
-            "SearchEmployers",
-            "ListAdminFollowUps",
-            "ModerateJobPosting",
-            "ListPostingsForModeration",
-            "GetPostingModerationHistory",
-            "UpdateSystemSetting",
-            "ListSystemSettings",
-            "GetSystemSetting",
-            "SearchAuditEntries",
-            "AdjustMatchingPolicy",
-            "RollbackMatchingPolicy",
-            "GetMatchingPolicy",
-            "PublishTaxonomyRelease",
-            "ApprovePartner",
-            "SetPartnerRecommended",
-            "SuspendPartner",
-            "ReinstatePartner",
-            "ListOnboardedPartners",
-            "GenerateAdminReport",
-            "ListPurgeRuns");
+      "T-BC14-A23 the sweep lists every command and query record of the seam that carries an Actor (found by reflection over application.command and application.query, so a record added later without a row here fails); FindSystemSetting and FindSettingsByPrefix carry no actor and are the SystemSettingReader facade")
+  void theSweepCoversEveryCommandAndQuery() throws Exception {
+    Set<String> swept = new java.util.TreeSet<>();
+    cases.forEach(c -> swept.add(c.name()));
 
-    assertThat(names).isEqualTo(new java.util.TreeSet<>(expected));
-    assertThat(cases).hasSameSizeAs(expected);
+    assertThat(swept).isEqualTo(actorCarryingMessages());
   }
 }

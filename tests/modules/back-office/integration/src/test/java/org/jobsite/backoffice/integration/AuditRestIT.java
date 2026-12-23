@@ -178,7 +178,7 @@ class AuditRestIT extends BackOfficeIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC14-I08 AC-BC14-12 PUT and DELETE on /api/v1/admin/audit-entries/{id} never succeed (a client error) and the stored row is unchanged. Package 13.3 says 405, but section 12 maps no method on that path, so a router answers 404 there; the status is therefore not pinned beyond 4xx (package contradiction, recorded in the trace)")
+      "T-BC14-I08 AC-BC14-12 INV-BC14-02 PUT and DELETE on /api/v1/admin/audit-entries/{id} are 405 COMMON_METHOD_NOT_ALLOWED (package 13.3; the auditor ruling asks to pin 405, so the builder maps the non-GET methods of that path explicitly) and the stored row is unchanged")
   void itemPathHasNoMutationMethods() throws Exception {
     UUID admin = UUID.randomUUID();
     UUID id = UUID.randomUUID();
@@ -193,27 +193,21 @@ class AuditRestIT extends BackOfficeIntegrationTest {
         .param(5, Timestamp.from(clock.instant()))
         .update();
 
-    MockHttpServletResponse put =
+    assertProblem(
         call(
             put("/api/v1/admin/audit-entries/" + id)
                 .header(STUB_HEADER, admin(admin))
                 .content("{\"reason\":\"edited\"}")
-                .contentType(MediaType.APPLICATION_JSON));
-    MockHttpServletResponse del =
-        call(delete("/api/v1/admin/audit-entries/" + id).header(STUB_HEADER, admin(admin)));
+                .contentType(MediaType.APPLICATION_JSON)),
+        405,
+        "COMMON_METHOD_NOT_ALLOWED");
+    assertProblem(
+        call(delete("/api/v1/admin/audit-entries/" + id).header(STUB_HEADER, admin(admin))),
+        405,
+        "COMMON_METHOD_NOT_ALLOWED");
 
-    assertThat(HttpStatusFamily.clientError(put.getStatus())).as("PUT " + put.getStatus()).isTrue();
-    assertThat(HttpStatusFamily.clientError(del.getStatus()))
-        .as("DELETE " + del.getStatus())
-        .isTrue();
     assertThat(row("SELECT reason FROM back_office.admin_audit_entry WHERE id = ?", id))
         .containsEntry("reason", "kept");
-  }
-
-  private static final class HttpStatusFamily {
-    static boolean clientError(int status) {
-      return status >= 400 && status < 500;
-    }
   }
 
   // ------------------------------------------------------------------ search
@@ -366,8 +360,8 @@ class AuditRestIT extends BackOfficeIntegrationTest {
 
   @Test
   @DisplayName(
-      "T-BC14-I09 US-54 a search by administrator and date range over 10 000 audit rows of that administrator answers in under 500 ms (after one warm-up call) and the planner uses ix_audit_admin_at")
-  void searchOnTenThousandRowsUsesTheIndex() throws Exception {
+      "T-BC14-I09 US-54 the audit indexes of package 11 exist with their columns in order (ix_audit_admin_at on admin_id, at desc; ix_audit_action_at; ix_audit_target; ix_audit_at), and a search by administrator and date range over 10 000 rows of that administrator returns the right page: 50 rows, newest first, the right total. The query plan and the latency are not asserted (planner-dependent; plan Q-BC14-P18: latency is reported, not gating)")
+  void searchOnTenThousandRows() throws Exception {
     UUID viewer = UUID.randomUUID();
     UUID admin = UUID.randomUUID();
     Instant start = Instant.parse("2026-06-01T00:00:00Z");
@@ -380,32 +374,36 @@ class AuditRestIT extends BackOfficeIntegrationTest {
         .param(1, admin)
         .param(2, Timestamp.from(start))
         .update();
-    jdbc.sql("ANALYZE back_office.admin_audit_entry").update();
-    var request =
-        get("/api/v1/admin/audit-entries")
-            .param("adminId", admin.toString())
-            .param("from", start.plus(Duration.ofDays(1)).toString())
-            .param("to", start.plus(Duration.ofDays(3)).toString())
-            .param("size", "50")
-            .header(STUB_HEADER, admin(viewer));
-    assertThat(call(request).getStatus()).isEqualTo(200);
 
-    long began = System.nanoTime();
-    MockHttpServletResponse response = call(request);
-    long millis = Duration.ofNanos(System.nanoTime() - began).toMillis();
+    for (String[] index :
+        new String[][] {
+          {"ix_audit_admin_at", "(admin_id, at DESC)"},
+          {"ix_audit_action_at", "(action, at DESC)"},
+          {"ix_audit_target", "(target_type, target_id, at DESC)"},
+          {"ix_audit_at", "(at DESC)"}
+        }) {
+      String definition =
+          jdbc.sql(
+                  "SELECT indexdef FROM pg_indexes WHERE schemaname = 'back_office' AND indexname = ?")
+              .param(1, index[0])
+              .query(String.class)
+              .single();
+      assertThat(definition).as(index[0]).contains(index[1]);
+    }
+    MockHttpServletResponse response =
+        call(
+            get("/api/v1/admin/audit-entries")
+                .param("adminId", admin.toString())
+                .param("from", start.plus(Duration.ofMinutes(1440)).toString())
+                .param("to", start.plus(Duration.ofMinutes(4320)).toString())
+                .param("size", "50")
+                .header(STUB_HEADER, admin(viewer)));
 
     assertThat(response.getStatus()).isEqualTo(200);
-    assertThat(body(response).path("totalItems").asInt()).isEqualTo(2 * 24 * 60 + 1);
-    assertThat(millis).as("search time in ms").isLessThan(500);
-    List<String> plan =
-        jdbc.sql(
-                "EXPLAIN SELECT * FROM back_office.admin_audit_entry WHERE admin_id = ? AND at >= ?"
-                    + " AND at <= ? ORDER BY at DESC LIMIT 50")
-            .param(1, admin)
-            .param(2, Timestamp.from(start.plus(Duration.ofDays(1))))
-            .param(3, Timestamp.from(start.plus(Duration.ofDays(3))))
-            .query(String.class)
-            .list();
-    assertThat(String.join("\n", plan)).contains("ix_audit_admin_at");
+    JsonNode page = body(response);
+    assertThat(page.path("totalItems").asInt()).isEqualTo(2881);
+    assertThat(page.path("items")).hasSize(50);
+    assertThat(page.path("items").get(0).path("targetId").asText()).isEqualTo("bulk-4320");
+    assertThat(page.path("items").get(49).path("targetId").asText()).isEqualTo("bulk-4271");
   }
 }
