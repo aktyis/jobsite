@@ -327,3 +327,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-12 reviews done: code (0 B, S1-S8, R1/R2), arch (APPROVE after B1 doc + B2 purge skips index for unknown/tombstoned/no-saved-search seeker). Human decided P3-BC12-PII (named exception, accept client). Foundations 6.2 BC-12 rows, Foundations 1.1/1.3 and BC-12 package errata applied on main + Vault. Fix loop 1 to builder next
 - 2026-12-23 BC-12 fix loop 1 verified in worktree (locked, arch, gate all PASS; mutation 525/561 = 93%); merging to main
 - 2026-12-23 BC-12 merged to main (7dafed5c). Human approved P3-W6b-UNLOCK; wave 6b (BC-12) integration-engineer dispatched in worktree w6b-integration
+- 2026-12-23 12:10 status: BC-12 integration-engineer active (d776215 host wiring + OpenSearch test container, f2b55a6 system tests T-SYS-89..92 + smoke 99; running gates), log 12:08
+- 2026-12-23 BC-12 integration verified in worktree by orchestrator: locked (799), arch, system, all PASS; engineer: system 44/44, full-tree integration 630 + kernel 321 (rerun, 1 skipped), smoke all PASS; auditor APPROVE (ece601a, 0 B / 3 S / 5 N); locked tests byte-identical; merging to main
