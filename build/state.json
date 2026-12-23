@@ -352,7 +352,7 @@
       "wave": 7,
       "status": "DONE",
       "slices": [],
-      "note": "code + host integration merged 2026-12-23; mutation 89%; system tests T-SYS-93..99; awaiting G-W7"
+      "note": "code + host integration merged 2026-12-23; mutation 89%; system tests T-SYS-93..99;"
     },
     {
       "bc": "BC-15",
@@ -362,7 +362,7 @@
       "wave": 7,
       "status": "DONE",
       "slices": [],
-      "note": "code + host integration merged 2026-12-23; mutation 89%; system tests T-SYS-100..109; pool 36 (rounds pinned 10); awaiting G-W7"
+      "note": "code + host integration merged 2026-12-23; mutation 89%; system tests T-SYS-100..109; pool 36 (rounds pinned 10);"
     }
   ],
   "waves": [
@@ -437,7 +437,7 @@
         "BC-15"
       ],
       "why": "Back-Office sends commands to every owner; Notification only consumes",
-      "status": "TODO"
+      "status": "DONE"
     }
   ],
   "wavePlanStatus": "DRAFT \u2013 approve at G0",
@@ -483,6 +483,12 @@
       "by": "human",
       "date": "2026-12-23",
       "note": "defaults; filter semantics P3-BC12-AUDIT confirmed; P3-BC12-PII exception"
+    },
+    "G-W7": {
+      "status": "PASSED",
+      "by": "human",
+      "date": "2026-12-23",
+      "record": "build/reviews/wave-7.report.md; human approved with defaults (member loop, audit log legal check, send-tx split, retention to Phase 5)"
     }
   },
   "handoverPackages": "Vault/Handover_Packages/ (16, approved 2026-11-30)"
