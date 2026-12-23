@@ -301,3 +301,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 08:17 status: wave 5 integration-engineer active (7 files in progress, no commit yet)
 - 2026-12-23 wave 5 integration merged to main (36c4410): clean-worktree locked/arch/system PASS (system 35/35), smoke PASS per engineer; auditor APPROVE (PublishAsActivityTracking scope extension noted, DEF-W5-01); wave-5.report.md written; awaiting G-W5
 - 2026-12-23 G-W5 PASSED (human, defaults). BC-11 DONE, wave 5 DONE. Wave 6 (BC-12, BC-13) started: planner step 3.1
+- 2026-12-23 BC-12 plan done (9 slices, 41 ACs, 35A/12I/17U, 0 BLOCKING/20 DEFAULTABLE, accepted P3-BC12-DEFAULTS). Step 3.2 test-designer next; BC-13 planner still running
