@@ -58,7 +58,7 @@ class RefineRequestMutationTest {
     SessionId sid = iam.givenSession(EMAIL, PASSWORD);
     assertSuccess(refine(seekerToken(id, false), ref(sid)));
 
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
 
     assertFailure(refine(seekerToken(id, false), ref(sid)), "COMMON_UNAUTHENTICATED");
   }

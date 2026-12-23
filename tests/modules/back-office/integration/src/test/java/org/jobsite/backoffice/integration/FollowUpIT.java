@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jobsite.backoffice.integration.support.BackOfficeIntegrationTest;
 import org.jobsite.buildingblocks.domain.Error;
 import org.jobsite.buildingblocks.domain.Result;
-import org.jobsite.identityaccess.contracts.api.IdentityProvider;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -67,7 +67,7 @@ class FollowUpIT extends BackOfficeIntegrationTest {
     CountDownLatch release = new CountDownLatch(1);
     AtomicInteger entered = new AtomicInteger();
     owners.on(
-        IdentityProvider.class,
+        IdentityAdministration.class,
         "disableUserAccount",
         a -> {
           attempts
@@ -113,7 +113,7 @@ class FollowUpIT extends BackOfficeIntegrationTest {
     assertThat(ids).allSatisfy(id -> assertThat(followUp(id)).containsEntry("status", "DONE"));
     assertThat(attempts.keySet()).containsExactlyInAnyOrderElementsOf(targets);
     assertThat(attempts.values()).allSatisfy(n -> assertThat(n.get()).isOne());
-    assertThat(owners.calls(IdentityProvider.class, "disableUserAccount")).hasSize(3);
+    assertThat(owners.calls(IdentityAdministration.class, "disableUserAccount")).hasSize(3);
   }
 
   @Test
@@ -134,7 +134,7 @@ class FollowUpIT extends BackOfficeIntegrationTest {
         insertFollowUp(
             futureTarget, now.minus(Duration.ofMinutes(2)), now.plus(Duration.ofMinutes(3)));
     owners.on(
-        IdentityProvider.class,
+        IdentityAdministration.class,
         "disableUserAccount",
         a ->
             Result.failure(Error.unavailable("IDENTITY_ACCESS_PROVIDER_UNAVAILABLE", "IAM down.")));
@@ -150,7 +150,7 @@ class FollowUpIT extends BackOfficeIntegrationTest {
     assertThat(followUp(old).get("status")).isEqualTo("GAVE_UP");
     assertThat(followUp(future)).containsEntry("status", "PENDING");
     assertThat(((Number) followUp(future).get("attempts")).intValue()).isZero();
-    assertThat(owners.calls(IdentityProvider.class, "disableUserAccount"))
+    assertThat(owners.calls(IdentityAdministration.class, "disableUserAccount"))
         .extracting(c -> c.args().get(0))
         .doesNotContain(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(futureTarget));
   }
@@ -183,6 +183,6 @@ class FollowUpIT extends BackOfficeIntegrationTest {
         .containsEntry("admin_id", stored.get("admin_id"))
         .containsEntry("correlation_id", stored.get("correlation_id"));
     assertThat(outboxCount("ModerationActionRecorded", rows.get(0).get("id").toString())).isOne();
-    assertThat(owners.calls(IdentityProvider.class, "disableUserAccount")).hasSize(1);
+    assertThat(owners.calls(IdentityAdministration.class, "disableUserAccount")).hasSize(1);
   }
 }

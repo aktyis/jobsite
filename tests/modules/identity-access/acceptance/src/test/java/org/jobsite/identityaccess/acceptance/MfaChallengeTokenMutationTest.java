@@ -160,7 +160,7 @@ class MfaChallengeTokenMutationTest {
   void disabledBetweenPasswordAndMfa() {
     UserAccountId id = givenMfaSeeker();
     String token = challenge();
-    assertSuccess(iam.identityProvider.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(id, ADMIN_ACCOUNT, "BANNED"));
     int issued = iam.idp.issued().size();
 
     assertFailure(verify(token, VALID_TOTP), "IDENTITY_ACCESS_ACCOUNT_DISABLED");
@@ -209,7 +209,7 @@ class MfaChallengeTokenMutationTest {
     String ticket =
         ((LogInOutcome.MfaEnrollmentRequired) assertSuccess(iam.logIn(STAFF_EMAIL, PASSWORD)))
             .mfaEnrollmentToken();
-    assertSuccess(iam.identityProvider.disableUserAccount(staff, ADMIN_ACCOUNT, "BANNED"));
+    assertSuccess(iam.identityAdministration.disableUserAccount(staff, ADMIN_ACCOUNT, "BANNED"));
 
     assertFailure(
         iam.bus.send(new CompleteFirstLoginMfaEnrollmentCommand(ticket, VALID_TOTP)),
@@ -217,7 +217,7 @@ class MfaChallengeTokenMutationTest {
 
     assertThat(iam.idp.issued()).isEmpty();
     assertThat(iam.accessEventTypesOf(staff)).doesNotContain("MFA_ENABLED");
-    assertSuccess(iam.identityProvider.enableUserAccount(staff, ADMIN_ACCOUNT));
+    assertSuccess(iam.identityAdministration.enableUserAccount(staff, ADMIN_ACCOUNT));
     assertThat(assertSuccess(iam.logIn(STAFF_EMAIL, PASSWORD)))
         .isInstanceOf(LogInOutcome.MfaEnrollmentRequired.class);
   }

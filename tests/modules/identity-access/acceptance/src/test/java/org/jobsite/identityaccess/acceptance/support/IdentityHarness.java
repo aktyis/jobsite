@@ -38,6 +38,7 @@ import org.jobsite.identityaccess.application.query.SearchAccessLog;
 import org.jobsite.identityaccess.contracts.api.AccessLogEntryView;
 import org.jobsite.identityaccess.contracts.api.ContactLookup;
 import org.jobsite.identityaccess.contracts.api.CreateUserAccountRequest;
+import org.jobsite.identityaccess.contracts.api.IdentityAdministration;
 import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 import org.jobsite.identityaccess.contracts.events.AccountType;
 import org.jobsite.identityaccess.domain.model.SessionId;
@@ -120,6 +121,9 @@ public final class IdentityHarness {
   public final InMemoryBus bus = InMemoryBus.of(IdentityAccessApplicationModule.handlers(deps));
   public final IdentityProvider identityProvider =
       IdentityAccessApplicationModule.identityProvider(bus, bus);
+
+  public final IdentityAdministration identityAdministration =
+      IdentityAccessApplicationModule.identityAdministration(bus, bus);
   public final ContactLookup contactLookup = IdentityAccessApplicationModule.contactLookup(bus);
   public final IdentityPurgeRunner purgeRunner =
       IdentityAccessApplicationModule.purgeRunner(deps, bus);

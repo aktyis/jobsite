@@ -136,9 +136,11 @@ class TokenAndAccessLogMutationTest {
     UserAccountId coded = iam.givenActiveSeeker(EMAIL, MOBILE);
     UserAccountId freeText = iam.givenActiveSeeker("omar@example.ps", "+970599000222");
 
-    assertSuccess(iam.identityProvider.disableUserAccount(coded, ADMIN_ACCOUNT, "FRAUD_REPORT"));
     assertSuccess(
-        iam.identityProvider.disableUserAccount(freeText, ADMIN_ACCOUNT, "spam from a@b.com"));
+        iam.identityAdministration.disableUserAccount(coded, ADMIN_ACCOUNT, "FRAUD_REPORT"));
+    assertSuccess(
+        iam.identityAdministration.disableUserAccount(
+            freeText, ADMIN_ACCOUNT, "spam from a@b.com"));
 
     assertThat(iam.accessLogOf(coded))
         .filteredOn(e -> e.eventType().equals("ACCOUNT_DISABLED"))

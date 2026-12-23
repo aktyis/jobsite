@@ -131,7 +131,7 @@ class AuditRestIT extends BackOfficeIntegrationTest {
         "memberUserAccountIds",
         a -> List.of(new org.jobsite.buildingblocks.sharedkernel.UserAccountId(member)));
     owners.on(
-        org.jobsite.identityaccess.contracts.api.IdentityProvider.class,
+        org.jobsite.identityaccess.contracts.api.IdentityAdministration.class,
         "disableUserAccount",
         a ->
             Result.failure(Error.unavailable("IDENTITY_ACCESS_PROVIDER_UNAVAILABLE", "IAM down.")));

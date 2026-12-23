@@ -115,7 +115,8 @@ class RestEndpointsIT extends IdentityAccessIntegrationTest {
 
     Login disabled = givenActiveSeeker();
     assertSuccess(
-        identityProvider.disableUserAccount(disabled.id(), TestActors.ADMIN_ACCOUNT, "BANNED"));
+        identityAdministration.disableUserAccount(
+            disabled.id(), TestActors.ADMIN_ACCOUNT, "BANNED"));
     assertProblem(logIn(disabled.email(), PASSWORD), 403, "IDENTITY_ACCESS_ACCOUNT_DISABLED");
   }
 

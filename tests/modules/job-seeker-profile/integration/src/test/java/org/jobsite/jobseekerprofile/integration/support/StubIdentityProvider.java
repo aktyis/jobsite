@@ -6,7 +6,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jobsite.buildingblocks.domain.Result;
 import org.jobsite.buildingblocks.sharedkernel.Role;
 import org.jobsite.buildingblocks.sharedkernel.UserAccountId;
-import org.jobsite.identityaccess.contracts.api.AccessLogEntryView;
 import org.jobsite.identityaccess.contracts.api.CreateUserAccountRequest;
 import org.jobsite.identityaccess.contracts.api.IdentityProvider;
 
@@ -52,42 +51,6 @@ public final class StubIdentityProvider implements IdentityProvider {
 
   @Override
   public Result<Void> revokeEmployerRole(UserAccountId target, Role role) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> triggerPasswordReset(UserAccountId target, UserAccountId actingAdmin) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> unlockAccount(UserAccountId target, UserAccountId actingAdmin) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> disableUserAccount(
-      UserAccountId target, UserAccountId actingAdmin, String reasonCode) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> enableUserAccount(UserAccountId target, UserAccountId actingAdmin) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> assignRole(UserAccountId target, Role role, UserAccountId actingAdmin) {
-    throw unused();
-  }
-
-  @Override
-  public Result<Void> revokeRole(UserAccountId target, Role role, UserAccountId actingAdmin) {
-    throw unused();
-  }
-
-  @Override
-  public List<AccessLogEntryView> recentAccessHistory(UserAccountId target, int limit) {
     throw unused();
   }
 }
