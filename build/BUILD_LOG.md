@@ -378,3 +378,5 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 human chose in Phase 5: IdentityProvider split (IdentityAdministration) and employer-ban member loop change (not chosen: clean gateway bean, cosmetic test fixes). Architect scoping (build/plan/PH5-scope.md) dispatched to list files, locked tests needing unlock, options for member loop
 - 2026-12-23 16:42 status: architect a378332f65148f5f3 scoping Phase 5 (PH5-scope.md) active (log 16:42); RC prep already merged
 - 2026-12-23 human decisions: P3-PH5-B (B1 only) and P3-PH5-A-UNLOCK (14 locked files, type/name edits only). Order: A first (branch build/ph5-identity-split), then B. Not chosen: clean gateway bean, cosmetic fixes
+- 2026-12-23 17:05 status: Phase 5 change A builder ac3b5a9b778ffd025 active in ph5-identity-split (no commit yet)
+- 2026-12-23 Phase 5 A: builder done (de33d21, production only, 8 files, compileJava exit 0 verified by me, src unit tests per builder); test-designer ab8816d3632d88d2b applying 14 unlocked test edits + re-lock BC-01/04/05/14
