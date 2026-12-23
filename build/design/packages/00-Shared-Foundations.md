@@ -9,6 +9,12 @@
 | Sources | `BUILD_ORCHESTRATOR.md` §1, §3, §5, §6, §7 · `build/state.json` · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · `Vault/Design/Tactical-Design-Phase1.md` (TD) §2, §3, §15–§19 · `Vault/Stories/Event-Map-Phase1.md` (EM, re-synced 2026-11-30, events #1–#53) §1, §5, §6, §7, §8 · `Vault/Stories/user-stories/README.md` "Global Definition of Done" |
 | Cited by | every `BC-NN-*.md` package, `platform-engineer` (§1, §4, §7), `architect` Phase 1.2 (§4, §6.4), `test-designer` Phase 1.3 (§5, §6.1–6.3), `builder` Phase 1.4 (§5, §6) |
 
+### Revision log (2026-12-23, BC-13 erratum)
+
+Status: REVISED. Scope: §6.2 (BC-13 architect review B1). Text only; section numbers unchanged.
+
+- **§6.2 item 2:** new named multi-aggregate exception "BC-13 application-tracking: seeker purge on #8 (all applications of the seeker, their `profile_snapshot` rows, the seeker's `applicant_visibility` row and the `purged_seeker` tombstone)", bound: one seeker. `ApplicationClosureWorker` closes one application per transaction and #9/#48 write one `applicant_visibility` row, so neither needs an exception.
+
 ### Revision log (2026-12-23, BC-11 erratum)
 
 Status: REVISED. Scope: §6.2 (`build/plan/BC-11.slices.md` rule 6c, Q-BC11-P12; exception accepted at G0 §I BC-11 C-1). Text only; section numbers unchanged.
@@ -753,6 +759,7 @@ From TD §2.1 (EM §7.5 lists the same core fields). Java type: `EventEnvelope<E
    | BC-11 matching | Recalculation chunk (match rows of one seeker or one job) | ≤ 200 aggregates per transaction |
    | BC-11 matching | Seeker purge on #8 (matches, shortlist entries, talent-pool entries of the seeker) | one seeker |
    | BC-11 matching | Recommendations of one seeker (weekly issue, at most 10; open recommendations of one seeker-job pair on #40 / dismiss) | one seeker |
+   | BC-13 application-tracking | Seeker purge on #8 (all applications of the seeker, their `profile_snapshot` rows, the seeker's `applicant_visibility` row and the `purged_seeker` tombstone) | one seeker |
 
    Any other multi-aggregate write is a review finding (BLOCKING). A new exception needs a question in `build/questions.md`.
 3. **Table** (created in every schema by kernel migration `db/kernel/V0_1__outbox_inbox.sql`):

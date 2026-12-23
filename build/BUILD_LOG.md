@@ -317,3 +317,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 BC-12 delta audit APPROVE (a32c743), locked (55 files), merged to main (lock-file conflict with BC-13 resolved as union of lock roots; locked PASS). Builder dispatched
 - 2026-12-23 10:32 status: BC-13 builder (106 files in progress) and BC-12 builder (just started) both active, logs 10:31
 - 2026-12-23 BC-13 builder done: build/arch/locked PASS; acceptance 102/103, IT 44/45; 2 locked-test defects verified (A02, A23); human approved unlock P3-BC13-UNLOCK; designer a922561a9c35162ac fixing in bc13-applications; code-reviewer + architect dispatched in parallel
+- 2026-12-23 BC-13 unlock audit APPROVE (1ae89d5); arch review (ff97d45) approve, B1 doc-only: Foundations §6.2 BC-13 row + BC-13 package G2 erratum applied to build/design and Vault copies; builder fix loop 1 sent (a039db689656112a8)

@@ -14,6 +14,9 @@
 | Date | 2026-11-28 (revised 2026-11-30; G2 errata 2026-12-03) |
 | Sources | TD §14, §16.1, §17 · EM (re-synced 2026-11-30) §2 #8, #26, #28, #40–#42, #46, §3 "Application Tracking", §5, §6 · CSV row "Application Tracking" · `build/questions.md` §F, §G, §H · `build/reviews/P0b.cross-read.arch.md` · 00-Shared-Foundations (revised) · BC-03, BC-04, BC-05, BC-07 packages §9.3 (revised) |
 
+### Revision log (2026-12-23, BC-13 erratum, architect review)
+§3 (BC-03 row), §9.2 `ResumeLinkPort`, the §9.2 closing paragraph and the 2026-11-30 log line "Transactions" said all cross-module calls are `ask` reads and BC-13 makes no nested `send`. Wrong for `DocumentStore.signedUrl`: it is a command (`IssueSignedUrl`), so the `ResumeLinkPort` adapter issues one nested cross-module `send` (K-47, `REQUIRES_NEW`, side-effect free, no ownership check, no actor). Rule: the caller must authorize first. `OpenApplication` calls `ResumeLinkPort` last, after membership, employer match, purged/hidden checks and the save, with a `DocumentId` taken from the stored snapshot reference only; any failure yields `resumeUrl = null`. The CV-deleted code is `DOCUMENT_LANGUAGE_NOT_FOUND` (the `…_NOT_FOUND` in the §9.2 `ResumeLinkPort` row and in test T-BC13-A21 read as this code); the storage outage code is `DOCUMENT_LANGUAGE_STORAGE_UNAVAILABLE`.
+
 ### Revision log (2026-12-03, G2 errata)
 
 - **Q-SAGA-04: APP subscribes to #9 / #48** (Event Map subscriber change only, no contract change; Saga Catalog §8, slice SAGA-DC-2). On #9 `JobSeekerDeactivated` the seeker's applications are hidden from every employer view, and employer open/status changes return `APPLICATION_TRACKING_NOT_FOUND`; on #48 `JobSeekerReactivated` they are visible again. State is one row per seeker in `applicant_visibility` (state-based, `changed_at` guard), so each event writes one row; this replaces the Saga Catalog's hint `application.applicant_hidden`, which would update every application of the seeker in one transaction (not a named multi-aggregate exception, G-XQ-19). New INV-BC13-16, §8.2, §9.1, §10, §11, AC-BC13-16, tests T-BC13-A23…A25, I12 (T-SAGA-AccountDeactivationCascade-08).
@@ -31,7 +34,7 @@
 - **What employers see** (G-XQ-33, MoL/PEF to confirm): confirmed profile snapshot + CV link only; no name or contact (INV-BC13-14, AC-BC13-14).
 - **`SeekerDataPurged` #46** (XR-01, G-XQ-01, R25): imported from BC-04 `contracts.events` with `PurgeContext.APP`; no local copy. The record is built and published by the subscriber `OnAccountDeletionRequested`, not by a command handler (R10, orchestrator note 2026-11-30).
 - **Kernel identity** (G-XQ-03, G-XQ-12, Foundations C-1, C-4): `Actor`/`CurrentUser` from `buildingblocks.sharedkernel`; seeker id = `JobSeekerId.forUserAccount(actor.userAccountId())`.
-- **Transactions** (K-47, G-XQ-20): all cross-module calls of this module are `ask`-style reads, which join the caller's transaction read-only; BC-13 makes no nested cross-module `send`.
+- **Transactions** (K-47, G-XQ-20): all cross-module calls of this module are `ask`-style reads, which join the caller's transaction read-only; the single exception is `DocumentStore.signedUrl`, a command (see the 2026-12-23 erratum).
 - Appendix A: every question has a Resolution line. Appendix B updated. Appendix C added.
 
 ---
@@ -274,7 +277,7 @@ Not consumed (by decision): `JobArchived` (#27): G-XQ-42. (#9/#48 are consumed s
 | `EmployerNamePort` | BC-05 `org.jobsite.employer.contracts.api.EmployerPublicProfileReader` | `Optional<String> findName(EmployerId id)` | `findPublicProfile(EmployerId).map(EmployerPublicProfile::name)`; empty on error (name is display-only) |
 | `ResumeLinkPort` | BC-03 `org.jobsite.documentlanguage.contracts.api.DocumentStore` | `Optional<URI> signedUrl(DocumentId id, Duration ttl)` | `signedUrl(id, ttl)`: success → `SignedUrlView.url`; `…_NOT_FOUND` (CV deleted later) → empty (`resumeUrl = null`, BC13-Q02); `…_STORAGE_UNAVAILABLE` → empty + WARN; TTL `PT5M` |
 
-All calls are synchronous reads from command/query handlers, never from inside the aggregate. Under K-47 a nested `ask` joins the caller's transaction read-only; BC-13 issues no nested cross-module `send`. A failing upstream returns `Error.unavailable("APPLICATION_TRACKING_UPSTREAM_UNAVAILABLE", …)` (503).
+All calls are synchronous reads from command/query handlers, never from inside the aggregate. Under K-47 a nested `ask` joins the caller's transaction read-only; BC-13 issues exactly one nested cross-module `send`: `DocumentStore.signedUrl` (see the 2026-12-23 erratum). A failing upstream returns `Error.unavailable("APPLICATION_TRACKING_UPSTREAM_UNAVAILABLE", …)` (503).
 
 ### §9.3 Public API exposed (`org.jobsite.applicationtracking.contracts.api`)
 
