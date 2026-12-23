@@ -3,7 +3,7 @@
 #
 # Usage: scripts/gate.sh <gate> [BC-NN|KERNEL] [<gate> [BC-NN|KERNEL] ...]
 #   gates: build unit arch integration coverage locked red lock mutation all smoke system
-#   lock targets: BC-NN (tests/modules/<folder>), KERNEL (tests/kernel), ARCH (tests/architecture)
+#   lock targets: BC-NN (tests/modules/<folder>), KERNEL (tests/kernel), ARCH (tests/architecture), SYSTEM (tests/system)
 #   mutation targets: BC-NN (domain + application), KERNEL (building-blocks kernel + application)
 #   all [target] = build arch locked unit integration coverage (mutation runs separately, §10)
 #   system = tests/system (T-SYS-##, full host on Testcontainers; needs Docker), always re-run
@@ -32,7 +32,7 @@ fi
 usage() {
   echo "usage: $0 <gate> [BC-NN|KERNEL] [<gate> ...]"
   echo "gates: $GATES"
-  echo "lock targets: BC-NN | KERNEL | ARCH (tests/architecture)"
+  echo "lock targets: BC-NN | KERNEL | ARCH (tests/architecture) | SYSTEM (tests/system)"
   exit 64
 }
 [ $# -eq 0 ] && usage
@@ -76,6 +76,7 @@ lock_root_of() { # target -> repo-relative locked root
   case "$1" in
     KERNEL) echo "tests/kernel" ;;
     ARCH) echo "tests/architecture" ;;
+    SYSTEM) echo "tests/system" ;;
     BC-*) local f; f="$(folder_of "$1")"; [ -n "$f" ] && echo "tests/modules/$f" ;;
   esac
 }
@@ -192,7 +193,7 @@ gate_locked() {
 
 gate_lock() {
   local target="$1"
-  [ -z "$target" ] && { say "lock needs a target: BC-NN, KERNEL or ARCH"; return 64; }
+  [ -z "$target" ] && { say "lock needs a target: BC-NN, KERNEL, ARCH or SYSTEM"; return 64; }
   local root; root="$(lock_root_of "$target")"
   [ -z "$root" ] && { say "unknown target $target"; return 2; }
   [ -d "$ROOT/$root" ] || { say "no folder $root"; return 2; }
@@ -350,7 +351,7 @@ while [ $# -gt 0 ]; do
   case " $GATES " in *" $gate "*) ;; *) echo "unknown gate: $gate"; usage ;; esac
   target=""
   if [ $# -gt 0 ] && [[ "$1" =~ ^(BC-[0-9]{2}|KERNEL)$ ]]; then target="$1"; shift
-  elif [ "$gate" = lock ] && [ $# -gt 0 ] && [ "$1" = ARCH ]; then target="$1"; shift; fi # ARCH: lock only
+  elif [ "$gate" = lock ] && [ $# -gt 0 ] && { [ "$1" = ARCH ] || [ "$1" = SYSTEM ]; }; then target="$1"; shift; fi # ARCH, SYSTEM: lock only
   run_gate "$gate" "$target"; code=$?
   if [ $code -eq 0 ]; then
     echo "GATE $gate PASS exit=0" | tee -a "$LOG"

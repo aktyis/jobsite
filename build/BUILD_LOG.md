@@ -371,3 +371,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 wave 7 report written (build/reviews/wave-7.report.md), waiting for delta audit verdict then G-W7
 - 2026-12-23 wave-7 delta audit APPROVE (be4880e); report updated; asking G-W7
 - 2026-12-23 G-W7 PASSED by human (Approve, defaults). Wave 7 DONE, 15/15 modules DONE. Phase 5 (release candidate) starts
+- 2026-12-23 Phase 5: scripts/gate.sh now accepts lock target SYSTEM (tests/system); lock itself to be run at the end of Phase 5 after the last system-test change
