@@ -392,3 +392,4 @@ One dated line per event. Newest at the bottom. Format: `YYYY-MM-DD HH:MM | phas
 - 2026-12-23 state.json: P3 and P4 marked DONE (all 8 waves integrated, G-W1..G-W7 passed). Orchestration complete; periodic 15-min recheck no longer needed
 - 2026-12-23 local tag v1.0.0-rc1 (annotated) created on d80d390 at human request; not pushed
 - 2026-12-23 pushed local main to https://github.com/aktyis/jobsite.git as branch rc1 plus tag v1.0.0-rc1 at human request (remote main has an unrelated Initial commit, untouched)
+- 2026-12-24 Post-RC: web UI (frontend/, Angular) built; local Keycloak (docker-compose.keycloak.yml, infra/keycloak realm + token exchange script) works for signup, password grant, token exchange; found BC-01 Keycloak adapter issues tokens whose sid is not the BC-01 session id (401 session expired). Human approved the backend fix (P3-PH5-C). Starting mini pipeline on worktree ph5-kc-sid

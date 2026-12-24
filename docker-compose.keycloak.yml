@@ -1,0 +1,35 @@
+# Local-only Keycloak for the web UI login. Everything here (passwords, client secret) is for local development.
+# Use together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d --build
+# (Service is named idp because the base file already defines a 'keycloak' service in the 'full' profile.)
+# Keycloak: http://localhost:8180 (admin/admin). Realm "jobsite" is imported from infra/keycloak/realm-jobsite.json.
+# The API then validates real Keycloak tokens (jobsite.security.mode=oidc, identity adapter keycloak).
+services:
+  idp:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm --features=token-exchange,admin-fine-grained-authz
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin # local only
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./infra/keycloak/realm-jobsite.json:/opt/keycloak/data/import/realm-jobsite.json:ro
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+  app:
+    depends_on:
+      idp:
+        condition: service_started
+    environment:
+      JOBSITE_SECURITY_MODE: oidc
+      # With the keycloak adapter the app uses Spring Boot's JWT decoder for the issuer below
+      # (the stub adapter registers its own HS256 decoder, which would reject Keycloak tokens).
+      JOBSITE_ADAPTERS_IDENTITYPROVIDER: keycloak
+      JOBSITE_KEYCLOAK_URL: http://idp:8080
+      JOBSITE_KEYCLOAK_REALM: jobsite
+      JOBSITE_KEYCLOAK_CLIENT_ID: jobsite-iam
+      JOBSITE_KEYCLOAK_CLIENT_SECRET: local-only-jobsite-iam-secret
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/jobsite
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://idp:8080/realms/jobsite/protocol/openid-connect/certs
