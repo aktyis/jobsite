@@ -117,7 +117,12 @@ class KeycloakSessionIdStubIT {
     assertThat(tokens.sessionId()).isNotEqualTo(GENERATED);
     assertThat(tokens.accessToken()).isEqualTo(access);
     assertThat(tokens.expiresAt()).isEqualTo(NOW.plusSeconds(300));
-    assertThat(requestBodies).anyMatch(b -> b.contains("token-exchange"));
+    java.util.Map<String, String> exchange = tokenExchangeForm();
+    assertThat(exchange)
+        .containsEntry("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange")
+        .containsEntry("requested_subject", USER.value().toString())
+        .containsEntry("subject_token", "admin-token")
+        .containsEntry("requested_token_type", "urn:ietf:params:oauth:token-type:access_token");
   }
 
   @Test
@@ -145,5 +150,35 @@ class KeycloakSessionIdStubIT {
     IssuedTokens tokens = issue(jwt("{\"sub\":\"" + USER + "\",\"sid\":12345,\"exp\":4102444800}"));
 
     assertThat(tokens.sessionId()).isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC01-C17 an opaque access token (no dots) gives sessionId null; the tokens are still returned")
+  void opaqueTokenGivesNull() {
+    IssuedTokens tokens = issue("opaque-token-without-dots");
+
+    assertThat(tokens.sessionId()).isNull();
+    assertThat(tokens.accessToken()).isEqualTo("opaque-token-without-dots");
+  }
+
+  @Test
+  @DisplayName(
+      "T-BC01-C18 a 3-part token whose payload is not base64url JSON gives sessionId null; the tokens are still returned")
+  void unparsablePayloadGivesNull() {
+    Base64.Encoder enc = Base64.getUrlEncoder().withoutPadding();
+    String notJson =
+        "aGVhZGVy."
+            + enc.encodeToString("this is not json".getBytes(StandardCharsets.UTF_8))
+            + ".c2ln";
+    String notBase64 = "aGVhZGVy.@@@-not-base64-@@@.c2ln";
+
+    IssuedTokens first = issue(notJson);
+    IssuedTokens second = issue(notBase64);
+
+    assertThat(first.sessionId()).isNull();
+    assertThat(first.accessToken()).isEqualTo(notJson);
+    assertThat(second.sessionId()).isNull();
+    assertThat(second.accessToken()).isEqualTo(notBase64);
   }
 }
