@@ -227,7 +227,8 @@
       "ADMIN": "مدير",
       "JOB_SEEKER": "باحث عن عمل",
       "EMPLOYER": "صاحب عمل"
-    }
+    },
+    "viewAs": "عرض كـ"
   },
   "public": {
     "home": {

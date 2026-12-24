@@ -10,6 +10,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { CommandPalette } from '../command-palette/command-palette';
 import { LanguageSwitch } from '../language-switch/language-switch';
 import { Notifications } from '../notifications/notifications';
+import { RoleSwitch } from '../role-switch/role-switch';
 
 @Component({
   selector: 'adm-site-header',
@@ -20,6 +21,7 @@ import { Notifications } from '../notifications/notifications';
     HlmTooltipImports,
     Notifications,
     LanguageSwitch,
+    RoleSwitch,
     BreadcrumbsHeader,
     ThemeSwitch,
     CommandPalette,
@@ -37,6 +39,7 @@ import { Notifications } from '../notifications/notifications';
         <adm-breadcrumbs-header />
       </div>
       <div class="flex items-center gap-4">
+        <adm-role-switch />
         <adm-command-palette />
         <adm-language-switch />
         <adm-theme-switch />

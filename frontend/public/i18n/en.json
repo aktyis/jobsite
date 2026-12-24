@@ -227,7 +227,8 @@
       "ADMIN": "Admin",
       "JOB_SEEKER": "Job seeker",
       "EMPLOYER": "Employer"
-    }
+    },
+    "viewAs": "View as"
   },
   "public": {
     "home": {
