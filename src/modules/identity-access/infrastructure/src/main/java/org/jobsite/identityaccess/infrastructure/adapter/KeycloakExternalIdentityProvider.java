@@ -20,6 +20,8 @@ import org.jobsite.identityaccess.domain.model.MfaEnrollment;
 import org.jobsite.identityaccess.domain.model.RawPassword;
 import org.jobsite.identityaccess.domain.model.SessionId;
 import org.jobsite.identityaccess.domain.port.ExternalIdentityProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -39,6 +41,7 @@ import org.springframework.web.client.RestClientException;
  */
 public class KeycloakExternalIdentityProvider implements ExternalIdentityProvider {
 
+  private static final Logger LOG = LoggerFactory.getLogger(KeycloakExternalIdentityProvider.class);
   private static final String TOTP_ATTRIBUTE = "jobsite_totp";
   private static final String TOTP_CONFIRMED_ATTRIBUTE = "jobsite_totp_confirmed";
   private static final ParameterizedTypeReference<Map<String, Object>> MAP =
@@ -237,11 +240,18 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
       long seconds = expiresIn instanceof Number n ? n.longValue() : 300L;
       Object idToken = token.get("id_token");
       String access = String.valueOf(token.get("access_token"));
+      SessionId providerSession = AccessTokenSession.sessionIdOf(access);
+      if (providerSession == null) {
+        LOG.warn(
+            "Keycloak token for user account {} has no usable sid; the generated session id is used",
+            id.value());
+      }
       return Result.success(
           new IssuedTokens(
               access,
               idToken == null ? access : String.valueOf(idToken),
-              Instant.now(clock).plusSeconds(seconds)));
+              Instant.now(clock).plusSeconds(seconds),
+              providerSession));
     });
   }
 

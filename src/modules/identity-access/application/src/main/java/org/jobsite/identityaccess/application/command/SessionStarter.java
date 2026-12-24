@@ -24,12 +24,15 @@ final class SessionStarter {
 
   Result<IssuedTokens> start(
       UserAccount account, boolean mfaVerified, String sourceIp, String userAgent) {
-    SessionId sessionId = new SessionId(kit.ids().newUuid());
+    SessionId generated = new SessionId(kit.ids().newUuid());
     Result<IssuedTokens> tokens =
-        kit.idp().issueTokens(account.id(), sessionId, account.roles(), mfaVerified);
+        kit.idp().issueTokens(account.id(), generated, account.roles(), mfaVerified);
     if (tokens.isFailure()) {
       return tokens;
     }
+    // a provider that fixes its own session id (Keycloak sid) wins, so the token matches the row
+    SessionId sessionId =
+        tokens.value().sessionId() != null ? tokens.value().sessionId() : generated;
     account.recordSuccessfulLogin(kit.now());
     kit.accounts().save(account);
     kit.sessions()

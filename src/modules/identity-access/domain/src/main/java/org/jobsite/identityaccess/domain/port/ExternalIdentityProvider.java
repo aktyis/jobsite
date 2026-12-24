@@ -26,7 +26,9 @@ public interface ExternalIdentityProvider {
   Result<Void> verifyPassword(UserAccountId id, RawPassword password);
 
   /**
-   * OIDC tokens with {@code sub = id}, {@code sid = sessionId}; {@code amr} has mfa if verified.
+   * OIDC tokens with {@code sub = id}; {@code sid} equals the id of the BC-01 {@code UserSession}:
+   * the provider's own sid when it fixes one itself (Keycloak, returned in {@code
+   * IssuedTokens.sessionId}), else the given {@code sessionId}; {@code amr} has mfa if verified.
    */
   Result<IssuedTokens> issueTokens(
       UserAccountId id, SessionId sessionId, Set<Role> roles, boolean mfaVerified);
