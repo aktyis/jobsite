@@ -228,7 +228,16 @@
       "JOB_SEEKER": "باحث عن عمل",
       "EMPLOYER": "صاحب عمل"
     },
-    "viewAs": "عرض كـ"
+    "viewAs": "عرض كـ",
+    "dataMode": {
+      "label": "البيانات",
+      "mock": "تجريبية",
+      "real": "الواجهة الحية",
+      "syntheticJobs": "وظائف تجريبية",
+      "on": "تشغيل",
+      "off": "إيقاف",
+      "switchHint": "التبديل يسجّل خروجك ويعيد تحميل الصفحة."
+    }
   },
   "public": {
     "home": {
@@ -428,7 +437,9 @@
         "INTERVIEW": "مقابلة",
         "HIRED": "تم التعيين",
         "REJECTED": "مرفوض",
-        "WITHDRAWN": "مسحوب"
+        "WITHDRAWN": "مسحوب",
+        "VIEWED": "تمت المشاهدة",
+        "CLOSED": "مغلق"
       },
       "loading": "جارٍ تحميل الطلبات...",
       "loadError": "تعذر تحميل الطلبات",
@@ -541,7 +552,8 @@
       "STRONG": "ملاءمة قوية",
       "WEAK": "ملاءمة ضعيفة",
       "UNKNOWN": "غير معروف",
-      "APPROVED": "معتمد"
+      "APPROVED": "معتمد",
+      "DEACTIVATED": "معطّل"
     },
     "reasonCode": {
       "INAPPROPRIATE_CONTENT": "محتوى غير لائق",

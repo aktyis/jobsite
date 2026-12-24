@@ -30,7 +30,7 @@ interface ProfileForm {
 const toForm = (p: CompanyProfile | undefined): ProfileForm => ({
   name: p?.name ?? '',
   description: p?.description ?? '',
-  descriptionLanguage: p?.descriptionLanguage ?? 'EN',
+  descriptionLanguage: (p?.descriptionLanguage ?? 'EN').toUpperCase(),
   industryCode: p?.industryCode ?? '',
   companySizeCode: p?.companySizeCode ?? '',
   governorate: p?.governorate ?? '',

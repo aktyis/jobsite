@@ -3,7 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 
 const GOOD = new Set(['ACTIVE', 'VERIFIED', 'ACCEPTED', 'DONE', 'COMPLETED', 'APPROVED', 'HIRED', 'SHORTLISTED']);
-const BAD = new Set(['BANNED', 'SUSPENDED', 'REJECTED', 'GAVE_UP', 'FAILED', 'REMOVED', 'DEACTIVATED_BY_ADMIN', 'REVOKED', 'WITHDRAWN']);
+const BAD = new Set(['BANNED', 'SUSPENDED', 'REJECTED', 'GAVE_UP', 'FAILED', 'REMOVED', 'DEACTIVATED_BY_ADMIN', 'DEACTIVATED', 'REVOKED', 'WITHDRAWN']);
 const WARN = new Set(['PENDING', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'PARTIAL', 'OPEN', 'CONTACTED', 'PAUSED', 'DRAFT', 'SUBMITTED', 'VIEWED', 'EXPIRED']);
 
 /** Status chip: colour from the status family, label from `admin.status.<STATUS>` (falls back to the raw value). */

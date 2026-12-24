@@ -10,6 +10,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { CommandPalette } from '../command-palette/command-palette';
 import { LanguageSwitch } from '../language-switch/language-switch';
 import { Notifications } from '../notifications/notifications';
+import { ModeSwitch } from '../mode-switch/mode-switch';
 import { RoleSwitch } from '../role-switch/role-switch';
 
 @Component({
@@ -22,6 +23,7 @@ import { RoleSwitch } from '../role-switch/role-switch';
     Notifications,
     LanguageSwitch,
     RoleSwitch,
+    ModeSwitch,
     BreadcrumbsHeader,
     ThemeSwitch,
     CommandPalette,
@@ -39,6 +41,7 @@ import { RoleSwitch } from '../role-switch/role-switch';
         <adm-breadcrumbs-header />
       </div>
       <div class="flex items-center gap-4">
+        <adm-mode-switch class="hidden lg:block" />
         <adm-role-switch />
         <adm-command-palette />
         <adm-language-switch />

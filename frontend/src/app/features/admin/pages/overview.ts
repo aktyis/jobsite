@@ -5,7 +5,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import { type PageQuery } from '../models';
 import { ADMIN_API } from '../service/admin-service';
@@ -14,6 +14,7 @@ import { ErrorState } from '../ui/error-state';
 import { humanize, isoDateDaysAgo, resourceProblem } from '../ui/problem';
 
 const ONE: PageQuery = { page: 0, size: 1 };
+const EMPTY_REPORT = { columns: [] as string[], rows: [] as string[][] };
 
 @Component({
   selector: 'adm-admin-overview',
@@ -103,13 +104,14 @@ export default class AdminOverview {
     stream: () => {
       const range = { from: `${isoDateDaysAgo(180)}T00:00:00Z`, to: new Date().toISOString() };
       return forkJoin({
-        queue: this.api.verificationQueue({ ...ONE, state: 'OPEN' }),
+        queue: this.api.verificationQueue({ ...ONE, state: 'PENDING' }),
         suspended: this.api.postings({ ...ONE, status: ['SUSPENDED'] }),
         followUps: this.api.followUps({ ...ONE, status: 'PENDING' }),
         employers: this.api.employers(ONE),
         registrations: this.api.report('REGISTRATIONS', range),
         governorates: this.api.report('POSTINGS_BY_GOVERNORATE', range),
-        metrics: this.api.report('SYSTEM_METRICS', range),
+        // Not every report has a data source yet (503 BACK_OFFICE_REPORT_NOT_AVAILABLE): show an empty panel instead.
+        metrics: this.api.report('SYSTEM_METRICS', range).pipe(catchError(() => of(EMPTY_REPORT))),
       });
     },
   });

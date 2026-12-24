@@ -228,7 +228,16 @@
       "JOB_SEEKER": "Job seeker",
       "EMPLOYER": "Employer"
     },
-    "viewAs": "View as"
+    "viewAs": "View as",
+    "dataMode": {
+      "label": "Data",
+      "mock": "Mock",
+      "real": "Live API",
+      "syntheticJobs": "Synthetic jobs",
+      "on": "on",
+      "off": "off",
+      "switchHint": "Switching logs you out and reloads the page."
+    }
   },
   "public": {
     "home": {
@@ -428,7 +437,9 @@
         "INTERVIEW": "Interview",
         "HIRED": "Hired",
         "REJECTED": "Rejected",
-        "WITHDRAWN": "Withdrawn"
+        "WITHDRAWN": "Withdrawn",
+        "VIEWED": "Viewed",
+        "CLOSED": "Closed"
       },
       "loading": "Loading applications...",
       "loadError": "Could not load applications",
@@ -541,7 +552,8 @@
       "STRONG": "Strong fit",
       "WEAK": "Weak fit",
       "UNKNOWN": "Unknown",
-      "APPROVED": "Approved"
+      "APPROVED": "Approved",
+      "DEACTIVATED": "Deactivated"
     },
     "reasonCode": {
       "INAPPROPRIATE_CONTENT": "Inappropriate content",

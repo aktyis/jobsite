@@ -84,8 +84,8 @@ const PAGE_SIZE = 6;
               <div hlmCardContent class="flex flex-col gap-2 text-sm">
                 <p class="text-muted-foreground">
                   {{ 'employer.candidates.experience' | transloco: { years: c.totalExperienceYears ?? 0 } }}
-                  @if (c.locations[0]?.governorate) {
-                    · {{ c.locations[0].governorate }}
+                  @if (c.locations[0]?.governorateCode) {
+                    · {{ c.locations[0].governorateCode }}
                   }
                   @if (c.educationLevelCode) {
                     · {{ c.educationLevelCode }}
@@ -97,6 +97,11 @@ const PAGE_SIZE = 6;
                   }
                   @for (g of c.gaps; track g.skillCode) {
                     <span class="bg-destructive/10 text-destructive rounded-full px-2 py-0.5 text-xs">{{ g.skillCode }}</span>
+                  }
+                  @if (!c.strengths.length && !c.gaps.length) {
+                    @for (code of c.skillCodes; track code) {
+                      <span class="bg-muted rounded-full px-2 py-0.5 text-xs">{{ code }}</span>
+                    }
                   }
                 </div>
                 @if (c.availability) {

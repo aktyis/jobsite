@@ -1,7 +1,7 @@
 import { FilterValue, HomepageJobs, JobCard, JobDetail, JobFilterValues, JobSearchParams, JobSearchResult } from './models';
 
 /**
- * Synthetic job postings for the local demo. The real database has no postings, so when USE_MOCK_API is on
+ * Synthetic job postings for the local demo. The real database has no postings, so when the synthetic-jobs flag is on
  * the public job pages fall back to this deterministic dataset (ids start with `syn-`).
  */
 const GOVERNORATES: FilterValue[] = [

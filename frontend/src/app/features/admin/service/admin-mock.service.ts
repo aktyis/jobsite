@@ -137,7 +137,7 @@ export class AdminMockService extends AdminApi {
     this.queue = [0, 1, 4, 7].map((i, n) => ({
       employerId: this.employerRows[i].id,
       reason: n % 2 ? 'DOCUMENT_UNCLEAR' : 'NEW_REGISTRATION',
-      state: n === 2 ? 'CONTACTED' : 'OPEN',
+      state: n === 2 ? 'CONTACTED' : 'PENDING',
       enqueuedAt: ago(9 - n),
       lastOfficerId: n === 2 ? uuid(9001) : null,
       lastActionAt: n === 2 ? ago(1) : null,
@@ -327,7 +327,7 @@ export class AdminMockService extends AdminApi {
         item.lastActionAt = new Date().toISOString();
         this.record('MARK_EMPLOYER_CONTACTED', 'EMPLOYER', id, text ?? null);
       } else {
-        item.state = 'OPEN';
+        item.state = 'PENDING';
         this.record('RETURN_EMPLOYER_TO_MANUAL_REVIEW', 'EMPLOYER', id, null);
       }
       return { employerId: id, state: item.state };

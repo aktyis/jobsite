@@ -19,7 +19,27 @@
       "EMPLOYER": "Employer"
     },
     "orEmail": "Or sign in with e-mail",
-    "unknownUser": "Unknown demo user. Use seeker@jobsite.test, employer@jobsite.test or admin@jobsite.test."
+    "unknownUser": "Unknown demo user. Use seeker@jobsite.test, employer@jobsite.test or admin@jobsite.test.",
+    "live": {
+      "loginNameLabel": "Login name (e-mail)",
+      "loginNamePlaceholder": "name@example.com",
+      "seedHint": "Local seeded accounts: omar.haddad@example.com, ahmad.saleh@example.com, layla.khoury@example.com, hr.nablus-software@example.com, hr.hebron-food@example.com, admin@jobsite.local",
+      "invalidCredentials": "The login name or password is wrong.",
+      "noArea": "This account has no area in the web app.",
+      "mfaTitle": "Two-step verification",
+      "mfaIntro": "Enter the 6-digit code from your authenticator app.",
+      "codeLabel": "6-digit code",
+      "codePlaceholder": "123456",
+      "verify": "Verify",
+      "back": "Back",
+      "enrollTitle": "Set up two-step verification",
+      "enrollIntro": "First sign-in for this account: add it to an authenticator app, then enter the code it shows.",
+      "enrollStart": "Show setup details",
+      "secretLabel": "Secret (manual entry)",
+      "uriLabel": "otpauth URI",
+      "enrollConfirm": "Confirm and sign in",
+      "copy": "Copy"
+    }
   },
   "signup": {
     "title": "Create a job seeker account",

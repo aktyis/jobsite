@@ -18,7 +18,7 @@ import { RowMenu, RowMenuItem } from '../ui/row-menu';
 import { StatusBadge } from '../ui/status-badge';
 
 const ACCOUNT_STATUSES = ['ACTIVE', 'DEACTIVATED_BY_ADMIN', 'BANNED'] as const;
-const QUEUE_STATES = ['OPEN', 'CONTACTED'] as const;
+const QUEUE_STATES = ['PENDING', 'CONTACTED'] as const;
 
 @Component({
   selector: 'adm-admin-employers',

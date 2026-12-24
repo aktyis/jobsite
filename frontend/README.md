@@ -22,17 +22,57 @@ JobSite API first (`docker compose`, project `jobsite-local`).
 | Area | Routes | Access | Data |
 | --- | --- | --- | --- |
 | Public | `/home`, `/jobs`, `/jobs/:id`, `/news`, `/news/:slug`, `/help`, `/help/:ref`, `/taxonomy` | anyone | **real API** |
-| Auth | `/login`, `/signup`, `/reset-password`, `/two-step-verification` | anyone | login is mock, sign-up calls `POST /api/v1/job-seekers` |
-| Job seeker | `/seeker`, `/seeker/profile`, `/seeker/applications`, `/seeker/saved-searches`, `/seeker/notifications` | `JOB_SEEKER` | mock (switchable) |
+| Auth | `/login`, `/signup`, `/reset-password`, `/two-step-verification` | anyone | login is mock or live (see Modes), sign-up calls `POST /api/v1/job-seekers` |
+| Job seeker | `/seeker`, `/seeker/profile`, `/seeker/applications`, `/seeker/saved-searches`, `/seeker/notifications` | `JOB_SEEKER` | mock or live |
 | Admin | `/admin/**` | `ADMIN` | see `features/admin` |
 | Employer | `/employer/**` | `EMPLOYER` | see `features/employer` |
 
-## Mock login
+## Modes: mock and live
 
-There is no Keycloak in the local setup, so login is mocked (`src/app/core/auth`). The login page offers one-click
-demo users (admin, job seeker, employer; `admin@jobsite.test`, `seeker@jobsite.test`, `employer@jobsite.test`, any
-password). The session is a signal mirrored to `localStorage` (`jobsite.session`). `roleGuard('ADMIN' | 'JOB_SEEKER'
-| 'EMPLOYER')` protects the role areas; logged-in users land on their role's home.
+The UI runs in one of two modes, chosen at runtime by the `jobsite.mode` flag in `localStorage` (`mock` | `real`,
+default `mock`). Use the **Data: Mock | Live API** toggle (header, and on the login page); switching logs you out
+(both session stores are cleared, `DELETE /sessions/current` is sent best effort) and reloads the page.
+
+| Flag (`localStorage`) | Values | Effect |
+| --- | --- | --- |
+| `jobsite.mode` | `mock` (default) / `real` | `USE_MOCK_API` is `true` in `mock`, so the seeker, employer and admin services use their in-memory mock; `real` uses the Http services against `/api/v1` with the Keycloak bearer token. |
+| `jobsite.syntheticJobs` | `on` / `off` | Public synthetic-jobs fallback (`features/public/data/public-api.ts`). Default `on` in mock mode and `off` in real mode, where the public job pages show the real published jobs. Switchable in the toggle ("Synthetic jobs: on/off"). |
+| `jobsite.session` (localStorage) | mock user | Mock session (mock mode only). |
+| `jobsite.api-session` (**sessionStorage**) | `{accessToken, expiresAt, user, idleExpiresAt, warnAt}` | Live session (real mode only; never in localStorage). |
+
+### Mock mode (default)
+
+Login is mocked (`core/auth/auth-service.ts`): one-click demo users (`admin@jobsite.test`, `seeker@jobsite.test`,
+`employer@jobsite.test`, any password) and the "View as" role switcher. `roleGuard('ADMIN' | 'JOB_SEEKER' |
+'EMPLOYER')` protects the role areas.
+
+### Live mode
+
+* `AuthService` keeps the same surface (`user()`, `role()`, `hasRole`, `isAuthenticated`, `logout`); in real mode it
+  delegates to `ApiSession` (`core/auth/api-session.ts`): `POST /sessions`, then the MFA step if needed
+  (`/sessions/mfa-verifications`, or first-login enrollment `/sessions/mfa-enrollments` + `/confirmations`; the UI
+  shows the manual-entry secret and the otpauth URI), then `GET /sessions/current`.
+* API roles map to the UI area: `ADMIN`, `VERIFICATION_OFFICER`, `CONTENT_EDITOR`, `MATCHING_POLICY_OWNER` -> `/admin`;
+  `EMPLOYER_OWNER`, `EMPLOYER_RECRUITER` -> `/employer`; `JOB_SEEKER` -> `/seeker`. Accounts with no area (e.g.
+  `PARTNER`) are signed out with a message. `SessionUser.role` is the area, `SessionUser.roles` the API roles;
+  `hasRole()` accepts either. The display name is the login name (the session endpoint does not return a name).
+* `authInterceptor` (`core/auth/auth-interceptor.ts`) adds `Authorization: Bearer` only to `/api/` URLs, only in real
+  mode and only when a token exists. A 401 with `IDENTITY_ACCESS_SESSION_EXPIRED` or `COMMON_UNAUTHENTICATED` clears
+  the session and goes to `/login?returnUrl=`.
+* Idle session: on user activity, once `warnAt` has passed, `POST /sessions/current/extensions` is sent (at most once
+  a minute); a timer signs out when `idleExpiresAt` passes.
+* Demo-user buttons and the "View as" switcher are hidden in real mode; the login page lists the seeded e-mails.
+
+Start the backend with Keycloak: `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d` (repo
+root, project `jobsite-local`), then open the UI, switch to **Live API** and sign in. Local dev accounts only, password
+`Demo#12345`:
+
+* job seekers: `omar.haddad@example.com`, `ahmad.saleh@example.com`, `layla.khoury@example.com`, ...
+* employer owners: `hr.nablus-software@example.com`, `hr.hebron-food@example.com`
+* admin: `admin@jobsite.local` (staff: first login shows the MFA enrollment step; afterwards it asks for the code only)
+
+The admin's TOTP secret is stored on the dev machine only, in `infra/seed/.admin-totp-secret`. Print the current code
+with `python3 infra/keycloak/totp.py "$(cat infra/seed/.admin-totp-secret)"`.
 
 ## API access
 
@@ -41,8 +81,8 @@ password). The session is a signal mirrored to `localStorage` (`jobsite.session`
   `core/api/models.ts`, mirroring the backend DTO records.
 * `core/api/api-client.ts`: `ApiClient` (typed HttpClient wrapper, `/api/v1` base) maps RFC 7807 `problem+json`
   errors to `ApiError`; `errorMessage(err)` returns the problem `detail` for display.
-* `USE_MOCK_API` (`core/api/api-config.ts`, default `true`) switches the seeker area between `SeekerMockApi` and
-  `SeekerHttpApi` (`features/seeker/data`). Public pages never use mocks.
+* `USE_MOCK_API` (`core/api/api-config.ts`) follows the runtime mode (`mock` => `true`) and switches the seeker,
+  employer and admin areas between their mock and Http services. Public pages always call the real API.
 * Content (news, help, jobs) is requested in the UI language (`lang=EN|AR`); articles are rendered with the
   direction of their own language, so Arabic content is RTL even in the English UI.
 

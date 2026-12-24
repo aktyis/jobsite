@@ -14,7 +14,6 @@ import type { SeekerApi, SeekerProfile, SeekerProfileEdit } from './seeker-api';
 
 const LATENCY = 250;
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
-const isoDate = (daysAhead: number) => new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
 const reply = <T>(value: T): Observable<T> => of(structuredClone(value)).pipe(delay(LATENCY));
 
 /** In-memory seeker backend: stateful for the lifetime of the page. All data conforms to core/api/models. */

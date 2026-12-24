@@ -13,7 +13,9 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 
+import { ModeSwitch } from '../../../layout/app/components/mode-switch/mode-switch';
 import { AuthLayout } from '../layout';
+import { LiveLogin } from './live-login';
 
 @Component({
   selector: 'adm-login',
@@ -30,6 +32,8 @@ import { AuthLayout } from '../layout';
     AuthLayout,
     FormField,
     FormRoot,
+    LiveLogin,
+    ModeSwitch,
   ],
   providers: [provideIcons({ lucideEye, lucideEyeOff, lucideShield, lucideUser, lucideBriefcase })],
   templateUrl: './login.html',
@@ -39,6 +43,7 @@ export default class Login {
   private readonly _route = inject(ActivatedRoute);
   private readonly _auth = inject(AuthService);
 
+  protected readonly isReal = this._auth.isReal;
   protected readonly demoUsers = this._auth.demoUsers;
   protected readonly showPassword = signal(false);
   protected readonly loginError = signal(false);
@@ -71,6 +76,11 @@ export default class Login {
       return;
     }
     this._finish(home, user);
+  }
+
+  /** Live login finished: go to the return URL or the role home. */
+  protected onLiveSignedIn(user: SessionUser): void {
+    this._finish(ROLE_HOME[user.role], user);
   }
 
   private _finish(home: string, user: SessionUser): void {

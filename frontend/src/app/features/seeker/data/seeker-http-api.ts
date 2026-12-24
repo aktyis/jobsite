@@ -8,7 +8,7 @@ import {
   SavedSearchRequest,
   SeekerApplication,
 } from '@core/api/models';
-import { map, Observable, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 
 import type { SeekerApi, SeekerProfile, SeekerProfileEdit } from './seeker-api';
 
@@ -16,17 +16,38 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
+/** `gender` is a `{code, label}` object in the live API (a bare code in older shapes). */
+function genderCode(v: unknown): string {
+  if (typeof v === 'string') return v;
+  const code = (v as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : '';
+}
+
+/** Item of GET /job-seekers/me/job-recommendations: only ids and match data, no job fields. */
+interface Recommendation {
+  jobPostingId: string;
+  matchPercentage?: number;
+}
+
 /** Maps the untyped GET /job-seekers/me JSON onto the fields the UI uses (MyProfileDto in the backend). */
 function toProfile(json: Record<string, unknown>): SeekerProfile {
   const skills = Array.isArray(json['skills']) ? (json['skills'] as Record<string, unknown>[]) : [];
-  const prefs = (json['preferences'] ?? {}) as SeekerProfile['preferences'];
+  // The live response has flat salaryMin/salaryMax/currency; the request type uses a nested salaryRange.
+  const raw = (json['preferences'] ?? {}) as Record<string, unknown>;
+  const { salaryMin, salaryMax, currency, ...rest } = raw;
+  const prefs = {
+    ...rest,
+    ...(typeof salaryMin === 'number' || typeof salaryMax === 'number'
+      ? { salaryRange: { min: salaryMin as number, max: salaryMax as number, currency: typeof currency === 'string' ? currency : 'ILS' } }
+      : {}),
+  } as SeekerProfile['preferences'];
   return {
     jobSeekerId: str(json['jobSeekerId']),
     firstName: str(json['firstName']),
     lastName: str(json['lastName']),
     email: str(json['email']),
     mobile: str(json['mobile']),
-    gender: json['gender'] === 'MALE' ? 'MALE' : 'FEMALE',
+    gender: genderCode(json['gender']) === 'MALE' ? 'MALE' : 'FEMALE',
     preferredLanguage: json['preferredLanguage'] === 'AR' ? 'AR' : 'EN',
     bio: str(json['bio']),
     skills: skills.map((s) => str(s['skillCode'] ?? s['code'] ?? s['name'])).filter(Boolean),
@@ -36,7 +57,10 @@ function toProfile(json: Record<string, unknown>): SeekerProfile {
 
 /** Real REST implementation (needs a Keycloak-style bearer token in front of the API). */
 export class SeekerHttpApi implements SeekerApi {
-  constructor(private readonly _api: ApiClient) {}
+  constructor(
+    private readonly _api: ApiClient,
+    private readonly _lang: () => 'EN' | 'AR' = () => 'EN'
+  ) {}
 
   profile(): Observable<SeekerProfile> {
     return this._api.get<Record<string, unknown>>('/job-seekers/me').pipe(map(toProfile));
@@ -64,10 +88,23 @@ export class SeekerHttpApi implements SeekerApi {
     return this._api.get('/job-seekers/me/applications', { page, size });
   }
 
+  /** Recommendations carry only ids + match %: each job card is completed from the public job listing. */
   recommendedJobs(): Observable<JobCard[]> {
-    return this._api
-      .get<{ items?: JobCard[] }>('/job-seekers/me/job-recommendations', { page: 0, size: 5 })
-      .pipe(map((r) => r.items ?? []));
+    return this._api.get<{ items?: Recommendation[] }>('/job-seekers/me/job-recommendations', { page: 0, size: 5 }).pipe(
+      map((r) => r.items ?? []),
+      switchMap((items) =>
+        items.length
+          ? forkJoin(
+              items.map((rec) =>
+                this._api.get<JobCard>(`/job-listings/${encodeURIComponent(rec.jobPostingId)}`, { lang: this._lang() }).pipe(
+                  map((job): JobCard | null => ({ ...job, jobPostingId: rec.jobPostingId, matchPercentage: rec.matchPercentage })),
+                  catchError(() => of(null as JobCard | null))
+                )
+              )
+            ).pipe(map((cards) => cards.filter((c): c is JobCard => c !== null)))
+          : of([] as JobCard[])
+      )
+    );
   }
 
   savedSearches(): Observable<SavedSearch[]> {

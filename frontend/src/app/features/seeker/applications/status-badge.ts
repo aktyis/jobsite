@@ -7,6 +7,8 @@ type Variant = 'default' | 'secondary' | 'destructive' | 'outline';
 const VARIANTS: Record<string, Variant> = {
   SUBMITTED: 'secondary',
   IN_REVIEW: 'outline',
+  VIEWED: 'outline',
+  CLOSED: 'outline',
   SHORTLISTED: 'default',
   INTERVIEW: 'default',
   HIRED: 'default',

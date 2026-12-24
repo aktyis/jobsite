@@ -1,0 +1,139 @@
+<ng-container *transloco="let t; prefix: 'auth.login.live'">
+  @switch (step()) {
+    @case ('credentials') {
+      <form class="flex flex-col gap-4" data-testid="live-credentials" [formRoot]="credentialsForm">
+        <hlm-field>
+          <hlm-field-label>{{ t('loginNameLabel') }}</hlm-field-label>
+          <input
+            hlmInput
+            id="loginName"
+            type="text"
+            autocomplete="username"
+            [placeholder]="t('loginNamePlaceholder')"
+            [formField]="credentialsForm.loginName"
+          />
+          @for (e of credentialsForm.loginName().errors(); track e.kind) {
+            <hlm-field-error *transloco="let v">{{ v('validation.' + e.kind) }}</hlm-field-error>
+          }
+        </hlm-field>
+        <hlm-field>
+          <hlm-field-label>{{ 'auth.login.passwordLabel' | transloco }}</hlm-field-label>
+          <hlm-input-group>
+            <input
+              hlmInputGroupInput
+              id="password"
+              autocomplete="current-password"
+              [type]="showPassword() ? 'text' : 'password'"
+              [formField]="credentialsForm.password"
+            />
+            <hlm-input-group-addon align="inline-end">
+              <button type="button" hlmBtn variant="ghost" size="icon-sm" [attr.aria-pressed]="showPassword()" (click)="showPassword.set(!showPassword())">
+                <span class="sr-only">{{ 'common.showPassword' | transloco }}</span>
+                <ng-icon [name]="showPassword() ? 'lucideEye' : 'lucideEyeOff'" />
+              </button>
+            </hlm-input-group-addon>
+          </hlm-input-group>
+          @for (e of credentialsForm.password().errors(); track e.kind) {
+            <hlm-field-error *transloco="let v">{{ v('validation.' + e.kind) }}</hlm-field-error>
+          }
+        </hlm-field>
+        @if (error()) {
+          <p class="text-destructive text-sm" role="alert">{{ error() }}</p>
+        }
+        <div class="flex items-center justify-end">
+          <a routerLink="/reset-password" class="text-primary text-sm font-medium underline-offset-4 hover:underline">
+            {{ 'auth.login.forgotPassword' | transloco }}
+          </a>
+        </div>
+        <button type="submit" hlmBtn [disabled]="credentialsForm().submitting()">
+          @if (credentialsForm().submitting()) {
+            <hlm-spinner />
+          }
+          {{ 'auth.login.loginBtn' | transloco }}
+        </button>
+        <p class="text-muted-foreground text-xs">{{ t('seedHint') }}</p>
+      </form>
+    }
+    @case ('mfa') {
+      <form class="flex flex-col gap-4" data-testid="live-mfa" [formRoot]="codeForm">
+        <h2 class="text-lg font-semibold">{{ t('mfaTitle') }}</h2>
+        <p class="text-muted-foreground text-sm">{{ t('mfaIntro') }}</p>
+        <hlm-field>
+          <hlm-field-label>{{ t('codeLabel') }}</hlm-field-label>
+          <input
+            hlmInput
+            id="mfaCode"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [placeholder]="t('codePlaceholder')"
+            [formField]="codeForm.code"
+          />
+          @for (e of codeForm.code().errors(); track e.kind) {
+            <hlm-field-error *transloco="let v">{{ v('validation.' + e.kind) }}</hlm-field-error>
+          }
+        </hlm-field>
+        @if (error()) {
+          <p class="text-destructive text-sm" role="alert">{{ error() }}</p>
+        }
+        <div class="flex gap-2">
+          <button type="button" hlmBtn variant="outline" (click)="back()">{{ t('back') }}</button>
+          <button type="submit" hlmBtn class="flex-1" [disabled]="codeForm().submitting()">
+            @if (codeForm().submitting()) {
+              <hlm-spinner />
+            }
+            {{ t('verify') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('enroll') {
+      <form class="flex flex-col gap-4" data-testid="live-enroll" [formRoot]="codeForm">
+        <h2 class="text-lg font-semibold">{{ t('enrollTitle') }}</h2>
+        <p class="text-muted-foreground text-sm">{{ t('enrollIntro') }}</p>
+        @if (enrollment(); as e) {
+          <div class="flex flex-col gap-2 rounded-md border p-3 text-sm">
+            <div>
+              <p class="text-muted-foreground text-xs font-medium">{{ t('secretLabel') }}</p>
+              <code class="break-all select-all" data-testid="enroll-secret">{{ e.secretForManualEntry }}</code>
+            </div>
+            <div>
+              <p class="text-muted-foreground text-xs font-medium">{{ t('uriLabel') }}</p>
+              <code class="text-xs break-all select-all" data-testid="enroll-uri">{{ e.otpauthUri }}</code>
+            </div>
+          </div>
+        } @else {
+          <button type="button" hlmBtn variant="outline" (click)="showEnrollment()">{{ t('enrollStart') }}</button>
+        }
+        <hlm-field>
+          <hlm-field-label>{{ t('codeLabel') }}</hlm-field-label>
+          <input
+            hlmInput
+            id="enrollCode"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [placeholder]="t('codePlaceholder')"
+            [formField]="codeForm.code"
+          />
+          @for (er of codeForm.code().errors(); track er.kind) {
+            <hlm-field-error *transloco="let v">{{ v('validation.' + er.kind) }}</hlm-field-error>
+          }
+        </hlm-field>
+        @if (error()) {
+          <p class="text-destructive text-sm" role="alert">{{ error() }}</p>
+        }
+        <div class="flex gap-2">
+          <button type="button" hlmBtn variant="outline" (click)="back()">{{ t('back') }}</button>
+          <button type="submit" hlmBtn class="flex-1" [disabled]="codeForm().submitting() || !enrollment()">
+            @if (codeForm().submitting()) {
+              <hlm-spinner />
+            }
+            {{ t('enrollConfirm') }}
+          </button>
+        </div>
+      </form>
+    }
+    @default {}
+  }
+</ng-container>

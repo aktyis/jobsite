@@ -16,3 +16,11 @@ export const LOCAL_STORAGE = new InjectionToken<Storage | null>('LocalStorage', 
     return isPlatformBrowser(platformId) ? localStorage : null;
   },
 });
+
+export const SESSION_STORAGE = new InjectionToken<Storage | null>('SessionStorage', {
+  providedIn: 'root',
+  factory: () => {
+    const platformId = inject(PLATFORM_ID);
+    return isPlatformBrowser(platformId) ? sessionStorage : null;
+  },
+});

@@ -34,7 +34,7 @@ import { endOfDayIso, humanize, isoDateDaysAgo, problemDetail, resourceProblem, 
           {{ 'admin.reports.type' | transloco }}
           <select class="border-input bg-background h-9 min-w-56 rounded-md border px-2 text-sm" [value]="type()" (change)="type.set($any($event.target).value)">
             @for (t of types; track t) {
-              <option [value]="t">{{ 'admin.reportType.' + t | transloco }}</option>
+              <option [value]="t" [selected]="t === type()">{{ 'admin.reportType.' + t | transloco }}</option>
             }
           </select>
         </label>

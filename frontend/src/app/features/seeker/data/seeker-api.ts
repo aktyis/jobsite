@@ -1,5 +1,6 @@
 import { inject, InjectionToken } from '@angular/core';
 import { ApiClient } from '@core/api/api-client';
+import { LanguageService } from '@core/config/language-service';
 import { USE_MOCK_API } from '@core/api/api-config';
 import {
   AppNotification,
@@ -57,5 +58,9 @@ export interface SeekerApi {
 /** Mock by default (no Keycloak locally); real HTTP when USE_MOCK_API is false. */
 export const SEEKER_API = new InjectionToken<SeekerApi>('SEEKER_API', {
   providedIn: 'root',
-  factory: () => (inject(USE_MOCK_API) ? new SeekerMockApi() : new SeekerHttpApi(inject(ApiClient))),
+  factory: () => {
+    if (inject(USE_MOCK_API)) return new SeekerMockApi();
+    const language = inject(LanguageService);
+    return new SeekerHttpApi(inject(ApiClient), () => (language.currentLang() === 'ar' ? 'AR' : 'EN'));
+  },
 });

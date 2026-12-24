@@ -14,6 +14,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
   imports: [NgIcon, HlmButtonImports, HlmDropdownMenuImports, TranslocoDirective],
   providers: [provideIcons({ lucideCheck, lucideChevronDown, lucideUserRoundCog })],
   template: `
+    @if (!auth.isReal) {
     <ng-container *transloco="let t">
       <button type="button" hlmBtn variant="outline" size="sm" class="gap-2" [hlmDropdownMenuTrigger]="menu">
         <ng-icon name="lucideUserRoundCog" />
@@ -36,6 +37,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
         </hlm-dropdown-menu>
       </ng-template>
     </ng-container>
+    }
   `,
 })
 export class RoleSwitch {

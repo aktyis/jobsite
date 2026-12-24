@@ -16,7 +16,7 @@ import {
   Skill,
 } from '@core/api/models';
 import { LanguageService } from '@core/config/language-service';
-import { USE_MOCK_API } from '@core/api/api-config';
+import { USE_SYNTHETIC_JOBS } from '@core/config/app-mode';
 import {
   syntheticDetail,
   syntheticFilterValues,
@@ -26,14 +26,14 @@ import {
 import { catchError, map, Observable, of, throwError } from 'rxjs';
 
 /**
- * Public (anonymous) endpoints. They hit the real API through the dev proxy. For jobs, when USE_MOCK_API is on and the
+ * Public (anonymous) endpoints. They hit the real API through the dev proxy. For jobs, when the synthetic-jobs flag is on (default: mock mode only) and the
  * real API returns nothing (the local database has no postings), a synthetic demo dataset is used instead.
  */
 @Service()
 export class PublicApi {
   private readonly _api = inject(ApiClient);
   private readonly _language = inject(LanguageService);
-  private readonly _synthetic = inject(USE_MOCK_API);
+  private readonly _synthetic = inject(USE_SYNTHETIC_JOBS);
 
   /** Content language follows the UI language (API expects EN / AR). */
   public readonly lang = (): 'EN' | 'AR' => (this._language.currentLang() === 'ar' ? 'AR' : 'EN');

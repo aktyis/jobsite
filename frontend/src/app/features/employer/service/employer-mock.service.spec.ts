@@ -105,6 +105,6 @@ describe('EmployerMockService', () => {
     const senior = await firstValueFrom(s.searchCandidates({ minYearsExperience: 8 }, { page: 0, size: 10 }));
     expect(senior.items.every((c) => (c.totalExperienceYears ?? 0) >= 8)).toBe(true);
     const dhofar = await firstValueFrom(s.searchCandidates({ governorateCodes: ['Dhofar'] }, { page: 0, size: 10 }));
-    expect(dhofar.items.every((c) => c.locations[0].governorate === 'Dhofar')).toBe(true);
+    expect(dhofar.items.every((c) => c.locations[0].governorateCode === 'Dhofar')).toBe(true);
   });
 });

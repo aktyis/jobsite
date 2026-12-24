@@ -19,7 +19,27 @@
       "EMPLOYER": "صاحب عمل"
     },
     "orEmail": "أو سجّل الدخول بالبريد الإلكتروني",
-    "unknownUser": "مستخدم تجريبي غير معروف. استخدم seeker@jobsite.test أو employer@jobsite.test أو admin@jobsite.test."
+    "unknownUser": "مستخدم تجريبي غير معروف. استخدم seeker@jobsite.test أو employer@jobsite.test أو admin@jobsite.test.",
+    "live": {
+      "loginNameLabel": "اسم الدخول (البريد الإلكتروني)",
+      "loginNamePlaceholder": "name@example.com",
+      "seedHint": "حسابات محلية تجريبية: omar.haddad@example.com, ahmad.saleh@example.com, layla.khoury@example.com, hr.nablus-software@example.com, hr.hebron-food@example.com, admin@jobsite.local",
+      "invalidCredentials": "اسم الدخول أو كلمة المرور غير صحيحة.",
+      "noArea": "لا توجد مساحة لهذا الحساب في تطبيق الويب.",
+      "mfaTitle": "التحقق بخطوتين",
+      "mfaIntro": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.",
+      "codeLabel": "الرمز المكوّن من 6 أرقام",
+      "codePlaceholder": "123456",
+      "verify": "تحقق",
+      "back": "رجوع",
+      "enrollTitle": "إعداد التحقق بخطوتين",
+      "enrollIntro": "أول تسجيل دخول لهذا الحساب: أضفه إلى تطبيق مصادقة ثم أدخل الرمز الظاهر.",
+      "enrollStart": "عرض تفاصيل الإعداد",
+      "secretLabel": "السر (إدخال يدوي)",
+      "uriLabel": "رابط otpauth",
+      "enrollConfirm": "تأكيد وتسجيل الدخول",
+      "copy": "نسخ"
+    }
   },
   "signup": {
     "title": "إنشاء حساب باحث عن عمل",

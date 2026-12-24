@@ -331,7 +331,7 @@ export class EmployerMockService extends EmployerApi {
             skillCodes: s.skills,
             educationLevelCode: s.education,
             totalExperienceYears: s.years,
-            locations: [{ governorate: s.governorate }],
+            locations: [{ governorateCode: s.governorate }],
             salaryExpectation: { min: 450, max: 800, currency: 'OMR' },
             availability: s.years > 8 ? 'ONE_MONTH' : 'IMMEDIATE',
           };

@@ -218,7 +218,7 @@ export function toRequest(f: PostingForm, occupation: PickedItem[], skills: Pick
               {{ 'employer.postings.form.contractType' | transloco }}
               <select class="border-input bg-background h-9 rounded-md border px-3 text-sm" [value]="f().contractType" (change)="set('contractType', $any($event.target).value)">
                 @for (c of contractTypes; track c) {
-                  <option [value]="c">{{ 'employer.enum.contractType.' + c | transloco }}</option>
+                  <option [value]="c" [selected]="c === f().contractType">{{ 'employer.enum.contractType.' + c | transloco }}</option>
                 }
               </select>
             </label>
@@ -226,7 +226,7 @@ export function toRequest(f: PostingForm, occupation: PickedItem[], skills: Pick
               {{ 'employer.postings.form.workArrangement' | transloco }}
               <select class="border-input bg-background h-9 rounded-md border px-3 text-sm" [value]="f().workArrangement" (change)="set('workArrangement', $any($event.target).value)">
                 @for (w of arrangements; track w) {
-                  <option [value]="w">{{ 'employer.enum.workArrangement.' + w | transloco }}</option>
+                  <option [value]="w" [selected]="w === f().workArrangement">{{ 'employer.enum.workArrangement.' + w | transloco }}</option>
                 }
               </select>
             </label>
@@ -292,7 +292,7 @@ export function toRequest(f: PostingForm, occupation: PickedItem[], skills: Pick
               {{ 'employer.postings.form.genderRequirement' | transloco }}
               <select class="border-input bg-background h-9 rounded-md border px-3 text-sm" [value]="f().genderRequirement" (change)="set('genderRequirement', $any($event.target).value)">
                 @for (g of genders; track g) {
-                  <option [value]="g">{{ 'employer.enum.gender.' + g | transloco }}</option>
+                  <option [value]="g" [selected]="g === f().genderRequirement">{{ 'employer.enum.gender.' + g | transloco }}</option>
                 }
               </select>
             </label>
@@ -338,7 +338,7 @@ export function toRequest(f: PostingForm, occupation: PickedItem[], skills: Pick
               {{ 'employer.postings.form.visibility' | transloco }}
               <select class="border-input bg-background h-9 rounded-md border px-3 text-sm" [value]="f().visibility" (change)="set('visibility', $any($event.target).value)">
                 @for (v of visibilities; track v) {
-                  <option [value]="v">{{ 'employer.enum.visibility.' + v | transloco }}</option>
+                  <option [value]="v" [selected]="v === f().visibility">{{ 'employer.enum.visibility.' + v | transloco }}</option>
                 }
               </select>
             </label>

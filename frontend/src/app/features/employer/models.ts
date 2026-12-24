@@ -125,7 +125,7 @@ export interface CandidateCard {
   skillCodes: string[];
   educationLevelCode: string | null;
   totalExperienceYears: number | null;
-  locations: { governorate?: string; locality?: string }[];
+  locations: { governorateCode?: string | null; localityCode?: string | null }[];
   salaryExpectation: { min?: number; max?: number; currency?: string } | null;
   availability: string | null;
 }
