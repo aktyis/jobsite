@@ -7,6 +7,7 @@ import {
   SavedSearchRequest,
   SeekerApplication,
 } from '@core/api/models';
+import { SYNTHETIC_JOBS, syntheticSearch } from '@core/api/synthetic-jobs';
 import { delay, Observable, of, throwError } from 'rxjs';
 
 import type { SeekerApi, SeekerProfile, SeekerProfileEdit } from './seeker-api';
@@ -39,50 +40,26 @@ export class SeekerMockApi implements SeekerApi {
 
   private readonly _applications: SeekerApplication[] = (
     [
-      ['Junior Software Engineer', 'Bayt Tech', 'SUBMITTED', 2],
-      ['Data Entry Clerk', 'Al-Quds Logistics', 'IN_REVIEW', 6],
-      ['Support Specialist', 'Nablus Telecom', 'SHORTLISTED', 11],
-      ['Accountant', 'Hebron Foods', 'REJECTED', 20],
-      ['IT Trainee', 'Gaza Sky Labs', 'WITHDRAWN', 30],
+      [0, 'SUBMITTED', 2],
+      [3, 'IN_REVIEW', 6],
+      [8, 'SHORTLISTED', 11],
+      [12, 'REJECTED', 20],
+      [1, 'WITHDRAWN', 30],
     ] as const
-  ).map(([jobTitle, employerName, status, ago], i) => ({
+  ).map(([jobIndex, status, ago], i) => ({
     applicationId: `10000000-0000-4000-8000-00000000000${i + 1}`,
-    jobPostingId: `20000000-0000-4000-8000-00000000000${i + 1}`,
-    jobTitle,
-    jobTitleLanguage: 'EN',
-    employerName,
+    jobPostingId: SYNTHETIC_JOBS[jobIndex].jobPostingId,
+    jobTitle: SYNTHETIC_JOBS[jobIndex].title,
+    jobTitleLanguage: 'EN' as const,
+    employerName: SYNTHETIC_JOBS[jobIndex].companyName,
     submittedAt: iso(ago),
     status,
     lastStatusChangeAt: iso(Math.max(0, ago - 1)),
   }));
 
-  private readonly _recommended: JobCard[] = [
-    {
-      jobPostingId: '20000000-0000-4000-8000-000000000011',
-      title: 'Backend Developer (Java)',
-      companyName: 'Ramallah Software House',
-      hasVerifiedBadge: true,
-      governorate: 'Ramallah and Al-Bireh',
-      contractType: 'FULL_TIME',
-      salaryMin: 1800,
-      salaryMax: 2600,
-      salaryCurrency: 'USD',
-      deadline: isoDate(14),
-      publishedAt: iso(1),
-      matchPercentage: 86,
-    },
-    {
-      jobPostingId: '20000000-0000-4000-8000-000000000012',
-      title: 'QA Engineer',
-      companyName: 'Bethlehem Digital',
-      hasVerifiedBadge: false,
-      governorate: 'Bethlehem',
-      contractType: 'FULL_TIME',
-      deadline: isoDate(21),
-      publishedAt: iso(3),
-      matchPercentage: 72,
-    },
-  ];
+  private readonly _recommended: JobCard[] = syntheticSearch({ size: 40 })
+    .items.sort((a, b) => (b.matchPercentage ?? 0) - (a.matchPercentage ?? 0))
+    .slice(0, 6);
 
   private _savedSearches: SavedSearch[] = [
     {

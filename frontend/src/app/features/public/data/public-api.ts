@@ -16,31 +16,53 @@ import {
   Skill,
 } from '@core/api/models';
 import { LanguageService } from '@core/config/language-service';
-import { Observable } from 'rxjs';
+import { USE_MOCK_API } from '@core/api/api-config';
+import {
+  syntheticDetail,
+  syntheticFilterValues,
+  syntheticHomepage,
+  syntheticSearch,
+} from '@core/api/synthetic-jobs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
 
-/** Public (anonymous) endpoints. These always hit the real API through the dev proxy. */
+/**
+ * Public (anonymous) endpoints. They hit the real API through the dev proxy. For jobs, when USE_MOCK_API is on and the
+ * real API returns nothing (the local database has no postings), a synthetic demo dataset is used instead.
+ */
 @Service()
 export class PublicApi {
   private readonly _api = inject(ApiClient);
   private readonly _language = inject(LanguageService);
+  private readonly _synthetic = inject(USE_MOCK_API);
 
   /** Content language follows the UI language (API expects EN / AR). */
   public readonly lang = (): 'EN' | 'AR' => (this._language.currentLang() === 'ar' ? 'AR' : 'EN');
 
   homepageJobs(limit = 6): Observable<HomepageJobs> {
-    return this._api.get('/homepage-jobs', { limit });
+    return this._api.get<HomepageJobs>('/homepage-jobs', { limit }).pipe(
+      map((r) => (this._synthetic && !r.latest.length && !r.featured.length ? syntheticHomepage(limit) : r)),
+      catchError((e) => (this._synthetic ? of(syntheticHomepage(limit)) : throwError(() => e))),
+    );
   }
 
   searchJobs(params: JobSearchParams): Observable<JobSearchResult> {
-    return this._api.get('/job-listings', { ...params, lang: this.lang() });
+    return this._api.get<JobSearchResult>('/job-listings', { ...params, lang: this.lang() }).pipe(
+      map((r) => (this._synthetic && !r.items.length && !r.total ? syntheticSearch(params) : r)),
+      catchError((e) => (this._synthetic ? of(syntheticSearch(params)) : throwError(() => e))),
+    );
   }
 
   jobDetail(id: string, lang = this.lang()): Observable<JobDetail> {
+    const demo = this._synthetic ? syntheticDetail(id) : undefined;
+    if (demo) return of(demo);
     return this._api.get(`/job-listings/${encodeURIComponent(id)}`, { lang });
   }
 
   jobFilterValues(lang = this.lang()): Observable<JobFilterValues> {
-    return this._api.get('/job-filter-values', { lang });
+    return this._api.get<JobFilterValues>('/job-filter-values', { lang }).pipe(
+      map((r) => (this._synthetic && !r.sectors.length ? { ...syntheticFilterValues(), governorates: r.governorates.length ? r.governorates : syntheticFilterValues().governorates } : r)),
+      catchError((e) => (this._synthetic ? of(syntheticFilterValues()) : throwError(() => e))),
+    );
   }
 
   latestNews(limit = 3, lang = this.lang()): Observable<NewsSummary[]> {
