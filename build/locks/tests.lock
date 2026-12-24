@@ -895,7 +895,7 @@ ef2e4392cde652f4ff2c8569ed054fb7bad228c4afab58d44c902e56550eccc8  tests/system/s
 8577c474bae41211ca1356a68a25b3601778f7dc94fe0ec97cc289911c3308f4  tests/system/src/test/java/org/jobsite/system/WaveFourSystemTest.java
 0230f486ce9e33b83fc07a2053934e7f0171800ea39d9ee0761a085ce560a445  tests/system/src/test/java/org/jobsite/system/WaveSixDiscoverySystemTest.java
 c702b0066e3e3601f15cd5e116882d639c058131dbb0de0884a3005c75962240  tests/system/src/test/java/org/jobsite/system/WaveSixSystemTest.java
-# lock-root tests/modules/identity-access 2026-12-24T05:31:20Z BC-01
+# lock-root tests/modules/identity-access 2026-12-24T05:41:18Z BC-01
 f8b97a3eafd2f76c646a24bd4e2094efcfff2a55c19b8afdff112336a1361171  tests/modules/identity-access/acceptance/build.gradle.kts
 39e717eca2126f791431aa6cb81fdc2c4be6c8c97284629c00af21f261e768f1  tests/modules/identity-access/acceptance/src/test/java/org/jobsite/identityaccess/acceptance/AccountActivationAcceptanceTest.java
 197d238065e149f41c0b125efadaf302c9c2efb934f8b9c531b3ec74da6816a2  tests/modules/identity-access/acceptance/src/test/java/org/jobsite/identityaccess/acceptance/AccountProvisioningAcceptanceTest.java
@@ -936,7 +936,7 @@ e0c9468c23a06e4006a35f233ffcf261cd55236e1c3a620ceac55cd11dd6b1b5  tests/modules/
 0d20f2268d111e5cb25926a95498665cce99f154a8f6dfb1502fa01ab43a478b  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/AccountPersistenceIT.java
 de8fe2bf28b98377de387c96383640ecbdc893f7b36d599837d1d47df806f495  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/IdentityPurgeIT.java
 533c0cc05d6509fccd814fa0a34ec73f071232dc423d482dfb79abc34b652e95  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/KeycloakIdentityProviderContractIT.java
-707c23f2c887020aada7d63eb22bd8bf9d18f8d391821bbdb40df3ec958e10bc  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/KeycloakSessionIdStubIT.java
+723be94e85929c8dcdff05f4256397673dba539db179edc7738d2ca086222e99  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/KeycloakSessionIdStubIT.java
 903ad173424f99e1116774631033cf695bc1293083f392734d884c2fd358e1ee  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/LocalIdentityProviderContractIT.java
 c6b8e7c60bc956d86edb84760534d3f0f7327be989da0546fe0b142eb832aed0  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/MfaEndpointsIT.java
 977aab488704ef5e266271dc7d415e3922e3e3ea0b76f7d517ed25091768678b  tests/modules/identity-access/integration/src/test/java/org/jobsite/identityaccess/integration/MfaReEnrollmentIT.java
