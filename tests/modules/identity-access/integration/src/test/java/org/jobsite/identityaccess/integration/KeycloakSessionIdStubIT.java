@@ -105,6 +105,22 @@ class KeycloakSessionIdStubIT {
     return result.value();
   }
 
+  private java.util.Map<String, String> tokenExchangeForm() {
+    String body =
+        requestBodies.stream()
+            .filter(b -> !b.contains("grant_type=client_credentials"))
+            .reduce((first, second) -> second)
+            .orElseThrow();
+    java.util.Map<String, String> form = new java.util.HashMap<>();
+    for (String pair : body.split("&")) {
+      String[] kv = pair.split("=", 2);
+      form.put(
+          java.net.URLDecoder.decode(kv[0], StandardCharsets.UTF_8),
+          java.net.URLDecoder.decode(kv.length > 1 ? kv[1] : "", StandardCharsets.UTF_8));
+    }
+    return form;
+  }
+
   @Test
   @DisplayName(
       "T-BC01-C13 a UUID sid claim of the exchanged access token becomes IssuedTokens.sessionId")
