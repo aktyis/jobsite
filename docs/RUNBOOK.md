@@ -48,6 +48,16 @@ Secrets come from the environment only. Never commit them. The values in `docker
 
 The OpenSearch URL is `jobsite.opensearch.url` (default `http://localhost:9200`; docker profile `http://opensearch:9200`; local profile uses `OPENSEARCH_PORT`).
 
+### 2a. Keycloak identity provider (jobsite.adapters.identity-provider=keycloak)
+
+- Keycloak must start with `--features=token-exchange,admin-fine-grained-authz`. The BC-01 adapter issues login tokens by token exchange with `requested_subject` (impersonation); without the features the exchange answers 400/403 and login fails with `IDENTITY_ACCESS_PROVIDER_UNAVAILABLE`.
+- The client `JOBSITE_KEYCLOAK_CLIENT_ID` (default `jobsite-iam`, confidential, service account on) needs the impersonation permission for users. Run `infra/keycloak/setup-token-exchange.sh` once after the realm import (it enables users-management permissions and adds a client policy to the `impersonate` scope permission; safe to run twice). Local: `docker-compose.keycloak.yml` starts Keycloak with the features and the realm `infra/keycloak/realm-jobsite.json`.
+- Users are created with `username = UserAccountId`. The realm (client scope or client) needs a mapper `username -> sub` (`oidc-usermodel-property-mapper`, claim `sub`, access and id token), because the kernel `CurrentUser` reads `sub` as `UserAccountId`. The imported realm has it (`sub-is-username`) on both clients.
+- The session id of the token is Keycloak's `sid` claim (P3-PH5-C): the adapter reads it from the exchanged access token and BC-01 stores the `UserSession` under it. The access token must therefore contain a UUID `sid` (Keycloak 26 puts it in the access token by default). A token without a UUID `sid` makes every call answer 401 `IDENTITY_ACCESS_SESSION_EXPIRED` (the adapter logs a warning).
+- Realm roles must use the kernel `Role` enum names (`ADMIN`, `VERIFICATION_OFFICER`, `CONTENT_EDITOR`, `MATCHING_POLICY_OWNER`, `JOB_SEEKER`, `EMPLOYER_OWNER`, `EMPLOYER_RECRUITER`, `PARTNER`) in `realm_access.roles`; the authoritative roles are still the `role_assignment` rows (INV-BC01-11).
+- MFA claim: `amr` is mapped from a user attribute `amr` (realm mapper `amr`). Limitation: the adapter does not set that attribute after a TOTP check, so Keycloak tokens of users without the attribute carry no `amr=mfa`, and staff routes that need `mfaVerified` stay denied (MFA_REQUIRED). The local realm sets `amr=[pwd,mfa]` on the demo admin user only. Open item (follow-up of P3-PH5-C).
+- Accounts created before Keycloak was switched on (for example by the stub provider) have no Keycloak user: run `python3 infra/keycloak/sync-users.py` locally to create them (password `Demo#12345`, local only).
+
 ## 3. Configuration property prefixes
 
 Defaults are those in `application.yml` unless stated. "code" means the default lives in the `@ConfigurationProperties` or `@Value` and was not re-read key by key here.
@@ -156,3 +166,4 @@ BC-14 open nits: audit trigger is row-level only (TRUNCATE not blocked), no `adm
 Phase 5 backlog: SYSTEM lock root for `tests/system` in `gate.sh`. Done in Phase 5: the BC-01 `IdentityProvider` is split; the staff-only admin methods are in `IdentityAdministration` (R26).
 
 Government registry (BC-05) is a stub: every check is UNAVAILABLE. Machine translation is a stub. No real notification provider exists.
+- Keycloak adapter: `amr` (MFA) is not set on issued tokens, see section 2a.
