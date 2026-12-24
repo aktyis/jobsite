@@ -241,7 +241,8 @@ public class KeycloakExternalIdentityProvider implements ExternalIdentityProvide
           new IssuedTokens(
               access,
               idToken == null ? access : String.valueOf(idToken),
-              Instant.now(clock).plusSeconds(seconds)));
+              Instant.now(clock).plusSeconds(seconds),
+              AccessTokenSession.sessionIdOf(access)));
     });
   }
 
